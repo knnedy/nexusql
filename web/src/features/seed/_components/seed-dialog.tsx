@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Dialog } from "@base-ui/react/dialog";
 import { Loader2, Plus, RefreshCw, Table2, X } from "lucide-react";
@@ -60,6 +60,8 @@ function SeedPanel({ schema, table, onClose, onOpenData }: Omit<SeedDialogProps,
   const [picked, setPicked] = useState<string | null>(null);
   const [round, setRound] = useState(0);
   const abort = useRef<AbortController | null>(null);
+  // Closing the dialog is a Stop: rows must never land behind a dismissed dialog.
+  useEffect(() => () => abort.current?.abort(), []);
 
   const counts = useMemo(() => Object.fromEntries(rows.map((r) => [r.table, own[r.table] ?? every])), [rows, own, every]);
   const sum = totals(counts, off);
@@ -203,7 +205,7 @@ function SeedPanel({ schema, table, onClose, onOpenData }: Omit<SeedDialogProps,
             <div role="status" className="row-span-3 grid place-content-center justify-items-center gap-2 p-6 text-center text-body text-fg-muted">
               <Loader2 aria-hidden className="size-5 text-accent motion-safe:animate-spin" />
               <b className="text-fg">Adding {plural(sum.rows, "row")} to {plural(sum.tables, "table")}…</b>
-              <span className="max-w-sm">Usually a few seconds. It all goes in as one transaction: Stop, or an error, leaves the database as it was.</span>
+              <span className="max-w-sm">Usually a few seconds. It all goes in as one transaction: stopping, closing this window or an error leaves the database as it was.</span>
             </div>
           ) : result && selected ? (
             <ResultPane result={result} table={selected} />

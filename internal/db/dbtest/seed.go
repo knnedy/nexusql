@@ -4,6 +4,7 @@ import (
 	"context"
 	"regexp"
 	"testing"
+	"time"
 
 	"github.com/knnedy/nexusql/internal/db"
 	"github.com/knnedy/nexusql/internal/seed"
@@ -100,6 +101,33 @@ func testSeedChosenTables(t *testing.T, h Harness) {
 
 	if _, err := seed.Run(ctx, p, schema, seed.Options{Tables: map[string]int{"nope": 1}}); err == nil {
 		t.Error("unknown table: want an error")
+	}
+}
+
+func testSeedCancelled(t *testing.T, h Harness) {
+	p := setup(t, h)
+	schema, err := p.IntrospectSchema(context.Background(), p.DefaultSchema())
+	if err != nil {
+		t.Fatal(err)
+	}
+	count := func() string {
+		t.Helper()
+		res, err := Script(context.Background(), p, "SELECT COUNT(*) AS n FROM posts", 0)
+		if err != nil {
+			t.Fatalf("the provider must stay usable after a cancelled seed: %v", err)
+		}
+		return str(res.Rows[0]["n"])
+	}
+	before := count()
+
+	// Far more rows than fit in the time, so the cancel lands mid-transaction.
+	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Millisecond)
+	defer cancel()
+	if _, err := seed.Run(ctx, p, schema, seed.Options{Tables: map[string]int{"posts": 1_000_000}}); err == nil {
+		t.Fatal("cancelled seed: want an error")
+	}
+	if got := count(); got != before {
+		t.Errorf("posts = %s after a cancelled seed, want %s: nothing kept", got, before)
 	}
 }
 

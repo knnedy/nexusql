@@ -1,6 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { api } from "@/shared/api/client";
 import { queryKeys } from "@/shared/api/query-keys";
@@ -45,10 +46,14 @@ function open({ readOnly = false, table = "orders", onOpenData = vi.fn() } = {})
     auto: ["id"],
   });
   const Wrapper = withClient(client);
+  function Host() {
+    const [shown, setShown] = useState(true);
+    return <SeedDialog open={shown} onClose={() => setShown(false)} schema={SCHEMA} table={table} onOpenData={onOpenData} />;
+  }
   render(
     <Wrapper>
       <ToastProvider>
-        <SeedDialog open onClose={() => {}} schema={SCHEMA} table={table} onOpenData={onOpenData} />
+        <Host />
       </ToastProvider>
     </Wrapper>,
   );
@@ -116,4 +121,13 @@ it("explains why it cannot seed a read-only connection", () => {
   open({ readOnly: true });
   expect(screen.getByText(/read-only/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Add 30 rows" })).toBeDisabled();
+});
+
+it("stops a running seed when the dialog is closed", async () => {
+  const seed = vi.spyOn(api, "seed").mockReturnValue(new Promise(() => {}));
+  open();
+  await userEvent.click(screen.getByRole("button", { name: "Add 30 rows" }));
+  expect(seed.mock.calls[0][1]?.aborted).toBe(false);
+  await userEvent.click(screen.getByRole("button", { name: "Close" }));
+  expect(seed.mock.calls[0][1]?.aborted).toBe(true);
 });

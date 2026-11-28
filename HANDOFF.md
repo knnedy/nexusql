@@ -824,6 +824,19 @@ shrunken full tables; judge on realistic schemas side by side with the user.
 
 ## Next 3 steps
 
+RESUME HERE (user, 2026-11-28, after pushing feat/ui-rebuild): finish the leftover issues
+before group D, in this order: (a) web-design-guidelines review of the SQL dock, Export
+and Seed screens (skipped when they were built); (b) remove the legacy tokens now that
+every screen has moved over; (c) row-count estimates (own commit; sidebar count + bar,
+Structure Rows column; pg/mysql catalog estimates behind the provider interface).
+Then DISCUSS with the user a real-world approach for very large schemas (400 tables
+~21s to first render; see PERF below); the user wants a proper approach, not a timeout bump.
+Only then group D (14 states/a11y/keyboard/1024px, 15 polish + critique).
+
+2026-11-29: (a) under way. Seed review done; found and fixed: closing the dialog left the
+seed running, so rows could land after it was dismissed (now aborts; conformance
+SeedCancelled proves rollback on all three). SQL dock + Export findings next commit.
+
 1. Group C done 2026-11-28. Step 13 seed comp .impeccable/mocks/workspace-seed.html (v2) approved
    2026-11-28 ("not bad, let's see it in action"; v1 rejected as not good enough): plan list
    in insert order with per-table counts and ticks, live sample of the selected table,
