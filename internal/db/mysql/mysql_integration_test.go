@@ -5,6 +5,7 @@ package mysql_test
 import (
 	"context"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -224,5 +225,30 @@ func TestKeysIntoOtherDatabasesAreLeftOut(t *testing.T) {
 	tbl, _ := sch.Table("orders")
 	if f, _ := tbl.Field("buyer"); !f.IsForeignKey {
 		t.Error("buyer lost its foreign key flag")
+	}
+}
+
+func TestLargeTablesUseTheDatabaseEstimate(t *testing.T) {
+	ctx := context.Background()
+	p, err := mysql.Connect(context.Background(), dbtest.MySQLDB(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(p.Close)
+	sql := "CREATE TABLE heap (n int); INSERT INTO heap VALUES (1);" + strings.Repeat("INSERT INTO heap SELECT n FROM heap;", 15) + "ANALYZE TABLE heap"
+	if _, err := dbtest.Script(ctx, p, sql, 0); err != nil {
+		t.Fatal(err)
+	}
+	schema, err := p.IntrospectSchema(ctx, p.DefaultSchema())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := p.RowCounts(ctx, schema.Tables)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 32,768 rows; statistics are sampled, so only roughly.
+	if c := got["heap"]; c.Kind != db.CountEstimate || c.Rows < 20_000 || c.Rows > 50_000 {
+		t.Errorf("heap = %+v, want an estimate near 32768", c)
 	}
 }

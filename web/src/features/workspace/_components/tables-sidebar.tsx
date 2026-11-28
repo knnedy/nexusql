@@ -3,7 +3,8 @@
 import { useMemo, useState, type ReactNode, type Ref } from "react";
 import { ArrowLeft, ArrowRight, PanelLeftClose, PanelLeftOpen, Search, Table2 } from "lucide-react";
 import { cx } from "@/shared/lib/cx";
-import type { Relation, Table } from "@/shared/types/schema";
+import { describeRows, formatRows, rowShare } from "@/shared/lib/row-count";
+import type { Relation, RowCount, RowCounts, Table } from "@/shared/types/schema";
 import { IconButton } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { linkedTables } from "@/shared/lib/linked-tables";
@@ -11,6 +12,8 @@ import { linkedTables } from "@/shared/lib/linked-tables";
 interface TablesSidebarProps {
   tables: Table[];
   relations: Relation[];
+  /** Arrives after the list; a table without one shows no count. */
+  counts?: RowCounts;
   selected: string | null;
   onSelect: (table: string) => void;
   collapsed: boolean;
@@ -22,11 +25,24 @@ interface TablesSidebarProps {
 }
 
 const ROW =
-  "grid w-full cursor-pointer grid-cols-[1rem_minmax(0,1fr)] items-center gap-x-2 rounded-control px-2 py-1.5 text-left text-body " +
+  "grid w-full cursor-pointer grid-cols-[1rem_minmax(0,1fr)_auto] items-center gap-x-2 rounded-control px-2 py-1.5 text-left text-body " +
   "hover:bg-sunk focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent";
 
+function Size({ count, max, on }: { count: RowCount | undefined; max: number; on?: boolean }) {
+  if (!count) return <span />;
+  return (
+    <span title={describeRows(count)} className="flex items-center gap-1.5 text-label font-normal text-fg-subtle tabular-nums">
+      <span aria-hidden>{formatRows(count)}</span>
+      <span className="sr-only">, {describeRows(count)}</span>
+      <span aria-hidden className="block h-1 w-7 overflow-hidden rounded-xs bg-line">
+        <span className={cx("block h-full", on ? "bg-accent" : "bg-fg-subtle/55")} style={{ width: `${rowShare(count, max)}%` }} />
+      </span>
+    </span>
+  );
+}
+
 /** Every table, led by those linked to the selected one; filter with the field at the top. */
-export function TablesSidebar({ tables, relations, selected, onSelect, collapsed, onToggle, footer, filterRef }: TablesSidebarProps) {
+export function TablesSidebar({ tables, relations, counts, selected, onSelect, collapsed, onToggle, footer, filterRef }: TablesSidebarProps) {
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
   const match = (name: string) => !q || name.toLowerCase().includes(q);
@@ -35,6 +51,7 @@ export function TablesSidebar({ tables, relations, selected, onSelect, collapsed
   const sorted = useMemo(() => [...tables].sort((a, b) => a.name.localeCompare(b.name)), [tables]);
   const shownLinked = linked.filter((l) => match(l.table));
   const shownAll = sorted.filter((t) => match(t.name));
+  const largest = useMemo(() => Math.max(0, ...Object.values(counts ?? {}).map((c) => c.rows)), [counts]);
 
   if (collapsed) {
     return (
@@ -78,7 +95,8 @@ export function TablesSidebar({ tables, relations, selected, onSelect, collapsed
                   <ArrowLeft aria-label="pointed to by" className="size-3.5 text-relation" />
                 )}
                 <span className="truncate">{l.table}</span>
-                <span className="col-start-2 truncate font-mono text-caption text-fg-subtle">{l.via}</span>
+                <Size count={counts?.[l.table]} max={largest} />
+                <span className="col-span-2 col-start-2 truncate font-mono text-caption text-fg-subtle">{l.via}</span>
               </button>
             ))}
           </section>
@@ -99,6 +117,7 @@ export function TablesSidebar({ tables, relations, selected, onSelect, collapsed
                 className={cx(ROW, on && "bg-accent-tint font-semibold hover:bg-accent-tint")}>
                 <Table2 aria-hidden className={cx("size-3.5", on ? "text-accent" : "text-fg-subtle")} />
                 <span className="truncate">{t.name}</span>
+                <Size count={counts?.[t.name]} max={largest} on={on} />
               </button>
             );
           })}

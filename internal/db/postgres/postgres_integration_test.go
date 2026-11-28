@@ -313,3 +313,28 @@ func TestKeysIntoOtherSchemasAreLeftOut(t *testing.T) {
 		t.Error("buyer lost its foreign key flag")
 	}
 }
+
+func TestLargeTablesUseTheDatabaseEstimate(t *testing.T) {
+	ctx := context.Background()
+	p, err := postgres.Connect(context.Background(), dbtest.PostgresDB(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(p.Close)
+	sql := "CREATE TABLE heap (n int); INSERT INTO heap VALUES (1);" + strings.Repeat("INSERT INTO heap SELECT n FROM heap;", 15) + "ANALYZE heap"
+	if _, err := dbtest.Script(ctx, p, sql, 0); err != nil {
+		t.Fatal(err)
+	}
+	schema, err := p.IntrospectSchema(ctx, p.DefaultSchema())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := p.RowCounts(ctx, schema.Tables)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 32,768 rows; statistics are sampled, so only roughly.
+	if c := got["heap"]; c.Kind != db.CountEstimate || c.Rows < 20_000 || c.Rows > 50_000 {
+		t.Errorf("heap = %+v, want an estimate near 32768", c)
+	}
+}

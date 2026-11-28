@@ -21,6 +21,8 @@ export const queryKeys = {
   seedPlan: () => [...scope(), "schema", "seed-plan"] as const,
   seedSample: (table: string, rows: number, nullChance: number, round: number) => [...scope(), "schema", "seed-sample", table, rows, nullChance, round] as const,
   rows: () => [...scope(), "rows"] as const,
+  // Under rows, so a seed refreshes the counts; null cannot clash with a table name.
+  rowCounts: () => [...scope(), "rows", null, "counts"] as const,
   tableRows: (table: string) => [...scope(), "rows", table] as const,
   export: (target: string | null, tables: readonly string[] = []) => [...scope(), "export", target, ...tables] as const,
   readOnly: () => [...scope(), "read-only"] as const,

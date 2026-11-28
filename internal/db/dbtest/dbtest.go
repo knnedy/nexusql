@@ -48,6 +48,7 @@ func Run(t *testing.T, h Harness) {
 	t.Run("SeedConstraints", func(t *testing.T) { testSeedConstraints(t, h) })
 	t.Run("SeedChosenTables", func(t *testing.T) { testSeedChosenTables(t, h) })
 	t.Run("SeedCancelled", func(t *testing.T) { testSeedCancelled(t, h) })
+	t.Run("RowCounts", func(t *testing.T) { testRowCounts(t, h) })
 	t.Run("SeedLinks", func(t *testing.T) { testSeedLinks(t, h) })
 	t.Run("Export", func(t *testing.T) { testExport(t, h) })
 	t.Run("Quoting", func(t *testing.T) { testQuoting(t, h) })

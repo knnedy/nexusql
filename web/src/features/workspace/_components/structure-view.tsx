@@ -10,7 +10,8 @@ import { studioSession } from "@/shared/lib/session-storage";
 import { Menu, MenuContent, MenuItem } from "@/shared/ui/menu";
 import { useToast } from "@/shared/ui/toast";
 import { cx } from "@/shared/lib/cx";
-import type { Relation, Table } from "@/shared/types/schema";
+import { describeRows, formatRows } from "@/shared/lib/row-count";
+import type { Relation, RowCounts, Table } from "@/shared/types/schema";
 import { Button } from "@/shared/ui/button";
 import { SqlCode } from "@/shared/ui/sql-code";
 import { columnRules, deleteEffect, tableOverview, type Rule } from "../lib/structure";
@@ -19,6 +20,7 @@ interface StructureViewProps {
   table: string | null;
   tables: Table[];
   relations: Relation[];
+  counts?: RowCounts;
   onSelectTable: (table: string) => void;
   onOpenData: (table: string) => void;
   /** The address of a table's structure, so names open in a new tab too. */
@@ -43,14 +45,14 @@ function TableLink({ table, hrefFor, onSelectTable, className, children }: { tab
 }
 
 /** The chosen table's columns, keys and DDL; every table at a glance when none is chosen. */
-export function StructureView({ table, tables, relations, onSelectTable, onOpenData, hrefFor }: StructureViewProps) {
+export function StructureView({ table, tables, relations, counts, onSelectTable, onOpenData, hrefFor }: StructureViewProps) {
   const chosen = tables.find((t) => t.name === table);
   return (
     <div className="absolute inset-0 overflow-auto px-6 pt-5 pb-7">
       {chosen ? (
         <TableStructure key={chosen.name} table={chosen} relations={relations} onSelectTable={onSelectTable} onOpenData={onOpenData} hrefFor={hrefFor} />
       ) : (
-        <Overview tables={tables} relations={relations} onSelectTable={onSelectTable} hrefFor={hrefFor} />
+        <Overview tables={tables} relations={relations} counts={counts} onSelectTable={onSelectTable} hrefFor={hrefFor} />
       )}
     </div>
   );
@@ -73,7 +75,7 @@ const Box = ({ className, ...rest }: React.ComponentProps<"div">) => (
   <div className={cx("overflow-hidden rounded-card border border-line-strong bg-panel", className)} {...rest} />
 );
 
-function Overview({ tables, relations, onSelectTable, hrefFor }: Pick<StructureViewProps, "tables" | "relations" | "onSelectTable" | "hrefFor">) {
+function Overview({ tables, relations, counts, onSelectTable, hrefFor }: Pick<StructureViewProps, "tables" | "relations" | "counts" | "onSelectTable" | "hrefFor">) {
   const rows = tableOverview(tables, relations);
   const columns = rows.reduce((n, r) => n + r.columns, 0);
   const keys = relations.filter((r) => r.sourceTable !== r.targetTable).length;
@@ -90,6 +92,7 @@ function Overview({ tables, relations, onSelectTable, hrefFor }: Pick<StructureV
           <thead>
             <tr>
               <th scope="col" className={TH}>Table</th>
+              <th scope="col" className={cx(TH, "text-right")}>Rows</th>
               <th scope="col" className={cx(TH, "text-right")}>Columns</th>
               <th scope="col" className={cx(TH, "text-right")}>Points to</th>
               <th scope="col" className={cx(TH, "text-right")}>Pointed to by</th>
@@ -107,6 +110,9 @@ function Overview({ tables, relations, onSelectTable, hrefFor }: Pick<StructureV
                     {r.name}
                   </TableLink>
                 </th>
+                <td title={counts?.[r.name] && describeRows(counts[r.name])} className="border-t border-line px-3 py-2.5 text-right align-middle text-label text-fg-muted tabular-nums">
+                  {counts?.[r.name] ? formatRows(counts[r.name]) : "–"}
+                </td>
                 {[r.columns, r.pointsTo, r.pointedToBy].map((n, i) => (
                   <td key={i} className="border-t border-line px-3 py-2.5 text-right align-middle text-label text-fg-muted tabular-nums">
                     {n || "–"}

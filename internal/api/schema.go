@@ -25,3 +25,12 @@ func (h *handler) handleSchema(w http.ResponseWriter, r *http.Request) {
 		Enums:     result.Enums,
 	})
 }
+
+func (h *handler) handleRowCounts(w http.ResponseWriter, r *http.Request) {
+	counts, err := h.studio.RowCounts(r.Context())
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"counts": counts})
+}

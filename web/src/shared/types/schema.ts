@@ -30,6 +30,14 @@ export type FieldType =
   // Fallback for any provider-specific type not listed above
   | (string & {});
 
+/** A table's size, and how far to trust it. */
+export interface RowCount {
+  rows: number;
+  kind: "exact" | "estimate" | "atLeast";
+}
+
+export type RowCounts = Record<string, RowCount>;
+
 export interface Field {
   name: string;
   type: FieldType;

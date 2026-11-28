@@ -434,3 +434,19 @@ func TestQueryKeepsColumnsThatShareAName(t *testing.T) {
 		t.Errorf("%d %s: want each column's own value", w.Code, w.Body)
 	}
 }
+
+func TestSchemaRowCounts(t *testing.T) {
+	h := newAPI(t)
+	if w := call(h, "GET", "/schema/row-counts", ""); w.Code == http.StatusOK {
+		t.Errorf("without a connection: %d, want an error", w.Code)
+	}
+	uri := dbtest.SQLiteFile(t, "counts.db")
+	if w := call(h, "POST", "/connect", `{"uri":"`+uri+`","name":"counts"}`); w.Code != http.StatusOK {
+		t.Fatalf("connect: %d %s", w.Code, w.Body)
+	}
+	call(h, "POST", "/query", `{"sql":"CREATE TABLE t (x INT); INSERT INTO t VALUES (1), (2)","confirmed":true}`)
+	w := call(h, "GET", "/schema/row-counts", "")
+	if want := `{"counts":{"t":{"rows":2,"kind":"exact"}}}`; strings.TrimSpace(w.Body.String()) != want {
+		t.Errorf("%d %s, want %s", w.Code, w.Body, want)
+	}
+}

@@ -3,11 +3,13 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTheme } from "next-themes";
+import { useQuery } from "@tanstack/react-query";
 import { FileCode2, ListTree, Network, PanelRight, Sprout, Table2 } from "lucide-react";
 import { CanvasStudio } from "@/features/canvas";
 import { SqlDock } from "@/features/console";
 import { ExportView, parseInclude } from "@/features/export";
 import { SeedDialog } from "@/features/seed";
+import { rowCountsQueryOptions } from "@/shared/hooks/use-row-counts";
 import { useSchema } from "@/shared/hooks/use-schema";
 import { cx } from "@/shared/lib/cx";
 import { Button } from "@/shared/ui/button";
@@ -52,6 +54,7 @@ function WorkspaceInner() {
   const view = parseView(params.get("view"));
   const table = params.get("table");
   const { data: schema } = useSchema();
+  const counts = useQuery(rowCountsQueryOptions()).data?.counts;
   const [collapsed, setCollapsed] = useState(false);
   const [dockOpen, setDockOpen] = useState(false);
   const [seedOpen, setSeedOpen] = useState(false);
@@ -128,6 +131,7 @@ function WorkspaceInner() {
       )}>
       <TopBar onSearch={() => setSearchOpen(true)} />
       <TablesSidebar
+        counts={counts}
         tables={schema?.tables ?? []}
         relations={relations}
         selected={table}
@@ -165,6 +169,7 @@ function WorkspaceInner() {
         {view === "data" && <DataView table={table} />}
         {view === "structure" && (
           <StructureView
+            counts={counts}
             table={table}
             tables={schema?.tables ?? []}
             relations={relations}

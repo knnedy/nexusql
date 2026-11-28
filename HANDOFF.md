@@ -844,7 +844,12 @@ Fixed 2026-11-29: two query columns with one name showed one value twice. /api/q
 are now arrays in column order (db.QueryResult.Records() for by-name reads); JSON copy
 numbers a repeated key. NEXT: (b) legacy tokens, then (c) row-count estimates.
 (b) done 2026-11-29: old colour/radius tokens, unused server-status overlay and type-badge
-map removed; before/after screenshots match (harness d18-harness/tokens.spec.ts). NEXT: (c).
+map removed; before/after screenshots match (harness d18-harness/tokens.spec.ts).
+(c) done 2026-11-29: GET /api/schema/row-counts, Provider.RowCounts. Counted exactly up to
+10k (pg, mysql) or 100k (SQLite), then the database's estimate (~) or a floor (+). Sidebar
+count + bar, Structure Rows column. Diagram card headers have no count (DESIGN.md asks).
+LEFTOVERS DONE. NEXT: discuss the large-schema approach with the user, then group D.
+The 400-table e2e test fails under load (also without this change), passes when quieter.
 
 1. Group C done 2026-11-28. Step 13 seed comp .impeccable/mocks/workspace-seed.html (v2) approved
    2026-11-28 ("not bad, let's see it in action"; v1 rejected as not good enough): plan list

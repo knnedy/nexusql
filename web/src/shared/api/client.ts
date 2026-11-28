@@ -20,7 +20,7 @@ import {
   UpdateRowRequest,
   UpdateRowResponse,
 } from "@/shared/types/rows";
-import { SchemaResponse } from "@/shared/types/schema";
+import { SchemaResponse, RowCounts } from "@/shared/types/schema";
 import type { SeedRequest, SeedResponse, SeedSample } from "@/shared/types/seed";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
@@ -73,6 +73,10 @@ export const api = {
 
   disconnect(): Promise<void> {
     return request<void>("/api/disconnect", { method: "POST" });
+  },
+
+  rowCounts(): Promise<{ counts: RowCounts }> {
+    return request<{ counts: RowCounts }>("/api/schema/row-counts");
   },
 
   schema(): Promise<SchemaResponse> {

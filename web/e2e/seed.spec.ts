@@ -22,6 +22,10 @@ test("plans a seed, samples it, adds the rows and reports them", async ({ page }
   await dialog.getByRole("button", { name: "Open pets" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText(/25 rows/).first()).toBeVisible();
+  // The sidebar's counts follow the seed without a reload.
+  const sidebar = page.getByRole("complementary", { name: "Tables" }).getByRole("region", { name: "All tables" });
+  await expect(sidebar.getByRole("button", { name: /pets.*25 rows/ })).toBeVisible();
+  await expect(sidebar.getByRole("button", { name: /owners.*10 rows/ })).toBeVisible();
 
   // Left out, owners keep their rows; new pets point at them.
   await page.getByRole("button", { name: "Seed data" }).click();
