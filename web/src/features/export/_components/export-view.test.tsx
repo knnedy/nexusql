@@ -163,3 +163,10 @@ describe("the diagram image", () => {
     expect(useDiagramImage.mock.lastCall![3]).toBe(false);
   });
 });
+
+it("announces that the code was copied", async () => {
+  const user = userEvent.setup();
+  renderExport("sql", "CREATE TABLE pets ();");
+  await user.click(screen.getByRole("button", { name: "Copy" }));
+  expect(await screen.findByText("Copied to the clipboard")).toHaveAttribute("aria-live", "polite");
+});

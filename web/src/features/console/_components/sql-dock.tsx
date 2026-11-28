@@ -14,6 +14,7 @@ import type { QueryResponse } from "@/shared/types/query";
 import { Button, IconButton } from "@/shared/ui/button";
 import { Kbd } from "@/shared/ui/kbd";
 import { Menu, MenuContent, MenuItem } from "@/shared/ui/menu";
+import { useToast } from "@/shared/ui/toast";
 
 const MAX_HISTORY = 20;
 const DEFAULT_HEIGHT = 288;
@@ -73,6 +74,7 @@ export function SqlDock({ open, onOpenChange, tables = [] }: { open: boolean; on
   const editorRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ y: number; h: number } | null>(null);
   const runQuery = useRunQuery();
+  const toast = useToast();
 
   const result = runQuery.data;
   const confirming = !!result?.requiresConfirmation && pendingConfirm;
@@ -94,6 +96,8 @@ export function SqlDock({ open, onOpenChange, tables = [] }: { open: boolean; on
   useEffect(() => {
     const box = editorRef.current;
     if (!open || !box) return;
+    // The editor takes no describedby prop, and Tab indents rather than moving on.
+    box.querySelector("textarea")?.setAttribute("aria-describedby", "sql-editor-hint");
     const update = () => {
       const area = box.querySelector("textarea");
       setHasSelection(!!area && area.selectionStart !== area.selectionEnd && !!toRun(area.value, area.selectionStart, area.selectionEnd).lines);
@@ -148,9 +152,13 @@ export function SqlDock({ open, onOpenChange, tables = [] }: { open: boolean; on
 
   async function copy(format: "json" | "csv") {
     if (!done || done.columns.length === 0) return;
-    await navigator.clipboard.writeText(format === "json" ? JSON.stringify(done.rows, null, 2) : toCsv(done.columns, done.rows));
-    setCopied(format);
-    setTimeout(() => setCopied(null), 1500);
+    try {
+      await navigator.clipboard.writeText(format === "json" ? JSON.stringify(done.rows, null, 2) : toCsv(done.columns, done.rows));
+      setCopied(format);
+      setTimeout(() => setCopied(null), 1500);
+    } catch {
+      toast({ title: "Could not copy", description: "This browser blocked the clipboard. Select the rows and copy them instead.", tone: "danger" });
+    }
   }
 
   function onGripDown(e: PointerEvent<HTMLDivElement>) {
@@ -268,7 +276,7 @@ export function SqlDock({ open, onOpenChange, tables = [] }: { open: boolean; on
               Clear
             </Button>
             <Button size="sm" variant={confirming ? "danger" : "primary"} disabled={!sql.trim() || runQuery.isPending} onClick={run}>
-              {runQuery.isPending ? <Loader2 aria-hidden className="animate-spin" /> : <Play aria-hidden />}
+              {runQuery.isPending ? <Loader2 aria-hidden className="motion-safe:animate-spin" /> : <Play aria-hidden />}
               {confirming ? "Confirm & Run" : hasSelection ? "Run selection" : "Run"}
               <span aria-hidden className="ml-0.5 rounded-sm border border-current/35 px-1 text-caption leading-4 opacity-80">
                 Ctrl ↵
@@ -303,7 +311,14 @@ export function SqlDock({ open, onOpenChange, tables = [] }: { open: boolean; on
                 </span>
               ))}
             </div>
+            <label htmlFor="sql-editor" className="sr-only">
+              SQL query
+            </label>
+            <span id="sql-editor-hint" className="sr-only">
+              Tab indents. Press Escape to leave the editor.
+            </span>
             <Editor
+              textareaId="sql-editor"
               value={sql}
               onValueChange={(v) => {
                 setSql(v);
@@ -319,13 +334,13 @@ export function SqlDock({ open, onOpenChange, tables = [] }: { open: boolean; on
 
           <div className="flex min-h-0 flex-col">
             {confirming && (
-              <p className="m-3 flex items-start gap-2 rounded-control border border-warn/40 bg-warn-tint px-3 py-2 text-label text-fg">
+              <p role="alert" className="m-3 flex items-start gap-2 rounded-control border border-warn/40 bg-warn-tint px-3 py-2 text-label text-fg">
                 <AlertTriangle aria-hidden className="mt-px size-3.5 shrink-0 text-warn" />
                 This may change data, schema or settings, and there is no undo. Run it anyway?
               </p>
             )}
             {runQuery.isError && (
-              <div className="m-3 rounded-control border border-danger/40 bg-danger-tint px-3 py-2 text-label text-fg">
+              <div role="alert" className="m-3 rounded-control border border-danger/40 bg-danger-tint px-3 py-2 text-label text-fg">
                 <p translate="no" className="font-mono break-words text-danger">
                   {errorText}
                 </p>

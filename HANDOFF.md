@@ -835,7 +835,13 @@ Only then group D (14 states/a11y/keyboard/1024px, 15 polish + critique).
 
 2026-11-29: (a) under way. Seed review done; found and fixed: closing the dialog left the
 seed running, so rows could land after it was dismissed (now aborts; conformance
-SeedCancelled proves rollback on all three). SQL dock + Export findings next commit.
+SeedCancelled proves rollback on all three). SQL dock + Export findings fixed: editor
+label and Escape hint, errors announced, blocked clipboard reported, Export retry and
+keyboard-scrollable code. (a) DONE. Left for step 14: result table not virtualised (capped
+at 1000 rows), Clear has no undo, History trigger uses the browser focus ring, Export header
+does not wrap at 1024px, seed result not announced.
+BUG found, not fixed (tell user): query results are maps keyed by column name in all three
+providers, so two columns with one name (SELECT u.id, p.id) show the same value twice.
 
 1. Group C done 2026-11-28. Step 13 seed comp .impeccable/mocks/workspace-seed.html (v2) approved
    2026-11-28 ("not bad, let's see it in action"; v1 rejected as not good enough): plan list

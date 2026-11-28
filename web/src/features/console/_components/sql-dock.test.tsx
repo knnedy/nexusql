@@ -6,6 +6,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { api } from "@/shared/api/client";
 import { openProject, withClient } from "@/test/connection-cache";
 import type { QueryResponse } from "@/shared/types/query";
+import { ToastProvider } from "@/shared/ui/toast";
 import { TooltipProvider } from "@/shared/ui/tooltip";
 import { SqlDock } from "./sql-dock";
 
@@ -24,9 +25,11 @@ function renderDock(startOpen = true) {
   const Wrapper = withClient(new QueryClient());
   return render(
     <Wrapper>
-      <TooltipProvider>
-        <Harness startOpen={startOpen} />
-      </TooltipProvider>
+      <ToastProvider>
+        <TooltipProvider>
+          <Harness startOpen={startOpen} />
+        </TooltipProvider>
+      </ToastProvider>
     </Wrapper>,
   );
 }
@@ -137,4 +140,22 @@ it("resizes from the keyboard on its top edge", async () => {
   edge.focus();
   await userEvent.keyboard("{ArrowUp}");
   expect(Number(edge.getAttribute("aria-valuenow"))).toBeGreaterThan(before);
+});
+
+it("names the editor and announces why a query failed", async () => {
+  vi.spyOn(api, "query").mockRejectedValue(new Error("no such table: petz"));
+  renderDock();
+  expect(screen.getByRole("textbox", { name: "SQL query" })).toHaveAccessibleDescription(/Escape/);
+  await run("SELECT * FROM petz");
+  expect(await screen.findByRole("alert")).toHaveTextContent("no such table: petz");
+});
+
+it("says so when the browser blocks copying", async () => {
+  vi.spyOn(api, "query").mockResolvedValue(pets);
+  renderDock();
+  await run("SELECT * FROM pets");
+  const user = userEvent.setup();
+  vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("denied"));
+  await user.click(await screen.findByRole("button", { name: "Copy CSV" }));
+  expect((await screen.findAllByText("Could not copy")).length).toBeGreaterThan(0);
 });

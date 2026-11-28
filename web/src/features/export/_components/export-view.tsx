@@ -47,9 +47,12 @@ function Code({ code, lang, wrap }: { code: string; lang: string; wrap: boolean 
   }, [code, lang, resolvedTheme]);
 
   const frame = "min-h-0 flex-1 overflow-auto bg-sunk font-mono text-label leading-relaxed select-text";
-  if (!html) return <pre className={cx(frame, "p-4 text-fg", wrap ? "whitespace-pre-wrap break-words" : "whitespace-pre")}>{code}</pre>;
+  // Focusable, so the keyboard can scroll it.
+  const region = { tabIndex: 0, role: "region", "aria-label": "Code", translate: "no" } as const;
+  if (!html) return <pre {...region} className={cx(frame, "p-4 text-fg", wrap ? "whitespace-pre-wrap break-words" : "whitespace-pre")}>{code}</pre>;
   return (
     <div
+      {...region}
       className={cx(frame, NUMBERED, "[&>pre]:min-h-full [&>pre]:p-4 [&>pre]:bg-transparent!", wrap && "[&>pre]:whitespace-pre-wrap [&>pre]:break-words")}
       dangerouslySetInnerHTML={{ __html: html }}
     />
@@ -101,7 +104,7 @@ export function ExportView({ format, onFormatChange, schema, table, include, onI
   const known = !!table && !!schema?.tables.some((t) => t.name === table);
   const scope = known ? include : "all";
   const tables = useMemo(() => exportTables(scope, table, relations), [scope, table, relations]);
-  const { data, isLoading, isError } = useQuery(exportQueryOptions(chosen?.id ?? null, !!chosen && !isImage, tables));
+  const { data, isLoading, isError, refetch } = useQuery(exportQueryOptions(chosen?.id ?? null, !!chosen && !isImage, tables));
   const [imageOptions, setImageOptions] = useState<ImageOptions>({ regions: true, transparent: false });
   const drawn = useMemo(() => schema && pickTables(schema, tables), [schema, tables]);
   const image = useDiagramImage(drawn, provider, imageOptions, isImage);
@@ -184,6 +187,9 @@ export function ExportView({ format, onFormatChange, schema, table, include, onI
               {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
               {copied ? "Copied" : isImage ? "Copy image" : "Copy"}
             </Button>
+            <span className="sr-only" aria-live="polite">
+              {copied ? "Copied to the clipboard" : ""}
+            </span>
             <Button
               size="sm"
               variant="primary"
@@ -229,7 +235,12 @@ export function ExportView({ format, onFormatChange, schema, table, include, onI
         ) : isLoading ? (
           <Skeleton className="m-4 flex-1" />
         ) : isError ? (
-          <p className="p-4 text-body text-danger">The server could not render this format.</p>
+          <div role="alert" className="flex flex-wrap items-center gap-3 p-4 text-body text-danger">
+            The server could not render this format.
+            <Button size="sm" onClick={() => refetch()}>
+              Try again
+            </Button>
+          </div>
         ) : (
           chosen && <Code code={text} lang={chosen.language} wrap={wrap} />
         )}
