@@ -69,7 +69,7 @@ const MARKS: Record<string, Mark> = {
   },
   kysely: {
     icon: (s) => <KyselyMark size={s} aria-hidden />,
-    tint: "bg-surface-3 text-text-primary dark:bg-surface-3/50",
+    tint: "bg-fg/8 text-fg",
   },
   sqlalchemy: {
     icon: (s) => <SiSqlalchemy size={s} aria-hidden />,
@@ -100,7 +100,7 @@ const MARKS: Record<string, Mark> = {
 
 const FALLBACK: Mark = {
   icon: (s) => <FileCode size={s} aria-hidden data-fallback />,
-  tint: "bg-surface-3 text-text-secondary dark:bg-surface-3/50",
+  tint: "bg-fg/8 text-fg-muted",
 };
 
 function markFor(id: string, provider: DatabaseProvider): Mark {

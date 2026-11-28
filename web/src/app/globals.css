@@ -1,190 +1,5 @@
 @import "tailwindcss";
 
-@theme {
-  /* Accent */
-  --color-coral: var(--coral);
-  --color-coral-hover: var(--coral-hover);
-  --color-coral-subtle: var(--coral-subtle);
-
-  /* Relational */
-  --color-teal: var(--teal);
-  --color-teal-hover: var(--teal-hover);
-  --color-teal-subtle: var(--teal-subtle);
-
-  /* Canvas */
-  --color-canvas-bg: var(--canvas-bg);
-
-  /* Node surfaces */
-  --color-node-bg: var(--node-bg);
-  --color-node-border: var(--node-border);
-  --color-node-header-bg: var(--node-header-bg);
-  --color-node-row-border: var(--node-row-border);
-
-  /* Text */
-  --color-text-primary: var(--text-primary);
-  --color-text-secondary: var(--text-secondary);
-  --color-text-tertiary: var(--text-tertiary);
-
-  /* Surfaces */
-  --color-surface-1: var(--surface-1);
-  --color-surface-2: var(--surface-2);
-  --color-surface-3: var(--surface-3);
-
-  /* Borders */
-  --color-border: var(--border);
-  --color-border-strong: var(--border-strong);
-
-  /* Badges */
-  --color-badge-gray-bg: var(--badge-gray-bg);
-  --color-badge-gray-text: var(--badge-gray-text);
-  --color-badge-teal-bg: var(--badge-teal-bg);
-  --color-badge-teal-text: var(--badge-teal-text);
-  --color-badge-coral-bg: var(--badge-coral-bg);
-  --color-badge-coral-text: var(--badge-coral-text);
-  --color-badge-blue-bg: var(--badge-blue-bg);
-  --color-badge-blue-text: var(--badge-blue-text);
-
-  /* Edge */
-  --color-edge-color: var(--edge-color);
-  --color-edge-selected: var(--edge-selected);
-
-  /* Font families */
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
-}
-
-@layer base {
-  :root {
-    /* Accent */
-    --coral: #d85a30;
-    --coral-hover: #c24e28;
-    --coral-subtle: #faece7;
-
-    /* Relational */
-    --teal: #1d9e75;
-    --teal-hover: #178a64;
-    --teal-subtle: #e1f5ee;
-
-    /* Canvas */
-    --canvas-bg: #fcfbfa;
-    --canvas-dot: #72726c;
-    --canvas-cross: #72726c;
-
-    /* Node surfaces */
-    --node-bg: #ffffff;
-    --node-border: #d8d8d6;
-    --node-header-bg: #f4f3f0;
-    --node-row-border: #ebebea;
-
-    /* Text */
-    --text-primary: #141413;
-    --text-secondary: #6b6b68;
-    --text-tertiary: #a0a09c;
-
-    /* UI surfaces */
-    --surface-1: #ffffff;
-    --surface-2: #f9f9f8;
-    --surface-3: #f0f0ee;
-    --border: #e5e5e3;
-    --border-strong: #d0d0ce;
-
-    /* Badge — gray variant */
-    --badge-gray-bg: #f0f0ee;
-    --badge-gray-text: #5f5e5a;
-
-    /* Badge — teal variant */
-    --badge-teal-bg: #e1f5ee;
-    --badge-teal-text: #0f6e56;
-
-    /* Badge — coral variant */
-    --badge-coral-bg: #faece7;
-    --badge-coral-text: #a03d1e;
-
-    /* Badge — blue variant */
-    --badge-blue-bg: #e7f4fd;
-    --badge-blue-text: #1e5e8e;
-
-    /* Edge */
-    --edge-color: #1d9e75;
-    --edge-selected: #d85a30;
-
-    /* Minimap */
-    --minimap-bg: #f0f0ee;
-    --minimap-node: #d0d0ce;
-    --minimap-mask: rgba(240, 240, 238, 0.85);
-
-    /* Scrollbar */
-
-    /* Radius */
-    --radius-sm: 4px;
-    --radius-md: 6px;
-    --radius-lg: 8px;
-    --radius-xl: 10px;
-  }
-
-  .dark {
-    /* Accent */
-    --coral: #d85a30;
-    --coral-hover: #e0673c;
-    --coral-subtle: #2a1a12;
-
-    /* Relational */
-    --teal: #5dcaa5;
-    --teal-hover: #6ed4b0;
-    --teal-subtle: #0a3528;
-
-    /* Canvas */
-    --canvas-bg: #111110;
-    --canvas-dot: #4e4e4a;
-    --canvas-cross: #4e4e4a;
-
-    /* Node surfaces */
-    --node-bg: #1e1e1c;
-    --node-border: #363634;
-    --node-header-bg: #252523;
-    --node-row-border: #2a2a28;
-
-    /* Text */
-    --text-primary: #f0efea;
-    --text-secondary: #8a8a86;
-    --text-tertiary: #606060;
-
-    /* UI surfaces */
-    --surface-1: #1e1e1c;
-    --surface-2: #141413;
-    --surface-3: #252523;
-    --border: #2e2e2c;
-    --border-strong: #3a3a38;
-
-    /* Badge — gray variant */
-    --badge-gray-bg: #272725;
-    --badge-gray-text: #a0a09c;
-
-    /* Badge — teal variant */
-    --badge-teal-bg: #0a3528;
-    --badge-teal-text: #5dcaa5;
-
-    /* Badge — coral variant */
-    --badge-coral-bg: #2a1a12;
-    --badge-coral-text: #e8845e;
-
-    /* Badge — blue variant */
-    --badge-blue-bg: #1e2f3f;
-    --badge-blue-text: #6eb8e0;
-
-    /* Edge */
-    --edge-color: #5dcaa5;
-    --edge-selected: #d85a30;
-
-    /* Minimap */
-    --minimap-bg: #1a1a18;
-    --minimap-node: #3a3a38;
-    --minimap-mask: rgba(20, 20, 19, 0.85);
-
-    /* Scrollbar */
-  }
-}
-
 @layer base {
   * {
     box-sizing: border-box;
@@ -199,8 +14,8 @@
   }
 
   body {
-    background-color: var(--surface-2);
-    color: var(--text-primary);
+    background-color: var(--nx-ground);
+    color: var(--nx-fg);
     font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
     font-size: 14px;
     line-height: 1.5;
@@ -256,8 +71,11 @@
   }
 }
 
-/* UI rebuild tokens (DESIGN.md). Legacy tokens above go once every screen has moved over. */
+/* Design tokens (DESIGN.md). */
 @theme {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
   --color-ground: var(--nx-ground);
   --color-panel: var(--nx-panel);
   --color-sunk: var(--nx-sunk);

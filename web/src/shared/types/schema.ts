@@ -30,36 +30,6 @@ export type FieldType =
   // Fallback for any provider-specific type not listed above
   | (string & {});
 
-export type BadgeVariant = "teal" | "coral" | "gray";
-
-// Maps a FieldType to its visual badge variant on the canvas node.
-export const FIELD_TYPE_BADGE_MAP: Record<FieldType, BadgeVariant> = {
-  // Teal — relational / structural identity types
-  serial: "teal",
-  bigserial: "teal",
-  uuid: "teal",
-  integer: "teal",
-  bigint: "teal",
-  smallint: "teal",
-  // Coral — text / character types
-  varchar: "coral",
-  text: "coral",
-  char: "coral",
-  // Gray — everything else
-  boolean: "gray",
-  numeric: "gray",
-  real: "gray",
-  "double precision": "gray",
-  date: "gray",
-  time: "gray",
-  timestamp: "gray",
-  timestamptz: "gray",
-  interval: "gray",
-  json: "gray",
-  jsonb: "gray",
-  bytea: "gray",
-} as const;
-
 export interface Field {
   name: string;
   type: FieldType;
