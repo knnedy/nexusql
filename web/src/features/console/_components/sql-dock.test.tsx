@@ -14,7 +14,7 @@ const base: QueryResponse = {
   columns: [], columnTypes: [], rows: [], rowsAffected: 0, isWrite: false,
   truncated: false, statements: 1, requiresConfirmation: false,
 };
-const pets: QueryResponse = { ...base, columns: ["name"], rows: [{ name: "Rex" }, { name: "Tom" }] };
+const pets: QueryResponse = { ...base, columns: ["name"], rows: [["Rex"], ["Tom"]] };
 
 function Harness({ startOpen = true }: { startOpen?: boolean }) {
   const [open, setOpen] = useState(startOpen);
@@ -107,7 +107,7 @@ it("runs only the selected statement and says which lines it was", async () => {
 });
 
 it("names each result column's type", async () => {
-  vi.spyOn(api, "query").mockResolvedValue({ ...pets, columns: ["name", "age"], columnTypes: ["text", "int4"], rows: [{ name: "Rex", age: 3 }] });
+  vi.spyOn(api, "query").mockResolvedValue({ ...pets, columns: ["name", "age"], columnTypes: ["text", "int4"], rows: [["Rex", 3]] });
   renderDock();
   await run("SELECT name, age FROM pets");
   expect(await screen.findByRole("columnheader", { name: /age\s*int4/ })).toBeInTheDocument();
@@ -158,4 +158,18 @@ it("says so when the browser blocks copying", async () => {
   vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("denied"));
   await user.click(await screen.findByRole("button", { name: "Copy CSV" }));
   expect((await screen.findAllByText("Could not copy")).length).toBeGreaterThan(0);
+});
+
+it("shows and copies both columns when two share a name", async () => {
+  vi.spyOn(api, "query").mockResolvedValue({ ...base, columns: ["id", "id", "id_2"], columnTypes: ["int4", "int4", "text"], rows: [[1, 7, "x"]] });
+  renderDock();
+  await run("SELECT u.id, p.id, p.id_2 FROM users u, pets p");
+  expect(await screen.findByRole("cell", { name: "1" })).toBeInTheDocument();
+  expect(screen.getByRole("cell", { name: "7" })).toBeInTheDocument();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Copy CSV" }));
+  expect(await navigator.clipboard.readText()).toBe("id,id,id_2\n1,7,x");
+  await user.click(screen.getByRole("button", { name: "Copy JSON" }));
+  // JSON keys must differ, so the repeat is numbered past any name already taken.
+  await waitFor(async () => expect(JSON.parse(await navigator.clipboard.readText())).toEqual([{ id: 1, id_3: 7, id_2: "x" }]));
 });

@@ -188,7 +188,7 @@ func TestRunLeavesNoSettingsBehind(t *testing.T) {
 	}
 	res, err := dbtest.Script(ctx, p,
 		"SELECT count(*) AS n FROM pg_stat_activity WHERE application_name = 'leaked'", 0)
-	if err != nil || fmt.Sprint(res.Rows[0]["n"]) != "0" {
+	if err != nil || fmt.Sprint(res.Records()[0]["n"]) != "0" {
 		t.Fatalf("sessions still carrying the setting: %v (err %v), want 0", res.Rows, err)
 	}
 }
@@ -224,7 +224,7 @@ func TestReadOnlyCannotBeLeft(t *testing.T) {
 		}
 	}
 	res, err := dbtest.Script(ctx, p, "SELECT count(*) AS n FROM pg_tables WHERE tablename LIKE 'escaped_%'", 0)
-	if err != nil || fmt.Sprint(res.Rows[0]["n"]) != "0" {
+	if err != nil || fmt.Sprint(res.Records()[0]["n"]) != "0" {
 		t.Fatalf("tables made in read-only mode: %v (err %v)", res.Rows, err)
 	}
 }
@@ -264,7 +264,7 @@ func TestStatementsThatMayReturnRows(t *testing.T) {
 				t.Fatal(err)
 			}
 			if !res.IsWrite || len(res.Columns) != 1 || res.Columns[0] != c.column || len(res.Rows) != c.rows ||
-				fmt.Sprint(res.Rows[0][c.column]) != c.first {
+				fmt.Sprint(res.Rows[0][0]) != c.first {
 				t.Fatalf("got %+v, want %d %s rows starting %s, as a write", res, c.rows, c.column, c.first)
 			}
 		})
@@ -276,7 +276,7 @@ func TestStatementsThatMayReturnRows(t *testing.T) {
 			t.Fatalf("got %+v err %v, want a write with no columns", res, err)
 		}
 		res, _ = dbtest.Script(context.Background(), p, "SELECT count(*) AS n FROM hits", 0)
-		if fmt.Sprint(res.Rows[0]["n"]) != "1" {
+		if fmt.Sprint(res.Records()[0]["n"]) != "1" {
 			t.Fatalf("procedure did not run: %+v", res)
 		}
 	})

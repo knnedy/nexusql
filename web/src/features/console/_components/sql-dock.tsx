@@ -6,7 +6,7 @@ import Prism from "prismjs";
 import "prismjs/components/prism-sql";
 import { AlertTriangle, Check, ChevronDown, ChevronUp, Clock, Copy, Eraser, Loader2, Maximize2, Minimize2, Play, SquareTerminal } from "lucide-react";
 import { useRunQuery } from "../hooks/use-run-query";
-import { clampHeight, errorLine, isNumeric, loadHistory, MIN_DOCK, nearMiss, saveHistory, toRun, type HistoryEntry } from "../lib/console";
+import { clampHeight, errorLine, isNumeric, loadHistory, MIN_DOCK, nearMiss, saveHistory, toRecords, toRun, type HistoryEntry } from "../lib/console";
 import { toCsv } from "@/shared/lib/csv";
 import { cx } from "@/shared/lib/cx";
 import { studioSession } from "@/shared/lib/session-storage";
@@ -153,7 +153,7 @@ export function SqlDock({ open, onOpenChange, tables = [] }: { open: boolean; on
   async function copy(format: "json" | "csv") {
     if (!done || done.columns.length === 0) return;
     try {
-      await navigator.clipboard.writeText(format === "json" ? JSON.stringify(done.rows, null, 2) : toCsv(done.columns, done.rows));
+      await navigator.clipboard.writeText(format === "json" ? JSON.stringify(toRecords(done.columns, done.rows), null, 2) : toCsv(done.columns, done.rows));
       setCopied(format);
       setTimeout(() => setCopied(null), 1500);
     } catch {
@@ -393,14 +393,14 @@ export function SqlDock({ open, onOpenChange, tables = [] }: { open: boolean; on
 
 function ResultTable({ result }: { result: QueryResponse }) {
   if (result.rows.length === 0) return <p className="m-auto text-label text-fg-subtle">The query returned no rows.</p>;
-  const numeric = result.columns.map((c, i) => isNumeric(result.columnTypes?.[i] ?? "", result.rows.find((r) => r[c] !== null)?.[c]));
+  const numeric = result.columns.map((c, i) => isNumeric(result.columnTypes?.[i] ?? "", result.rows.find((r) => r[i] !== null)?.[i]));
   return (
     <div className="min-h-0 flex-1 overflow-auto">
       <table className="w-full border-collapse font-mono text-label">
         <thead className="sticky top-0 bg-panel">
           <tr>
             {result.columns.map((c, i) => (
-              <th key={c} className={cx("border-b border-line px-3 py-1 align-bottom font-semibold whitespace-nowrap text-fg-muted", numeric[i] ? "text-right" : "text-left")}>
+              <th key={i} className={cx("border-b border-line px-3 py-1 align-bottom font-semibold whitespace-nowrap text-fg-muted", numeric[i] ? "text-right" : "text-left")}>
                 <span translate="no">{c}</span>
                 {result.columnTypes?.[i] && <span className="block font-sans text-caption font-normal text-fg-subtle">{result.columnTypes[i]}</span>}
               </th>
@@ -410,9 +410,9 @@ function ResultTable({ result }: { result: QueryResponse }) {
         <tbody>
           {result.rows.map((row, r) => (
             <tr key={r} className="border-b border-line last:border-b-0 hover:bg-sunk">
-              {result.columns.map((c, i) => (
-                <td key={c} className={cx("h-7.5 px-3 whitespace-nowrap", numeric[i] && "text-right tabular-nums", row[c] === null ? "text-fg-subtle italic" : "text-fg")}>
-                  {row[c] === null ? "null" : typeof row[c] === "object" ? JSON.stringify(row[c]) : String(row[c])}
+              {row.map((v, i) => (
+                <td key={i} className={cx("h-7.5 px-3 whitespace-nowrap", numeric[i] && "text-right tabular-nums", v === null ? "text-fg-subtle italic" : "text-fg")}>
+                  {v === null ? "null" : typeof v === "object" ? JSON.stringify(v) : String(v)}
                 </td>
               ))}
             </tr>

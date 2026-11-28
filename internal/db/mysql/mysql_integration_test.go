@@ -178,7 +178,7 @@ func TestStatementsThatMayReturnRows(t *testing.T) {
 				t.Fatal(err)
 			}
 			if !res.IsWrite || len(res.Columns) != 1 || res.Columns[0] != c.column || len(res.Rows) != c.rows ||
-				dbtestStr(res.Rows[0][c.column]) != c.first {
+				dbtestStr(res.Rows[0][0]) != c.first {
 				t.Fatalf("got %+v, want %d %s rows starting %s, as a write", res, c.rows, c.column, c.first)
 			}
 		})

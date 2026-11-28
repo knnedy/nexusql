@@ -11,7 +11,7 @@ export function exportToCsv(
   );
 
   // The BOM tells Excel the file is UTF-8; without it non-ASCII text is garbled.
-  const csv = "\uFEFF" + toCsv(visibleColumns, rows);
+  const csv = "\uFEFF" + toCsv(visibleColumns, rows.map((row) => visibleColumns.map((col) => row[col])));
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");

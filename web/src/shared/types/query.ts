@@ -12,7 +12,8 @@ export interface QueryResponse {
   columns: string[];
   /** Per column, as the database names it (lower case); "" when it can't tell. */
   columnTypes: string[];
-  rows: Record<string, unknown>[];
+  /** Values in column order; two columns may share a name. */
+  rows: unknown[][];
   rowsAffected: number;
   isWrite: boolean;
   /** The server stopped at its row cap; more rows matched than are listed. */

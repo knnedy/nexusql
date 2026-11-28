@@ -201,9 +201,9 @@ func TestQueryResultsAlwaysCarryArrays(t *testing.T) {
 	for _, sql := range []string{"CREATE TABLE t (x INT)", "SELECT x FROM t", "BEGIN; COMMIT"} {
 		w := call(h, "POST", "/query", `{"sql":"`+sql+`","confirmed":true}`)
 		var res struct {
-			Columns     []string         `json:"columns"`
-			ColumnTypes []string         `json:"columnTypes"`
-			Rows        []map[string]any `json:"rows"`
+			Columns     []string `json:"columns"`
+			ColumnTypes []string `json:"columnTypes"`
+			Rows        [][]any  `json:"rows"`
 		}
 		if err := json.Unmarshal(w.Body.Bytes(), &res); err != nil || res.Columns == nil || res.ColumnTypes == nil || res.Rows == nil {
 			t.Errorf("%q: %d %s: columns, their types and rows must be arrays, never null", sql, w.Code, w.Body)
@@ -420,5 +420,17 @@ func TestConnectCreatesOnlyWhenAsked(t *testing.T) {
 	}
 	if _, err := os.Stat(path); err != nil {
 		t.Fatalf("file not created: %v", err)
+	}
+}
+
+func TestQueryKeepsColumnsThatShareAName(t *testing.T) {
+	h := newAPI(t)
+	uri := dbtest.SQLiteFile(t, "dup.db")
+	if w := call(h, "POST", "/connect", `{"uri":"`+uri+`","name":"dup"}`); w.Code != http.StatusOK {
+		t.Fatalf("connect: %d %s", w.Code, w.Body)
+	}
+	w := call(h, "POST", "/query", `{"sql":"SELECT 1 AS id, 2 AS id"}`)
+	if !strings.Contains(w.Body.String(), `"rows":[[1,2]]`) {
+		t.Errorf("%d %s: want each column's own value", w.Code, w.Body)
 	}
 }

@@ -840,8 +840,9 @@ label and Escape hint, errors announced, blocked clipboard reported, Export retr
 keyboard-scrollable code. (a) DONE. Left for step 14: result table not virtualised (capped
 at 1000 rows), Clear has no undo, History trigger uses the browser focus ring, Export header
 does not wrap at 1024px, seed result not announced.
-BUG found, not fixed (tell user): query results are maps keyed by column name in all three
-providers, so two columns with one name (SELECT u.id, p.id) show the same value twice.
+Fixed 2026-11-29: two query columns with one name showed one value twice. /api/query rows
+are now arrays in column order (db.QueryResult.Records() for by-name reads); JSON copy
+numbers a repeated key. NEXT: (b) legacy tokens, then (c) row-count estimates.
 
 1. Group C done 2026-11-28. Step 13 seed comp .impeccable/mocks/workspace-seed.html (v2) approved
    2026-11-28 ("not bad, let's see it in action"; v1 rejected as not good enough): plan list

@@ -59,6 +59,19 @@ export function isNumeric(type: string, value: unknown): boolean {
   return type ? NUMERIC.test(type) : typeof value === "number";
 }
 
+/** Rows keyed by column for JSON; a repeated name is numbered (id, id_2) to keep its value. */
+export function toRecords(columns: string[], rows: unknown[][]): Record<string, unknown>[] {
+  const taken = new Set(columns);
+  const seen = new Set<string>();
+  const keys = columns.map((name) => {
+    let key = name;
+    for (let n = 2; seen.has(key) || (key !== name && taken.has(key)); n++) key = `${name}_${n}`;
+    seen.add(key);
+    return key;
+  });
+  return rows.map((row) => Object.fromEntries(keys.map((key, i) => [key, row[i]])));
+}
+
 export const MIN_DOCK = 120;
 
 export function clampHeight(height: number, max: number): number {

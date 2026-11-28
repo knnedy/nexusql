@@ -197,7 +197,7 @@ func rowKey(t db.Table, key map[string]string) ([]db.KeyValue, error) {
 type QueryResult struct {
 	Columns              []string
 	ColumnTypes          []string // as the database names them; "" when unknown
-	Rows                 []map[string]any
+	Rows                 [][]any  // values in column order
 	RowsAffected         int64
 	IsWrite              bool
 	Truncated            bool // only the first MaxRows rows are included

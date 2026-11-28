@@ -58,7 +58,7 @@ func testSeed(t *testing.T, h Harness) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := str(res.Rows[0]["orphans"]); got != "0" {
+		if got := str(res.Records()[0]["orphans"]); got != "0" {
 			t.Fatalf("orphaned posts = %s, want 0", got)
 		}
 	})
@@ -77,7 +77,7 @@ func testSeedChosenTables(t *testing.T, h Harness) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return str(res.Rows[0]["n"])
+		return str(res.Records()[0]["n"])
 	}
 	users := count("users")
 
@@ -95,7 +95,7 @@ func testSeedChosenTables(t *testing.T, h Harness) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := str(orphans.Rows[0]["n"]); got != "0" {
+	if got := str(orphans.Records()[0]["n"]); got != "0" {
 		t.Errorf("orphaned posts = %s, want 0: keys to tables left out point at their existing rows", got)
 	}
 
@@ -116,7 +116,7 @@ func testSeedCancelled(t *testing.T, h Harness) {
 		if err != nil {
 			t.Fatalf("the provider must stay usable after a cancelled seed: %v", err)
 		}
-		return str(res.Rows[0]["n"])
+		return str(res.Records()[0]["n"])
 	}
 	before := count()
 
@@ -245,5 +245,5 @@ func testSeedLinks(t *testing.T, h Harness) {
 }
 
 func firstCell(r db.QueryResult) any {
-	return r.Rows[0][r.Columns[0]]
+	return r.Rows[0][0]
 }

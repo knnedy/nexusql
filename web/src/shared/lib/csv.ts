@@ -12,7 +12,7 @@ function cell(value: unknown): string {
 }
 
 /** RFC 4180 CSV with a header row; NULL is an empty cell, objects are JSON. */
-export function toCsv(columns: string[], rows: Record<string, unknown>[]): string {
-  const lines = [columns, ...rows.map((row) => columns.map((col) => row[col]))];
+export function toCsv(columns: string[], rows: unknown[][]): string {
+  const lines = [columns, ...rows];
   return lines.map((line) => line.map(cell).join(",")).join("\n");
 }

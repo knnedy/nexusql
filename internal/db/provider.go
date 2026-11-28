@@ -58,10 +58,22 @@ type SeedTx interface {
 type QueryResult struct {
 	Columns      []string
 	ColumnTypes  []string // per column, as the database names it, lower case; "" if unknown
-	Rows         []map[string]any
+	Rows         [][]any  // values in column order; two columns may share a name
 	RowsAffected int64
 	IsWrite      bool
 	Truncated    bool // more rows existed beyond the cap
+}
+
+// Records keys each row by column name, for results whose names are unique.
+func (r QueryResult) Records() []map[string]any {
+	out := make([]map[string]any, len(r.Rows))
+	for i, row := range r.Rows {
+		out[i] = make(map[string]any, len(r.Columns))
+		for j, col := range r.Columns {
+			out[i][col] = row[j]
+		}
+	}
+	return out
 }
 
 // ScriptOptions shape one console run.

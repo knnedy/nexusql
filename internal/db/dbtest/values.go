@@ -53,7 +53,7 @@ func testValues(t *testing.T, h Harness) {
 		if err != nil || len(res.Rows) != 1 {
 			t.Fatalf("rows %v err %v", res.Rows, err)
 		}
-		check(t, res.Rows[0])
+		check(t, res.Records()[0])
 	})
 	t.Run("edits round-trip the shown text", func(t *testing.T) {
 		tbl := tableOf(t, p, "vals")
@@ -75,7 +75,7 @@ func testValues(t *testing.T, h Harness) {
 		check(t, rows[0])
 		for expr, want := range h.Values.Stored {
 			res, err := Script(context.Background(), p, "SELECT "+expr+" AS v FROM vals", 0)
-			if err != nil || len(res.Rows) != 1 || str(res.Rows[0]["v"]) != want {
+			if err != nil || len(res.Rows) != 1 || str(res.Records()[0]["v"]) != want {
 				t.Errorf("%s = %v (err %v), want %s", expr, res.Rows, err, want)
 			}
 		}

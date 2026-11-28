@@ -13,7 +13,8 @@ async function openPets(page: Page) {
 
 async function sql(page: Page, query: string) {
   const res = await page.request.post("/api/query", { data: { sql: query } });
-  return (await res.json()).rows as Record<string, unknown>[];
+  const { columns, rows } = (await res.json()) as { columns: string[]; rows: unknown[][] };
+  return rows.map((row) => Object.fromEntries(columns.map((c, i) => [c, row[i]])));
 }
 
 test("saves an edit and keeps the new value on screen", async ({ page }) => {

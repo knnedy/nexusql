@@ -23,6 +23,16 @@ func testQuery(t *testing.T, h Harness) {
 		}
 	})
 
+	t.Run("keeps every column when two share a name", func(t *testing.T) {
+		res, err := Script(ctx, p, "SELECT 'a' AS v, 'b' AS v", 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(res.Columns) != 2 || len(res.Rows) != 1 || len(res.Rows[0]) != 2 || str(res.Rows[0][0]) != "a" || str(res.Rows[0][1]) != "b" {
+			t.Fatalf("columns %v rows %v, want both values in order", res.Columns, res.Rows)
+		}
+	})
+
 	t.Run("names each column's type as the database reports it", func(t *testing.T) {
 		res, err := Script(ctx, p, "SELECT id, email FROM users ORDER BY id", 0)
 		if err != nil {
@@ -78,7 +88,7 @@ func testQuery(t *testing.T, h Harness) {
 		if err != nil || len(res.Rows) != 1 {
 			t.Fatalf("count: %v %v", res.Rows, err)
 		}
-		return str(res.Rows[0]["n"])
+		return str(res.Records()[0]["n"])
 	}
 
 	t.Run("statements run in order and the last one answers", func(t *testing.T) {
@@ -88,7 +98,7 @@ func testQuery(t *testing.T, h Harness) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !res.IsWrite || len(res.Rows) != 1 || str(res.Rows[0]["email"]) != "semi;colon@x" {
+		if !res.IsWrite || len(res.Rows) != 1 || str(res.Records()[0]["email"]) != "semi;colon@x" {
 			t.Fatalf("got %+v, want the inserted row from the last statement", res)
 		}
 	})

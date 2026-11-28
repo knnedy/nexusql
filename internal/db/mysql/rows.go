@@ -120,7 +120,7 @@ func editArg(f db.Field, v *string) any {
 // of generic maps, converting each value via normalizeValue.
 func scanRows(rows *sql.Rows) ([]string, []map[string]any, error) {
 	res, err := scanRowsCapped(rows, 0)
-	return res.Columns, res.Rows, err
+	return res.Columns, res.Records(), err
 }
 
 // scanRowsCapped reads at most maxRows rows (0: all), noting whether more existed.
@@ -139,7 +139,7 @@ func scanRowsCapped(rows *sql.Rows, maxRows int) (db.QueryResult, error) {
 		declaredTypes[i] = ct.DatabaseTypeName()
 	}
 
-	result := make([]map[string]any, 0)
+	result := make([][]any, 0)
 	truncated := false
 	for rows.Next() {
 		if maxRows > 0 && len(result) == maxRows {
@@ -155,9 +155,9 @@ func scanRowsCapped(rows *sql.Rows, maxRows int) (db.QueryResult, error) {
 			return db.QueryResult{}, fmt.Errorf("scan row: %w", err)
 		}
 
-		row := make(map[string]any, len(columns))
-		for i, col := range columns {
-			row[col] = normalizeValue(values[i], declaredTypes[i])
+		row := make([]any, len(columns))
+		for i := range columns {
+			row[i] = normalizeValue(values[i], declaredTypes[i])
 		}
 		result = append(result, row)
 	}

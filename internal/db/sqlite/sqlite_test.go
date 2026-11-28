@@ -184,7 +184,7 @@ func TestInMemoryDatabaseSurvivesRuns(t *testing.T) {
 		t.Fatal("write succeeded in read-only mode")
 	}
 	res, err := dbtest.Script(ctx, p, "SELECT count(*) AS n FROM t", 0)
-	if err != nil || fmt.Sprint(res.Rows[0]["n"]) != "1" {
+	if err != nil || fmt.Sprint(res.Records()[0]["n"]) != "1" {
 		t.Fatalf("rows %v err %v, want the table kept with only the committed row", res.Rows, err)
 	}
 	if _, err := dbtest.Script(ctx, p, "INSERT INTO t VALUES (4)", 0); err != nil {

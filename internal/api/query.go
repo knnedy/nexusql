@@ -10,14 +10,14 @@ type queryRequest struct {
 }
 
 type queryResponse struct {
-	Columns              []string         `json:"columns"`
-	ColumnTypes          []string         `json:"columnTypes"`
-	Rows                 []map[string]any `json:"rows"`
-	RowsAffected         int64            `json:"rowsAffected"`
-	IsWrite              bool             `json:"isWrite"`
-	Truncated            bool             `json:"truncated"`
-	Statements           int              `json:"statements"`
-	RequiresConfirmation bool             `json:"requiresConfirmation"`
+	Columns              []string `json:"columns"`
+	ColumnTypes          []string `json:"columnTypes"`
+	Rows                 [][]any  `json:"rows"`
+	RowsAffected         int64    `json:"rowsAffected"`
+	IsWrite              bool     `json:"isWrite"`
+	Truncated            bool     `json:"truncated"`
+	Statements           int      `json:"statements"`
+	RequiresConfirmation bool     `json:"requiresConfirmation"`
 }
 
 func (h *handler) handleQuery(w http.ResponseWriter, r *http.Request) {
@@ -40,7 +40,7 @@ func (h *handler) handleQuery(w http.ResponseWriter, r *http.Request) {
 		res.ColumnTypes = []string{}
 	}
 	if res.Rows == nil {
-		res.Rows = []map[string]any{}
+		res.Rows = [][]any{}
 	}
 	writeJSON(w, http.StatusOK, queryResponse{
 		Columns:              res.Columns,
