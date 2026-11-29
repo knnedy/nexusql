@@ -7,11 +7,14 @@ import { describeRows, formatRows, rowShare } from "@/shared/lib/row-count";
 import type { Relation, RowCount, RowCounts, Table } from "@/shared/types/schema";
 import { IconButton } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
+import { Skeleton } from "@/shared/ui/surface";
 import { linkedTables } from "@/shared/lib/linked-tables";
 
 interface TablesSidebarProps {
   tables: Table[];
   relations: Relation[];
+  /** The schema is still on its way: no count, no "no tables". */
+  loading?: boolean;
   /** Arrives after the list; a table without one shows no count. */
   counts?: RowCounts;
   selected: string | null;
@@ -42,7 +45,7 @@ function Size({ count, max, on }: { count: RowCount | undefined; max: number; on
 }
 
 /** Every table, led by those linked to the selected one; filter with the field at the top. */
-export function TablesSidebar({ tables, relations, counts, selected, onSelect, collapsed, onToggle, footer, filterRef }: TablesSidebarProps) {
+export function TablesSidebar({ tables, relations, loading, counts, selected, onSelect, collapsed, onToggle, footer, filterRef }: TablesSidebarProps) {
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
   const match = (name: string) => !q || name.toLowerCase().includes(q);
@@ -67,7 +70,7 @@ export function TablesSidebar({ tables, relations, counts, selected, onSelect, c
     <aside aria-label="Tables" className="row-span-3 flex min-h-0 flex-col border-r border-line-strong bg-panel">
       <div className="flex h-12 shrink-0 items-center gap-2 border-b border-line pr-2 pl-4">
         <span className="text-body font-semibold">Tables</span>
-        <span className="text-label text-fg-subtle tabular-nums">{tables.length}</span>
+        {!loading && <span className="text-label text-fg-subtle tabular-nums">{tables.length}</span>}
         <IconButton label="Hide tables" onClick={onToggle} className="ml-auto">
           <PanelLeftClose aria-hidden />
         </IconButton>
@@ -75,57 +78,66 @@ export function TablesSidebar({ tables, relations, counts, selected, onSelect, c
       <div className="shrink-0 px-2.5 pt-2.5 pb-1">
         <Input ref={filterRef} aria-label="Filter tables" placeholder="Filter tables" value={query} onChange={(e) => setQuery(e.target.value)} leading={<Search aria-hidden />} />
       </div>
-      <nav className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-        {shownLinked.length > 0 && (
-          <section aria-label={`Linked to ${selected}`}>
-            <h3 className="mx-2 mt-3 mb-1 flex text-label font-medium text-fg-subtle">
-              Linked to {selected}
-              <span className="ml-auto font-normal tabular-nums">{shownLinked.length}</span>
-            </h3>
-            {shownLinked.map((l) => (
-              <button
-                key={l.key}
-                type="button"
-                onClick={() => onSelect(l.table)}
-                title={l.direction === "out" ? `${selected} points to ${l.table}` : `${l.table} points to ${selected}`}
-                className={ROW}>
-                {l.direction === "out" ? (
-                  <ArrowRight aria-label="points to" className="size-3.5 text-relation" />
-                ) : (
-                  <ArrowLeft aria-label="pointed to by" className="size-3.5 text-relation" />
-                )}
-                <span className="truncate">{l.table}</span>
-                <Size count={counts?.[l.table]} max={largest} />
-                <span className="col-span-2 col-start-2 truncate font-mono text-caption text-fg-subtle">{l.via}</span>
-              </button>
-            ))}
-          </section>
-        )}
-        <section aria-label="All tables">
-          <h3 className="mx-2 mt-3 mb-1 flex text-label font-medium text-fg-subtle">
-            All tables
-            <span className="ml-auto font-normal tabular-nums">{shownAll.length}</span>
-          </h3>
-          {shownAll.map((t) => {
-            const on = t.name === selected;
-            return (
-              <button
-                key={t.name}
-                type="button"
-                aria-current={on ? "true" : undefined}
-                onClick={() => onSelect(t.name)}
-                className={cx(ROW, on && "bg-accent-tint font-semibold hover:bg-accent-tint")}>
-                <Table2 aria-hidden className={cx("size-3.5", on ? "text-accent" : "text-fg-subtle")} />
-                <span className="truncate">{t.name}</span>
-                <Size count={counts?.[t.name]} max={largest} on={on} />
-              </button>
-            );
-          })}
-          {shownAll.length === 0 && (
-            <p className="px-2 py-4 text-label text-fg-subtle">{q ? `No table matches “${query.trim()}”.` : "This database has no tables yet."}</p>
+      {loading ? (
+        <div role="status" className="flex flex-1 flex-col gap-2.5 px-4 pt-4">
+          <span className="sr-only">Loading tables…</span>
+          {["w-7/10", "w-11/20", "w-4/5", "w-3/5", "w-9/20", "w-3/4"].map((w) => (
+            <Skeleton key={w} className={cx("h-3.5", w)} />
+          ))}
+        </div>
+      ) : (
+        <nav className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+          {shownLinked.length > 0 && (
+            <section aria-label={`Linked to ${selected}`}>
+              <h3 className="mx-2 mt-3 mb-1 flex text-label font-medium text-fg-subtle">
+                Linked to {selected}
+                <span className="ml-auto font-normal tabular-nums">{shownLinked.length}</span>
+              </h3>
+              {shownLinked.map((l) => (
+                <button
+                  key={l.key}
+                  type="button"
+                  onClick={() => onSelect(l.table)}
+                  title={l.direction === "out" ? `${selected} points to ${l.table}` : `${l.table} points to ${selected}`}
+                  className={ROW}>
+                  {l.direction === "out" ? (
+                    <ArrowRight aria-label="points to" className="size-3.5 text-relation" />
+                  ) : (
+                    <ArrowLeft aria-label="pointed to by" className="size-3.5 text-relation" />
+                  )}
+                  <span className="truncate">{l.table}</span>
+                  <Size count={counts?.[l.table]} max={largest} />
+                  <span className="col-span-2 col-start-2 truncate font-mono text-caption text-fg-subtle">{l.via}</span>
+                </button>
+              ))}
+            </section>
           )}
-        </section>
-      </nav>
+          <section aria-label="All tables">
+            <h3 className="mx-2 mt-3 mb-1 flex text-label font-medium text-fg-subtle">
+              All tables
+              <span className="ml-auto font-normal tabular-nums">{shownAll.length}</span>
+            </h3>
+            {shownAll.map((t) => {
+              const on = t.name === selected;
+              return (
+                <button
+                  key={t.name}
+                  type="button"
+                  aria-current={on ? "true" : undefined}
+                  onClick={() => onSelect(t.name)}
+                  className={cx(ROW, on && "bg-accent-tint font-semibold hover:bg-accent-tint")}>
+                  <Table2 aria-hidden className={cx("size-3.5", on ? "text-accent" : "text-fg-subtle")} />
+                  <span className="truncate">{t.name}</span>
+                  <Size count={counts?.[t.name]} max={largest} on={on} />
+                </button>
+              );
+            })}
+            {shownAll.length === 0 && (
+              <p className="px-2 py-4 text-label text-fg-subtle">{q ? `No table matches “${query.trim()}”.` : "This database has no tables yet."}</p>
+            )}
+          </section>
+        </nav>
+      )}
       {footer && <div className="flex flex-col gap-0.5 border-t border-line p-2">{footer}</div>}
     </aside>
   );

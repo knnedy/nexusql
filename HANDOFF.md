@@ -832,7 +832,7 @@ STEP 14 AUDIT done 2026-11-30 (no app changes; harness d18-harness/audit*.spec.t
 findings.jsonl + sheet-a1..a4.png in d18-harness/audit/, axe-core 4.10.2 injected from scratch):
  1 DONE (skip link to the open tab, sr-only h1, main) workspace has no main landmark, h1 or skip link (38 Tab stops of sidebar before the view);
    structure-table header is a second banner
- 2 loading shows as empty (sidebar "no tables yet", Tables 0); empty database: blank diagram,
+ 2 DONE (sidebar skeleton, Structure skeleton, shared NoTables + Open the SQL console) loading shows as empty (sidebar "no tables yet", Tables 0); empty database: blank diagram,
    Data says "Pick a table", Structure shows a header-only table
  3 Export header at 1024: file name squeezed to nothing, Download button cut off
  4 details card at 1024 covers the diagram controls (Auto-layout, Save as PNG)

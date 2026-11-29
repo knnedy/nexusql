@@ -60,3 +60,13 @@ test("a skip link jumps past the bar and the tables to the open view", async ({ 
   await page.keyboard.press("Enter");
   await expect(page.getByRole("tab", { name: "Data" })).toBeFocused();
 });
+
+test("an empty database says so in every view and offers the SQL console", async ({ page }) => {
+  await connectSqlite(page, "");
+  for (const view of ["diagram", "data", "structure"]) {
+    await page.goto(`/studio/?view=${view}`);
+    await expect(page.getByRole("main").getByText("This database has no tables yet")).toBeVisible();
+  }
+  await page.getByRole("button", { name: "Open the SQL console" }).click();
+  await expect(page.getByRole("textbox", { name: "SQL query" })).toBeFocused();
+});

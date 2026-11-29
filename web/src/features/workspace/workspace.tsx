@@ -13,10 +13,12 @@ import { rowCountsQueryOptions } from "@/shared/hooks/use-row-counts";
 import { useSchema } from "@/shared/hooks/use-schema";
 import { cx } from "@/shared/lib/cx";
 import { Button } from "@/shared/ui/button";
+import { Skeleton } from "@/shared/ui/surface";
 import { TabPanel, Tabs, tabId } from "@/shared/ui/tabs";
 import { ToastProvider } from "@/shared/ui/toast";
 import { TooltipProvider } from "@/shared/ui/tooltip";
 import { DataView } from "./_components/data-view";
+import { NoTables } from "./_components/no-tables";
 import { RelationshipTrail } from "./_components/relationship-trail";
 import { SearchPanel } from "./_components/search-panel";
 import { StructureView } from "./_components/structure-view";
@@ -53,7 +55,8 @@ function WorkspaceInner() {
   const params = useSearchParams();
   const view = parseView(params.get("view"));
   const table = params.get("table");
-  const { data: schema } = useSchema();
+  const { data: schema, isLoading: schemaLoading } = useSchema();
+  const noTables = !!schema && schema.tables.length === 0;
   const counts = useQuery(rowCountsQueryOptions()).data?.counts;
   const [collapsed, setCollapsed] = useState(false);
   const [dockOpen, setDockOpen] = useState(false);
@@ -93,6 +96,10 @@ function WorkspaceInner() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [focusFilter]);
+  function openSql() {
+    setDockOpen(true);
+    requestAnimationFrame(() => document.getElementById("sql-editor")?.focus());
+  }
   const selectTable = useCallback((name: string | null) => go(name ? selectTableUpdates(name) : { table: null }), [go]);
 
   const searchItems = useMemo<SearchItem[]>(() => {
@@ -132,6 +139,7 @@ function WorkspaceInner() {
       <TopBar onSearch={() => setSearchOpen(true)} skipTo={tabId(TABS_ID, view)} />
       <TablesSidebar
         counts={counts}
+        loading={schemaLoading}
         tables={schema?.tables ?? []}
         relations={relations}
         selected={table}
@@ -148,49 +156,56 @@ function WorkspaceInner() {
       />
       {/* No box of its own: its two rows stay in the page grid. */}
       <main className="contents">
-      <div className="flex min-w-0 items-stretch gap-3.5 border-b border-line bg-panel px-4">
-        <RelationshipTrail trail={trail} relations={relations} onSelect={selectTable} />
-        <Tabs label="View" idPrefix={TABS_ID} items={VIEW_TABS} value={view} onChange={(v) => go({ view: v })} />
-        {view === "diagram" && (
-          <Button size="sm" variant="ghost" className="ml-auto self-center aria-pressed:bg-sunk aria-pressed:text-fg" aria-pressed={detailsOpen} onClick={() => setDetailsOpen((o) => !o)}>
-            <PanelRight aria-hidden />
-            Details
-          </Button>
-        )}
-      </div>
-      <TabPanel idPrefix={TABS_ID} id={view} className="relative min-h-0 overflow-hidden">
-        {view === "diagram" && (
-          <CanvasStudio
-            selectedTable={table}
-            onSelectTable={selectTable}
-            detailsOpen={detailsOpen}
-            onCloseDetails={() => setDetailsOpen(false)}
-            onOpenData={(name) => go({ ...selectTableUpdates(name), view: "data" })}
-          />
-        )}
-        {view === "data" && <DataView table={table} />}
-        {view === "structure" && (
-          <StructureView
-            counts={counts}
-            table={table}
-            tables={schema?.tables ?? []}
-            relations={relations}
-            onSelectTable={selectTable}
-            onOpenData={(name) => go({ ...selectTableUpdates(name), view: "data" })}
-            hrefFor={(name) => `/studio/?${nextSearch(params, selectTableUpdates(name))}`}
-          />
-        )}
-        {view === "export" && (
-          <ExportView
-            format={params.get("format")}
-            onFormatChange={(f) => go({ format: f })}
-            schema={schema}
-            table={table}
-            include={parseInclude(params.get("include"))}
-            onIncludeChange={(i) => go({ include: i === "all" ? null : i })}
-          />
-        )}
-      </TabPanel>
+        <div className="flex min-w-0 items-stretch gap-3.5 border-b border-line bg-panel px-4">
+          <RelationshipTrail trail={trail} relations={relations} onSelect={selectTable} />
+          <Tabs label="View" idPrefix={TABS_ID} items={VIEW_TABS} value={view} onChange={(v) => go({ view: v })} />
+          {view === "diagram" && !noTables && (
+            <Button size="sm" variant="ghost" className="ml-auto self-center aria-pressed:bg-sunk aria-pressed:text-fg" aria-pressed={detailsOpen} onClick={() => setDetailsOpen((o) => !o)}>
+              <PanelRight aria-hidden />
+              Details
+            </Button>
+          )}
+        </div>
+        <TabPanel idPrefix={TABS_ID} id={view} className="relative min-h-0 overflow-hidden">
+          {noTables && view !== "export" ? (
+            <NoTables onOpenSql={openSql} />
+          ) : (
+            <>
+              {view === "diagram" && (
+                <CanvasStudio
+                  selectedTable={table}
+                  onSelectTable={selectTable}
+                  detailsOpen={detailsOpen}
+                  onCloseDetails={() => setDetailsOpen(false)}
+                  onOpenData={(name) => go({ ...selectTableUpdates(name), view: "data" })}
+                />
+              )}
+              {view === "data" && <DataView table={table} />}
+              {view === "structure" && !schema && <Skeleton className="m-6 h-64" />}
+              {view === "structure" && schema && (
+                <StructureView
+                  counts={counts}
+                  table={table}
+                  tables={schema?.tables ?? []}
+                  relations={relations}
+                  onSelectTable={selectTable}
+                  onOpenData={(name) => go({ ...selectTableUpdates(name), view: "data" })}
+                  hrefFor={(name) => `/studio/?${nextSearch(params, selectTableUpdates(name))}`}
+                />
+              )}
+              {view === "export" && (
+                <ExportView
+                  format={params.get("format")}
+                  onFormatChange={(f) => go({ format: f })}
+                  schema={schema}
+                  table={table}
+                  include={parseInclude(params.get("include"))}
+                  onIncludeChange={(i) => go({ include: i === "all" ? null : i })}
+                />
+              )}
+            </>
+          )}
+        </TabPanel>
       </main>
       <SqlDock open={dockOpen} onOpenChange={setDockOpen} tables={tableNames} />
       <SeedDialog
