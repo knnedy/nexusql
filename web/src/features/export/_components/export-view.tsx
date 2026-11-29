@@ -37,6 +37,7 @@ function mermaidTooLarge(text: string): boolean {
 const NUMBERED =
   "[&_code]:[counter-reset:line] [&_.line]:before:mr-4 [&_.line]:before:inline-block [&_.line]:before:w-8 [&_.line]:before:text-right [&_.line]:before:text-fg-subtle [&_.line]:before:content-[counter(line)] [&_.line]:before:[counter-increment:line] [&_.line]:before:select-none";
 
+// The light code theme is drawn for white; on the sunk ground its greys fall under 4.5:1.
 function Code({ code, lang, wrap }: { code: string; lang: string; wrap: boolean }) {
   const [html, setHtml] = useState("");
   const { resolvedTheme } = useTheme();
@@ -46,7 +47,7 @@ function Code({ code, lang, wrap }: { code: string; lang: string; wrap: boolean 
     codeToHtml(code, { lang, theme }).then(setHtml, () => setHtml(""));
   }, [code, lang, resolvedTheme]);
 
-  const frame = "min-h-0 flex-1 overflow-auto bg-sunk font-mono text-label leading-relaxed select-text";
+  const frame = "min-h-0 flex-1 overflow-auto bg-panel dark:bg-sunk font-mono text-label leading-relaxed select-text";
   // Focusable, so the keyboard can scroll it.
   const region = { tabIndex: 0, role: "region", "aria-label": "Code", translate: "no" } as const;
   if (!html) return <pre {...region} className={cx(frame, "p-4 text-fg", wrap ? "whitespace-pre-wrap break-words" : "whitespace-pre")}>{code}</pre>;

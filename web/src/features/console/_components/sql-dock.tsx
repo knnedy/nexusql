@@ -236,7 +236,7 @@ export function SqlDock({ open, onOpenChange, tables = [] }: { open: boolean; on
             <Menu.Root>
               <Menu.Trigger
                 disabled={history.length === 0}
-                className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-control px-2.5 text-body text-fg-muted hover:bg-sunk hover:text-fg disabled:pointer-events-none disabled:opacity-50 data-popup-open:bg-sunk">
+                className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-control px-2.5 text-body text-fg-muted hover:bg-sunk hover:text-fg focus-visible:outline-2 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-50 data-popup-open:bg-sunk">
                 <Clock aria-hidden className="size-3.5" />
                 History
                 {history.length > 0 && <span className="text-caption text-fg-subtle tabular-nums">{history.length}</span>}
@@ -278,7 +278,7 @@ export function SqlDock({ open, onOpenChange, tables = [] }: { open: boolean; on
             <Button size="sm" variant={confirming ? "danger" : "primary"} disabled={!sql.trim() || runQuery.isPending} onClick={run}>
               {runQuery.isPending ? <Loader2 aria-hidden className="motion-safe:animate-spin" /> : <Play aria-hidden />}
               {confirming ? "Confirm & Run" : hasSelection ? "Run selection" : "Run"}
-              <span aria-hidden className="ml-0.5 rounded-sm border border-current/35 px-1 text-caption leading-4 opacity-80">
+              <span aria-hidden className="ml-0.5 rounded-sm border border-current/35 px-1 text-caption leading-4">
                 Ctrl ↵
               </span>
             </Button>
@@ -395,7 +395,7 @@ function ResultTable({ result }: { result: QueryResponse }) {
   if (result.rows.length === 0) return <p className="m-auto text-label text-fg-subtle">The query returned no rows.</p>;
   const numeric = result.columns.map((c, i) => isNumeric(result.columnTypes?.[i] ?? "", result.rows.find((r) => r[i] !== null)?.[i]));
   return (
-    <div className="min-h-0 flex-1 overflow-auto">
+    <div role="region" aria-label="Query results" tabIndex={0} className="min-h-0 flex-1 overflow-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent">
       <table className="w-full border-collapse font-mono text-label">
         <thead className="sticky top-0 bg-panel">
           <tr>

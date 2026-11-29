@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* dark: follows the app's theme (a class on <html>), not the operating system's. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @layer base {
   * {
     box-sizing: border-box;

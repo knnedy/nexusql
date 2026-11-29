@@ -1,6 +1,6 @@
 "use client";
 
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes, ComponentProps, ReactNode } from "react";
 import { cx } from "@/shared/lib/cx";
 import { Tooltip } from "./tooltip";
 
@@ -25,7 +25,7 @@ const SIZES: Record<ButtonSize, string> = {
   md: "h-7.5 px-3",
 };
 
-export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+export interface ButtonProps extends ComponentProps<"button"> {
   variant?: ButtonVariant;
   size?: ButtonSize;
 }

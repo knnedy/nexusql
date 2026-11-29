@@ -55,6 +55,8 @@ it("runs on Ctrl+Enter and shows the rows with their count", async () => {
   expect(query).toHaveBeenCalledWith({ sql: "SELECT name FROM pets", confirmed: false });
   expect(await screen.findByRole("cell", { name: "Rex" })).toBeInTheDocument();
   expect(screen.getByRole("status")).toHaveTextContent(/2 rows/);
+  // Scrollable by keyboard: the results can take focus.
+  expect(screen.getByRole("region", { name: "Query results" })).toHaveAttribute("tabindex", "0");
 });
 
 it("asks before a write and sends the confirmation when told to run it", async () => {

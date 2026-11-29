@@ -89,10 +89,10 @@ export function TablesSidebar({ tables, relations, loading, counts, selected, on
         <nav className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
           {shownLinked.length > 0 && (
             <section aria-label={`Linked to ${selected}`}>
-              <h3 className="mx-2 mt-3 mb-1 flex text-label font-medium text-fg-subtle">
+              <h2 className="mx-2 mt-3 mb-1 flex text-label font-medium text-fg-subtle">
                 Linked to {selected}
                 <span className="ml-auto font-normal tabular-nums">{shownLinked.length}</span>
-              </h3>
+              </h2>
               {shownLinked.map((l) => (
                 <button
                   key={l.key}
@@ -113,10 +113,10 @@ export function TablesSidebar({ tables, relations, loading, counts, selected, on
             </section>
           )}
           <section aria-label="All tables">
-            <h3 className="mx-2 mt-3 mb-1 flex text-label font-medium text-fg-subtle">
+            <h2 className="mx-2 mt-3 mb-1 flex text-label font-medium text-fg-subtle">
               All tables
               <span className="ml-auto font-normal tabular-nums">{shownAll.length}</span>
-            </h3>
+            </h2>
             {shownAll.map((t) => {
               const on = t.name === selected;
               return (

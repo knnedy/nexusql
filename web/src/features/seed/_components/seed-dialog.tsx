@@ -60,6 +60,7 @@ function SeedPanel({ schema, table, onClose, onOpenData }: Omit<SeedDialogProps,
   const [picked, setPicked] = useState<string | null>(null);
   const [round, setRound] = useState(0);
   const abort = useRef<AbortController | null>(null);
+  const doneRef = useRef<HTMLButtonElement>(null);
   // Closing the dialog is a Stop: rows must never land behind a dismissed dialog.
   useEffect(() => () => abort.current?.abort(), []);
 
@@ -81,6 +82,10 @@ function SeedPanel({ schema, table, onClose, onOpenData }: Omit<SeedDialogProps,
     },
   });
   const result = run.data;
+  // The outcome is read out with Done, where focus lands when the seed finishes.
+  useEffect(() => {
+    if (result) doneRef.current?.focus();
+  }, [result]);
   const troubled = result && rows.find((r) => result.skipped?.[r.table] || result.problems?.[r.table])?.table;
   const known = (t: string | null) => (t && rows.some((r) => r.table === t) ? t : null);
   const selected = known(picked) ?? (result ? troubled : null) ?? known(table) ?? rows[0]?.table ?? null;
@@ -218,7 +223,7 @@ function SeedPanel({ schema, table, onClose, onOpenData }: Omit<SeedDialogProps,
       <footer className="flex items-center gap-2 border-t border-line bg-panel px-5 py-3">
         {result ? (
           <>
-            <p className="mr-auto text-label text-fg-muted">
+            <p id="seed-outcome" className="mr-auto text-label text-fg-muted">
               <b className="font-semibold text-fg">
                 Added {plural(Object.values(result.rowsInserted).reduce((a, b) => a + b, 0), "row")} to {plural(Object.keys(result.rowsInserted).length, "table")}.
               </b>{" "}
@@ -238,7 +243,7 @@ function SeedPanel({ schema, table, onClose, onOpenData }: Omit<SeedDialogProps,
                 Open {selected}
               </Button>
             )}
-            <Button size="sm" variant="primary" onClick={onClose}>
+            <Button ref={doneRef} size="sm" variant="primary" aria-describedby="seed-outcome" onClick={onClose}>
               Done
             </Button>
           </>
@@ -340,7 +345,11 @@ function SamplePane({ table, fields, nullChance, round, onAgain }: { table: stri
         </Button>
       </div>
       <p className="px-5 pb-2.5 text-label text-fg-muted">Made from the column types and rules. Nothing is written until you add rows.</p>
-      <div className="mx-5 mb-4 max-h-full min-h-0 self-start overflow-auto rounded-card border border-line bg-panel">
+      <div
+        role="region"
+        aria-label="Sample rows"
+        tabIndex={0}
+        className="mx-5 mb-4 max-h-full min-h-0 self-start overflow-auto rounded-card border border-line bg-panel focus-visible:outline-2 focus-visible:outline-accent">
         {sample.isError ? (
           <p className="p-3 text-label text-danger">{sample.error.message}</p>
         ) : !sample.data ? (

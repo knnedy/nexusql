@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
@@ -99,6 +99,7 @@ it("shows sample rows of the chosen table before anything is written", async () 
   expect(sample).toHaveTextContent("18450");
   await userEvent.click(within(row("customers")).getByRole("button", { name: /^customers/ }));
   expect(api.seedSample).toHaveBeenLastCalledWith({ table: "customers", rows: 3, nullChance: 0.2 });
+  expect(screen.getByRole("region", { name: /Sample rows/ })).toHaveAttribute("tabindex", "0");
 });
 
 it("seeds the plan, then reports what went in and why rows were skipped", async () => {
@@ -111,6 +112,9 @@ it("seeds the plan, then reports what went in and why rows were skipped", async 
   await userEvent.click(screen.getByRole("button", { name: "Add 30 rows" }));
   expect(seed.mock.calls[0][0]).toEqual({ rowsPerTable: 1, nullChance: 0.2, tables: { customers: 10, addresses: 10, orders: 10 } });
   expect(await screen.findByText(/Added 28 rows to 3 tables/)).toBeInTheDocument();
+  // Focus moves to Done, which carries the outcome for screen readers.
+  await waitFor(() => expect(screen.getByRole("button", { name: "Done" })).toHaveFocus());
+  expect(screen.getByRole("button", { name: "Done" })).toHaveAccessibleDescription(/Added 28 rows to 3 tables/);
   expect(row("orders")).toHaveTextContent("8 · 2 skipped");
   expect(screen.getByText(/CHECK constraint failed/)).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Open orders" }));
