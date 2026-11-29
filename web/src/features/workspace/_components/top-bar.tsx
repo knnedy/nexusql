@@ -46,7 +46,7 @@ function AccessSwitch() {
 }
 
 /** The app bar: project menu, connection, access and theme. */
-export function TopBar({ onSearch }: { onSearch: () => void }) {
+export function TopBar({ onSearch, skipTo }: { onSearch: () => void; /** Id of what the skip link focuses. */ skipTo: string }) {
   const router = useRouter();
   const disconnect = useDisconnect();
   // The session lives in sessionStorage, which the server never sees.
@@ -57,6 +57,16 @@ export function TopBar({ onSearch }: { onSearch: () => void }) {
 
   return (
     <header className="col-span-2 flex h-13 items-center gap-3 border-b border-line bg-panel pr-3 pl-3.5">
+      <a
+        href={`#${skipTo}`}
+        onClick={(e) => {
+          e.preventDefault();
+          document.getElementById(skipTo)?.focus();
+        }}
+        className="sr-only rounded-control bg-panel px-3 py-1.5 text-body font-medium focus:not-sr-only focus:absolute focus:top-2.5 focus:left-2 focus:z-50 focus:outline-2 focus:outline-accent">
+        Skip to the view
+      </a>
+      <h1 className="sr-only">{mounted ? projectName : "NexusQL"}</h1>
       {/* The icon file has 17% clear padding; the negative margin takes it back. */}
       <Image src={icon} alt="NexusQL" width={44} height={44} className="-mx-2 shrink-0" priority />
       <Menu.Root>

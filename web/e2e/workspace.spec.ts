@@ -47,3 +47,16 @@ test("Ctrl+K goes to a table or a column's table; / and Ctrl+B work the sidebar"
   await page.keyboard.press("Control+b");
   await expect(page.getByRole("button", { name: "Show tables" })).toBeVisible();
 });
+
+test("a skip link jumps past the bar and the tables to the open view", async ({ page }) => {
+  await connectSqlite(page, SHOP);
+  await page.goto("/studio/?view=data&table=orders");
+  await expect(page.getByRole("main")).toHaveCount(1);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+  await page.keyboard.press("Tab");
+  const skip = page.getByRole("link", { name: "Skip to the view" });
+  await expect(skip).toBeFocused();
+  await expect(skip).toBeInViewport();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("tab", { name: "Data" })).toBeFocused();
+});

@@ -13,7 +13,7 @@ import { rowCountsQueryOptions } from "@/shared/hooks/use-row-counts";
 import { useSchema } from "@/shared/hooks/use-schema";
 import { cx } from "@/shared/lib/cx";
 import { Button } from "@/shared/ui/button";
-import { TabPanel, Tabs } from "@/shared/ui/tabs";
+import { TabPanel, Tabs, tabId } from "@/shared/ui/tabs";
 import { ToastProvider } from "@/shared/ui/toast";
 import { TooltipProvider } from "@/shared/ui/tooltip";
 import { DataView } from "./_components/data-view";
@@ -79,7 +79,7 @@ function WorkspaceInner() {
   const focusFilter = useCallback(() => {
     setCollapsed(false);
     requestAnimationFrame(() => filterRef.current?.focus());
-  }, []);
+  }, [setCollapsed]);
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       const shortcut = shortcutFor(e);
@@ -129,7 +129,7 @@ function WorkspaceInner() {
         "grid h-screen grid-rows-[auto_3rem_minmax(0,1fr)_auto] bg-ground text-body text-fg",
         collapsed ? "grid-cols-[3.25rem_minmax(0,1fr)]" : "grid-cols-[16.5rem_minmax(0,1fr)]",
       )}>
-      <TopBar onSearch={() => setSearchOpen(true)} />
+      <TopBar onSearch={() => setSearchOpen(true)} skipTo={tabId(TABS_ID, view)} />
       <TablesSidebar
         counts={counts}
         tables={schema?.tables ?? []}
@@ -146,6 +146,8 @@ function WorkspaceInner() {
           </Button>
         }
       />
+      {/* No box of its own: its two rows stay in the page grid. */}
+      <main className="contents">
       <div className="flex min-w-0 items-stretch gap-3.5 border-b border-line bg-panel px-4">
         <RelationshipTrail trail={trail} relations={relations} onSelect={selectTable} />
         <Tabs label="View" idPrefix={TABS_ID} items={VIEW_TABS} value={view} onChange={(v) => go({ view: v })} />
@@ -189,6 +191,7 @@ function WorkspaceInner() {
           />
         )}
       </TabPanel>
+      </main>
       <SqlDock open={dockOpen} onOpenChange={setDockOpen} tables={tableNames} />
       <SeedDialog
         open={seedOpen}

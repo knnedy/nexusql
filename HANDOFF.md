@@ -824,6 +824,28 @@ shrunken full tables; judge on realistic schemas side by side with the user.
 
 ## Next 3 steps
 
+RESUME HERE (user stopped 2026-11-29 after pushing): next is step 14, ~2-4h (unaudited).
+Offered, awaiting a yes: audit first (every screen at 1024px, keyboard only, loading/empty/
+error states), report findings and a firmer time before changing anything. README fix (port
+is 7080, old screenshots) and diagram card row counts go with step 15.
+STEP 14 AUDIT done 2026-11-30 (no app changes; harness d18-harness/audit*.spec.ts, shots +
+findings.jsonl + sheet-a1..a4.png in d18-harness/audit/, axe-core 4.10.2 injected from scratch):
+ 1 DONE (skip link to the open tab, sr-only h1, main) workspace has no main landmark, h1 or skip link (38 Tab stops of sidebar before the view);
+   structure-table header is a second banner
+ 2 loading shows as empty (sidebar "no tables yet", Tables 0); empty database: blank diagram,
+   Data says "Pick a table", Structure shows a header-only table
+ 3 Export header at 1024: file name squeezed to nothing, Download button cut off
+ 4 details card at 1024 covers the diagram controls (Auto-layout, Save as PNG)
+ 5 keyboard: Enter/Space on a focused card does nothing; Data cells unreachable (edit is
+   mouse-only); column resize mouse-only
+ 6 dock result + seed sample scroll areas not focusable; light code theme comments/purple
+   3.9-4.3:1 on sunk; Run key hint 3.7:1
+ 7 connect error is the raw driver text, repeated, no next step
+ 8 earlier deferrals: Clear undo, History focus ring, seed result not announced; dock result
+   table not virtualised (capped 1000; suggest leave)
+Estimate 4-5.5h (grid keyboard ~1-1.5h of it). Awaiting user go-ahead/order.
+The note below is the previous session's plan, now done.
+
 RESUME HERE (user, 2026-11-28, after pushing feat/ui-rebuild): finish the leftover issues
 before group D, in this order: (a) web-design-guidelines review of the SQL dock, Export
 and Seed screens (skipped when they were built); (b) remove the legacy tokens now that
@@ -850,6 +872,12 @@ map removed; before/after screenshots match (harness d18-harness/tokens.spec.ts)
 count + bar, Structure Rows column. Diagram card headers have no count (DESIGN.md asks).
 LEFTOVERS DONE. NEXT: discuss the large-schema approach with the user, then group D.
 The 400-table e2e test fails under load (also without this change), passes when quieter.
+
+PINNED (user, 2026-11-29: do after the app is finished on this branch): large schemas.
+Measured first card: 25 tables ~2.3s, 50 ~3s, 100 ~4s, 200 ~9-12s, 400 ~20-30s. Proposal,
+not yet approved: (1) up to 100 tables must feel good; (2) above ~150 show the chosen
+table and neighbours with "Draw all tables" (comp first); (3) move the 400-table e2e out of
+the normal run; (4) update PRODUCT.md "several hundred". Estimate 1-1.5h.
 
 1. Group C done 2026-11-28. Step 13 seed comp .impeccable/mocks/workspace-seed.html (v2) approved
    2026-11-28 ("not bad, let's see it in action"; v1 rejected as not good enough): plan list
