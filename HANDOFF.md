@@ -840,7 +840,7 @@ findings.jsonl + sheet-a1..a4.png in d18-harness/audit/, axe-core 4.10.2 injecte
    mouse-only); column resize mouse-only
  6 DONE (+ dark: now follows the app theme class; sidebar headings h2; axe clean both themes) dock result + seed sample scroll areas not focusable; light code theme comments/purple
    3.9-4.3:1 on sunk; Run key hint 3.7:1
- 7 connect error is the raw driver text, repeated, no next step
+ 7 DONE (db.ConnectError reasons refused/host/timeout/auth/database; API sends reason; page shows title + hint, driver text under a toggle) connect error is the raw driver text, repeated, no next step
  8 History ring + seed result (focus Done, described) DONE; LEFT: Clear undo; dock result
    table not virtualised (capped 1000; suggest leave)
 Estimate 4-5.5h (grid keyboard ~1-1.5h of it). Awaiting user go-ahead/order.

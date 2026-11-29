@@ -3,6 +3,7 @@ package mysql
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 
@@ -51,7 +52,7 @@ func Connect(ctx context.Context, uri string) (db.Provider, error) {
 
 	if err := conn.PingContext(pingCtx); err != nil {
 		conn.Close()
-		return nil, fmt.Errorf("database unreachable: %w", err)
+		return nil, &db.ConnectError{Reason: connectReason(err), Err: fmt.Errorf("database unreachable: %w", err)}
 	}
 
 	return &provider{conn: conn}, nil
@@ -65,4 +66,18 @@ func (p *provider) Close() {
 	if p.conn != nil {
 		p.conn.Close()
 	}
+}
+
+// connectReason reads MySQL's refusal numbers, then the shared network failures.
+func connectReason(err error) db.ConnectReason {
+	var me *mysql.MySQLError
+	if errors.As(err, &me) {
+		switch me.Number {
+		case 1045: // ER_ACCESS_DENIED_ERROR
+			return db.ReasonAuth
+		case 1049: // ER_BAD_DB_ERROR
+			return db.ReasonNoDatabase
+		}
+	}
+	return db.NetReason(err)
 }

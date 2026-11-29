@@ -13,6 +13,8 @@ import (
 
 	"github.com/knnedy/nexusql/internal/api"
 	"github.com/knnedy/nexusql/internal/db/dbtest"
+	_ "github.com/knnedy/nexusql/internal/db/mysql"
+	_ "github.com/knnedy/nexusql/internal/db/postgres"
 	_ "github.com/knnedy/nexusql/internal/db/sqlite"
 	"github.com/knnedy/nexusql/internal/projects"
 	"github.com/knnedy/nexusql/internal/session"
@@ -448,5 +450,16 @@ func TestSchemaRowCounts(t *testing.T) {
 	w := call(h, "GET", "/schema/row-counts", "")
 	if want := `{"counts":{"t":{"rows":2,"kind":"exact"}}}`; strings.TrimSpace(w.Body.String()) != want {
 		t.Errorf("%d %s, want %s", w.Code, w.Body, want)
+	}
+}
+
+func TestConnectSaysWhyItFailed(t *testing.T) {
+	h := newAPI(t)
+	for _, uri := range []string{"postgres://u@127.0.0.1:1/x?sslmode=disable", "mysql://u@127.0.0.1:1/x"} {
+		w := call(h, "POST", "/connect", `{"uri":"`+uri+`","name":"x"}`)
+		var res struct{ Error, Reason string }
+		if err := json.Unmarshal(w.Body.Bytes(), &res); err != nil || w.Code != http.StatusBadRequest || res.Reason != "refused" || res.Error == "" {
+			t.Errorf("%s: %d %s, want 400 with reason refused and the driver's message", uri, w.Code, w.Body)
+		}
 	}
 }

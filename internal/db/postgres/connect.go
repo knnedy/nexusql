@@ -2,9 +2,11 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/knnedy/nexusql/internal/db"
 )
@@ -49,7 +51,7 @@ func Connect(ctx context.Context, uri string) (db.Provider, error) {
 
 	if err := pool.Ping(ctx); err != nil {
 		pool.Close()
-		return nil, fmt.Errorf("database unreachable: %w", err)
+		return nil, &db.ConnectError{Reason: connectReason(err), Err: fmt.Errorf("database unreachable: %w", err)}
 	}
 
 	return &provider{pool: pool}, nil
@@ -63,4 +65,18 @@ func (p *provider) Close() {
 	if p.pool != nil {
 		p.pool.Close()
 	}
+}
+
+// connectReason reads Postgres's refusal codes, then the shared network failures.
+func connectReason(err error) db.ConnectReason {
+	var pe *pgconn.PgError
+	if errors.As(err, &pe) {
+		switch pe.Code {
+		case "28P01", "28000": // invalid_password, invalid_authorization_specification
+			return db.ReasonAuth
+		case "3D000": // invalid_catalog_name
+			return db.ReasonNoDatabase
+		}
+	}
+	return db.NetReason(err)
 }

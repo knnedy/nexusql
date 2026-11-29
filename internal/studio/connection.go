@@ -44,7 +44,15 @@ func (s *Service) connect(ctx context.Context, uri, name string, create bool) (C
 		if errors.Is(cctx.Err(), context.DeadlineExceeded) {
 			err = fmt.Errorf("no answer within %s: %w", s.cfg.ConnectTimeout, err)
 		}
-		return ConnectResult{}, invalid(scrubPassword(err, uri))
+		var reason db.ConnectReason
+		var ce *db.ConnectError
+		if errors.As(err, &ce) {
+			reason = ce.Reason
+		}
+		if errors.Is(cctx.Err(), context.DeadlineExceeded) {
+			reason = db.ReasonTimeout
+		}
+		return ConnectResult{}, invalid(&db.ConnectError{Reason: reason, Err: scrubPassword(err, uri)})
 	}
 
 	if err := s.session.Set(conn); err != nil {

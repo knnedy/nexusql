@@ -25,6 +25,25 @@ import type { SeedRequest, SeedResponse, SeedSample } from "@/shared/types/seed"
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
 
+/** A failed request; reason is the server's machine-readable cause, when it sends one. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly reason?: string,
+  ) {
+    super(message);
+  }
+}
+
+function errorReason(body: string): string | undefined {
+  try {
+    const parsed: unknown = JSON.parse(body);
+    return parsed && typeof parsed === "object" && "reason" in parsed && typeof parsed.reason === "string" ? parsed.reason : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** The server's {"error": "..."} message, or the raw body when it has none. */
 function errorMessage(body: string): string {
   try {
@@ -50,10 +69,8 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   });
 
   if (!response.ok) {
-    throw new Error(
-      errorMessage(await response.text()) ||
-        `Request failed with status ${response.status}`,
-    );
+    const body = await response.text();
+    throw new ApiError(errorMessage(body) || `Request failed with status ${response.status}`, errorReason(body));
   }
 
   return response.json() as Promise<T>;

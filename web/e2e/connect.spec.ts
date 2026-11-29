@@ -22,3 +22,15 @@ test("a SQLite file is only created when asked", async ({ page }) => {
   await expect(page).toHaveURL(/\/studio/);
   expect(existsSync(file)).toBe(true);
 });
+
+test("a failed connection says what happened and what to check", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Project name").fill("nowhere");
+  await page.getByLabel("Connection URI").fill("postgres://nobody@127.0.0.1:1/none?sslmode=disable");
+  await page.getByRole("button", { name: "Connect" }).click();
+  const alert = page.locator("form").getByRole("alert");
+  await expect(alert).toContainText("Nothing answered at that address");
+  await expect(alert).toContainText("Check that the database is running");
+  await alert.getByText("What the driver said").click();
+  await expect(alert).toContainText("connection refused");
+});

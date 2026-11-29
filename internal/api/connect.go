@@ -39,6 +39,11 @@ func (h *handler) handleConnect(w http.ResponseWriter, r *http.Request) {
 	default:
 		res, err = h.studio.Connect(r.Context(), req.URI, req.Name)
 	}
+	var ce *db.ConnectError
+	if errors.As(err, &ce) && ce.Reason != "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error(), "reason": string(ce.Reason)})
+		return
+	}
 	if err != nil {
 		writeServiceError(w, err)
 		return

@@ -4,7 +4,9 @@ package postgres_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -336,5 +338,25 @@ func TestLargeTablesUseTheDatabaseEstimate(t *testing.T) {
 	// 32,768 rows; statistics are sampled, so only roughly.
 	if c := got["heap"]; c.Kind != db.CountEstimate || c.Rows < 20_000 || c.Rows > 50_000 {
 		t.Errorf("heap = %+v, want an estimate near 32768", c)
+	}
+}
+
+func TestConnectNamesTheReason(t *testing.T) {
+	good, err := url.Parse(dbtest.PostgresDB(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	badPassword, noDatabase := *good, *good
+	badPassword.User = url.UserPassword(good.User.Username(), "wrong")
+	noDatabase.Path = "/no_such_db"
+	for _, c := range []struct {
+		uri  string
+		want db.ConnectReason
+	}{{badPassword.String(), db.ReasonAuth}, {noDatabase.String(), db.ReasonNoDatabase}} {
+		_, err := postgres.Connect(context.Background(), c.uri)
+		var ce *db.ConnectError
+		if !errors.As(err, &ce) || ce.Reason != c.want {
+			t.Errorf("%s: %v, want reason %q", c.want, err, c.want)
+		}
 	}
 }

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight, FolderOpen, Link2, Loader2 } from "lucide-react";
 import { AppBar } from "@/components/app-bar";
 import { LocalNotes } from "@/components/local-notes";
+import { ApiError } from "@/shared/api/client";
 import { useProjects } from "@/shared/hooks/use-projects";
 import { cx } from "@/shared/lib/cx";
 import { studioSession } from "@/shared/lib/session-storage";
@@ -15,6 +16,7 @@ import { Input } from "@/shared/ui/input";
 import { ProviderMark } from "@/shared/ui/provider-mark";
 import { TooltipProvider } from "@/shared/ui/tooltip";
 import { useConnect } from "./hooks/use-connect";
+import { explainConnectError, uniqueLines } from "./lib/connect-error";
 import { detectProvider, validateConnection, type ConnectionErrors } from "./lib/connection-form";
 
 const EXAMPLES: { label: string; provider: DatabaseProvider; uri: string }[] = [
@@ -22,6 +24,31 @@ const EXAMPLES: { label: string; provider: DatabaseProvider; uri: string }[] = [
   { label: "MySQL on this machine", provider: "mysql", uri: "mysql://root:password@127.0.0.1:3306/app" },
   { label: "SQLite file", provider: "sqlite", uri: "sqlite:///absolute/path/to/app.db" },
 ];
+
+function ConnectFailure({ error }: { error: unknown }) {
+  const message = uniqueLines(error instanceof Error ? error.message : "Could not connect.");
+  const known = explainConnectError(error instanceof ApiError ? error.reason : undefined);
+  return (
+    <div role="alert" className="rounded-control border border-danger/40 bg-danger-tint px-3 py-2 text-label text-fg">
+      {known ? (
+        <>
+          <p className="font-semibold text-danger">{known.title}</p>
+          <p className="mt-0.5">{known.hint}</p>
+          <details className="mt-1.5 text-fg-muted">
+            <summary className="cursor-pointer rounded-sm hover:text-fg focus-visible:outline-2 focus-visible:outline-accent">What the driver said</summary>
+            <p translate="no" className="mt-1 font-mono text-caption break-words whitespace-pre-wrap">
+              {message}
+            </p>
+          </details>
+        </>
+      ) : (
+        <p translate="no" className="break-words whitespace-pre-wrap text-danger">
+          {message}
+        </p>
+      )}
+    </div>
+  );
+}
 
 function Field({ label, error, hint, children }: { label: string; error?: string; hint?: ReactNode; children: (ids: { id: string; describedBy?: string }) => ReactNode }) {
   const id = useId();
@@ -180,11 +207,7 @@ export default function ConnectView() {
               </label>
             )}
 
-            {connect.isError && (
-              <p role="alert" className="rounded-control border border-danger/40 bg-danger-tint px-3 py-2 text-label text-danger">
-                {connect.error instanceof Error ? connect.error.message : "Could not connect."}
-              </p>
-            )}
+            {connect.isError && <ConnectFailure error={connect.error} />}
 
             <Button type="submit" variant="primary" className="h-9 text-title" disabled={connect.isPending}>
               {connect.isPending ? <Loader2 aria-hidden className="animate-spin" /> : null}
