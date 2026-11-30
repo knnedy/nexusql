@@ -1070,6 +1070,10 @@ SAFE PROJECT STORE (user agreed 2026-12-01, branch feat/safe-project-store): kee
    rebuilt unsigned binary (untested, no Mac here).
  + DONE note: passwords get their own line (KeyRound) under "Projects are saved in …projects.json."
    (user read the old one-sentence note as "everything is in projects.json").
+ + ci go-os job: go test sqlite/projects/sample + build on windows-latest and macos-latest with
+   NEXUSQL_KEYCHAIN_TEST=1 (TestRealKeychain: real Credential Manager / Keychain round trip and
+   the 2560-byte Windows cap; the mock test skips there). Never set that variable locally.
+   First run pending: watch for Windows rename-over-open-file in TestSavesNeverLeave… .
 Later (not yet agreed): open a file from the command line, e.g. `nexusql ./app.db`; it fits
 how developers work and handles relative paths without a dialog.
 

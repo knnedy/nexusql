@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/knnedy/nexusql/internal/db"
@@ -63,7 +64,7 @@ func TestSavesNeverLeaveAHalfWrittenFile(t *testing.T) {
 	if len(entries) != 1 {
 		t.Fatalf("left beside projects.json: %v", entries)
 	}
-	if info, _ := os.Stat(path); info.Mode().Perm() != 0o600 {
+	if info, _ := os.Stat(path); runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 { // Windows has no Unix modes
 		t.Fatalf("mode %v, want 0600", info.Mode().Perm())
 	}
 }

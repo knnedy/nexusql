@@ -21,6 +21,22 @@ jobs:
       - run: make vet
       - run: make test
       - run: make go-build
+  # File paths and the keychain differ per OS; these run on real Windows and macOS.
+  go-os:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: go test ./internal/db/sqlite/ ./internal/projects/ ./internal/sample/
+        env:
+          NEXUSQL_KEYCHAIN_TEST: "1"
+      - run: go build ./cmd/nexusql
   integration:
     runs-on: ubuntu-latest
     steps:
