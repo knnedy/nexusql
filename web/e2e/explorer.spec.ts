@@ -206,3 +206,20 @@ test("edits a cell from the keyboard alone", async ({ page }) => {
   await page.reload();
   await expect(page.getByRole("grid").getByText("Tim", { exact: true })).toBeVisible();
 });
+
+test("columns fit what they hold, text takes the spare width, and a set width stays", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await connectSqlite(page, SETUP);
+  await openPets(page);
+  const width = async (col: string) => Number(await page.getByRole("separator", { name: `Resize ${col}` }).getAttribute("aria-valuenow"));
+  expect(await width("age")).toBeLessThan(120);
+  expect(await width("name")).toBeGreaterThan(300);
+  expect(await width("name")).toBe(await width("nick"));
+
+  await page.getByRole("separator", { name: "Resize name" }).focus();
+  await page.keyboard.press("Shift+ArrowLeft");
+  const set = await width("name");
+  await page.getByRole("button", { name: "Sort by age" }).click();
+  await expect(page).toHaveURL(/sort=age/);
+  expect(await width("name")).toBe(set);
+});

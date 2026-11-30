@@ -851,13 +851,15 @@ row counts DONE (user chose A: count right of header; full card "N rows" replace
 400-table first render unchanged ~21s), then critique + polish.
 CRITIQUE 2026-11-30 (31/40, .impeccable/critique/2026-11-30T13-11-31Z__web-src-app.md; shots
 d18-harness/crit/, tour crit.spec.ts). User: fix all five + Ctrl+K shortcut list.
- 1 grid columns all 200px -> type-aware widths (COMP FIRST)
+ 1 DONE (comp .impeccable/mocks/polish-grid-regions.html approved): explorer/lib/column-width.ts;
+   type base + header need (mono caption 7.2px/char), text/JSON share spare room up to 560;
+   dragged widths kept per table (data-grid onColumnSizingChange); jsdom ResizeObserver stub
  2 diagram region pill "books 8" reads as a table -> group label (COMP FIRST)
  3 Projects connected row inset side bar DONE (removed; pill says Connected)
  4 DONE: seeded dates within the last 3 years; birth/born/dob 18-80 years back (seed.when)
  5 DONE: details card toggle is now "CREATE statement" + chevron (aria-expanded); section + copy renamed
  + DONE: ? and a "Keyboard shortcuts" action in Ctrl+K show a shortcut list inside the search panel
-NEXT: comps for 1 (grid widths) and 2 (region labels), shown in the browser before code.
+NEXT: 2 region labels ("Around books · 8 tables", no pill, lighter; comp approved).
 Found while shooting: seed ignored numeric
 CHECKs (reviews.rating BETWEEN 1 AND 5 skipped every row). FIXED: db.RangeOf + Field.Range
 on all three dialects (pg quotes negatives '-100', MySQL prints -(100)), seed picks inside.

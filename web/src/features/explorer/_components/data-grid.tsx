@@ -10,7 +10,7 @@ import {
   type ColumnDef,
   type Row,
 } from "@tanstack/react-table";
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { AlertCircle, ArrowDown, ArrowUp, ArrowUpRight, ChevronsUpDown, Lock, TableProperties, TriangleAlert } from "lucide-react";
 
 import { useStudioStore } from "@/shared/store/studio-store";
@@ -21,6 +21,7 @@ import { Skeleton } from "@/shared/ui/surface";
 import { normalizeFieldType } from "@/shared/lib/utils";
 import { editKey as cellKey, rowKey, type RowKey } from "../lib/row-key";
 import { cellText, isUnchanged } from "../lib/cell";
+import { columnWidths } from "../lib/column-width";
 
 export interface PendingEdit {
   key: RowKey;
@@ -379,7 +380,6 @@ export default function DataGrid({
             ) : (
               col
             ),
-          size: 200,
           minSize: MIN_WIDTH,
           cell: (info) => {
             if (!field) {
@@ -459,6 +459,33 @@ export default function DataGrid({
     ],
   );
 
+  // Widths start from each column's type and the view's width; a dragged width wins, per table.
+  const [room, setRoom] = useState(0);
+  const scrollRef = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return;
+    const observer = new ResizeObserver(() => setRoom(el.clientWidth));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const [dragged, setDragged] = useState<{ table: string; sizes: Record<string, number> }>({ table: tableName, sizes: {} });
+  const userSizes = dragged.table === tableName ? dragged.sizes : {};
+  const autoSizes = useMemo(
+    () =>
+      columnWidths(
+        columns
+          .filter((col) => columnVisibility[col] !== false)
+          .map((col) => {
+            const field = fieldMap.get(col);
+            const target = relationMap.get(col)?.targetTable;
+            const sub = field ? `${field.type}${field.isPrimaryKey ? " · PK" : ""}${target ? ` · → ${target}` : ""}` : "";
+            return { name: col, type: field ? normalizeFieldType(field.type, provider) : null, sub };
+          }),
+        room,
+      ),
+    [columns, columnVisibility, fieldMap, relationMap, provider, room],
+  );
+  const columnSizing = { ...autoSizes, ...userSizes };
+
   const table = useTable({
     features,
     data: rows,
@@ -467,6 +494,12 @@ export default function DataGrid({
     enableColumnResizing: true,
     state: {
       columnVisibility,
+      columnSizing,
+    },
+    onColumnSizingChange: (updater) => {
+      const next = typeof updater === "function" ? updater(columnSizing) : updater;
+      const changed = Object.fromEntries(Object.entries(next).filter(([col, w]) => w !== columnSizing[col]));
+      setDragged({ table: tableName, sizes: { ...userSizes, ...changed } });
     },
     onColumnVisibilityChange: (updater) => {
       const next =
@@ -474,7 +507,6 @@ export default function DataGrid({
       onColumnVisibilityChange(next);
     },
     defaultColumn: {
-      size: 200,
       minSize: MIN_WIDTH,
     },
   });
@@ -543,7 +575,7 @@ export default function DataGrid({
   }
 
   return (
-    <div className="flex-1 overflow-auto overscroll-contain">
+    <div ref={scrollRef} className="flex-1 overflow-auto overscroll-contain">
       {lockedReason && (
         <div role="status" className="sticky left-0 flex items-center gap-1.75 border-b border-line bg-sunk px-4 py-1.5 text-label text-fg-muted">
           <Lock size={12} aria-hidden />

@@ -208,16 +208,25 @@ describe("DataGrid keyboard", () => {
   it("resizes a column with the arrow keys", async () => {
     const { user } = renderGrid();
     const handle = screen.getByRole("separator", { name: "Resize name" });
-    expect(handle).toHaveAttribute("aria-valuenow", "200");
+    expect(handle).toHaveAttribute("aria-valuenow", "240");
     handle.focus();
     await user.keyboard("{ArrowRight}");
-    expect(handle).toHaveAttribute("aria-valuenow", "216");
+    expect(handle).toHaveAttribute("aria-valuenow", "256");
     await user.keyboard("{Shift>}{ArrowLeft}{/Shift}");
-    expect(handle).toHaveAttribute("aria-valuenow", "152");
+    expect(handle).toHaveAttribute("aria-valuenow", "192");
     await user.keyboard("{Shift>}{ArrowLeft}{ArrowLeft}{/Shift}");
     expect(handle).toHaveAttribute("aria-valuenow", "80"); // the narrowest a column goes
     await user.keyboard("{ArrowRight}");
     expect(handle).toHaveAttribute("aria-valuenow", "96"); // widens straight away from the floor
+  });
+
+  it("sizes each column for what it holds", () => {
+    renderGrid();
+    const width = (col: string) => Number(screen.getByRole("separator", { name: `Resize ${col}` }).getAttribute("aria-valuenow"));
+    expect(width("active")).toBe(96); // its name and sort arrow need more than a yes/no's 80
+    expect(width("id")).toBe(120); // "integer · PK" needs more than a number's 96
+    expect(width("mood")).toBe(160);
+    expect(width("meta")).toBe(240);
   });
 
   it("makes a clicked cell the one Tab returns to", async () => {
