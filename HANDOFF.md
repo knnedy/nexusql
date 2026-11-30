@@ -848,7 +848,15 @@ Estimate 4-5.5h (grid keyboard ~1-1.5h of it). Awaiting user go-ahead/order.
 STEP 15 (started 2026-11-30): README DONE (port 7080, new shots of a made-up bookshop schema,
 harness d18-harness/readme.spec.ts; NOT the user's Quizify, README is public), diagram card
 row counts DONE (user chose A: count right of header; full card "N rows" replaces "N columns";
-400-table first render unchanged ~21s), then critique + polish. Found while shooting: seed ignored numeric
+400-table first render unchanged ~21s), then critique + polish.
+CRITIQUE 2026-11-30 (31/40, .impeccable/critique/2026-11-30T13-11-31Z__web-src-app.md; shots
+d18-harness/crit/, tour crit.spec.ts). User: fix all five + Ctrl+K shortcut list.
+ 1 grid columns all 200px -> type-aware widths (COMP FIRST)
+ 2 diagram region pill "books 8" reads as a table -> group label (COMP FIRST)
+ 3 Projects connected row inset side bar DONE (removed; pill says Connected)
+ 4 seeded dates 1900-2025 -> recent
+ 5 "Show DDL"/"CREATE statement"/"SQL DDL" -> "Show CREATE statement" on the details card
+ + "Keyboard shortcuts" in Ctrl+K Found while shooting: seed ignored numeric
 CHECKs (reviews.rating BETWEEN 1 AND 5 skipped every row). FIXED: db.RangeOf + Field.Range
 on all three dialects (pg quotes negatives '-100', MySQL prints -(100)), seed picks inside.
 The note below is the previous session's plan, now done.

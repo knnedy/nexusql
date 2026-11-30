@@ -8,7 +8,6 @@ import { AppBar } from "@/components/app-bar";
 import { LocalNotes } from "@/components/local-notes";
 import { useConnect } from "@/features/connect/hooks/use-connect";
 import { useDeleteProject, useProjects, useRenameProject } from "@/shared/hooks/use-projects";
-import { cx } from "@/shared/lib/cx";
 import { studioSession } from "@/shared/lib/session-storage";
 import { formatRelativeTime } from "@/shared/lib/utils";
 import type { Project } from "@/shared/types/project";
@@ -49,10 +48,7 @@ function ProjectRow({ project, connected, onDelete }: { project: Project; connec
 
   return (
     <li
-      className={cx(
-        "group relative grid min-h-16 grid-cols-[2.25rem_minmax(0,1fr)_6rem_6rem] items-center gap-3.5 border-t border-line pr-3 pl-3.5 first:border-t-0 focus-within:bg-sunk hover:bg-sunk",
-        connected && "shadow-[inset_3px_0_0_var(--nx-relation-line)]",
-      )}>
+      className="group relative grid min-h-16 grid-cols-[2.25rem_minmax(0,1fr)_6rem_6rem] items-center gap-3.5 border-t border-line pr-3 pl-3.5 first:border-t-0 focus-within:bg-sunk hover:bg-sunk">
       <span className="grid size-9 place-items-center rounded-card border border-line bg-sunk">
         <ProviderMark provider={project.provider} size={20} />
       </span>
