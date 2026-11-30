@@ -189,3 +189,20 @@ test("rows per page lives in the URL and survives a reload", async ({ page }) =>
   await page.reload();
   await expect(page.getByText("1–25 of 60")).toBeVisible();
 });
+
+test("edits a cell from the keyboard alone", async ({ page }) => {
+  await connectSqlite(page, SETUP);
+  await openPets(page);
+  const grid = page.getByRole("grid", { name: "Rows of pets" });
+  await grid.getByRole("gridcell").first().focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("textbox", { name: "Edit name" })).toBeFocused();
+  await page.keyboard.type("Tim");
+  await page.keyboard.press("Enter");
+  await expect(grid.getByRole("gridcell", { name: "Tim" })).toBeFocused();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await page.reload();
+  await expect(page.getByRole("grid").getByText("Tim", { exact: true })).toBeVisible();
+});

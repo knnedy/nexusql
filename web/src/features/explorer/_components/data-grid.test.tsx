@@ -1,7 +1,7 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import type { Field } from "@/shared/types/schema";
+import type { Field, Relation } from "@/shared/types/schema";
 import { editKey } from "../lib/row-key";
 import DataGrid, { type PendingEdit } from "./data-grid";
 
@@ -37,6 +37,7 @@ function renderGrid(
     pendingEdits?: Map<string, PendingEdit>;
     readOnlyReason?: string | null;
     fields?: Field[];
+    relations?: Relation[];
   } = {},
 ) {
   const cols = props.fields ?? fields;
@@ -47,7 +48,7 @@ function renderGrid(
       columns={cols.map((f) => f.name)}
       fields={cols}
       enums={[{ name: "mood", values: ["happy", "sad"] }]}
-      relations={[]}
+      relations={props.relations ?? []}
       rows={rows}
       isLoading={false}
       isError={false}
@@ -138,5 +139,76 @@ describe("DataGrid editing", () => {
     expect(screen.getByRole("status")).toHaveTextContent("no primary key");
     await user.dblClick(screen.getByText("Tom"));
     expect(screen.queryByRole("textbox")).toBeNull();
+  });
+});
+
+describe("DataGrid keyboard", () => {
+  const cell = (row: number, col: number) => within(screen.getAllByRole("row")[row + 1]).getAllByRole("gridcell")[col];
+  async function tabIn(user: ReturnType<typeof userEvent.setup>) {
+    for (let i = 0; i < 20 && document.activeElement?.getAttribute("role") !== "gridcell"; i++) await user.tab();
+  }
+
+  it("takes one Tab stop and moves between cells with the arrow keys", async () => {
+    const { user } = renderGrid();
+    expect(screen.getByRole("grid", { name: "Rows of pets" })).toBeInTheDocument();
+    expect(screen.getAllByRole("gridcell").filter((c) => c.tabIndex === 0)).toHaveLength(1);
+    await tabIn(user);
+    expect(cell(0, 0)).toHaveFocus();
+    await user.keyboard("{ArrowRight}{ArrowDown}");
+    expect(cell(1, 1)).toHaveFocus();
+    await user.keyboard("{ArrowDown}{ArrowRight}{ArrowRight}");
+    expect(cell(1, 3)).toHaveFocus(); // stops at the last row
+    await user.keyboard("{End}");
+    expect(cell(1, 5)).toHaveFocus();
+    await user.keyboard("{Home}");
+    expect(cell(1, 0)).toHaveFocus();
+    await user.keyboard("{Control>}{Home}{/Control}");
+    expect(cell(0, 0)).toHaveFocus();
+    await user.keyboard("{Control>}{End}{/Control}");
+    expect(cell(1, 5)).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("grid")).not.toContainElement(document.activeElement as HTMLElement);
+  });
+
+  it("edits with Enter or F2 and hands focus back to the cell", async () => {
+    const { user, onCellEdit } = renderGrid();
+    await tabIn(user);
+    await user.keyboard("{ArrowDown}{ArrowRight}{Enter}");
+    expect(screen.getByRole("textbox", { name: "Edit name" })).toHaveFocus();
+    await user.keyboard("Tim{Enter}");
+    expect(onCellEdit).toHaveBeenCalledWith(expect.objectContaining({ column: "name", newValue: "Tim" }));
+    expect(cell(1, 1)).toHaveFocus();
+    await user.keyboard("{F2}");
+    await user.keyboard("x{Escape}");
+    expect(onCellEdit).toHaveBeenCalledTimes(1);
+    expect(cell(1, 1)).toHaveFocus();
+  });
+
+  it("opens no editor from the keyboard when the grid is read-only", async () => {
+    const { user } = renderGrid({ readOnlyReason: "Read-only connection." });
+    expect(screen.getByRole("grid")).toHaveAttribute("aria-readonly", "true");
+    await tabIn(user);
+    await user.keyboard("{ArrowRight}{Enter}");
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(cell(0, 1)).toHaveFocus();
+  });
+
+  it("gives only the current cell's related-row link a Tab stop", async () => {
+    const owner: Relation = { constraintName: "fk", sourceTable: "pets", sourceField: "name", targetTable: "owners", targetField: "name", sourceFields: ["name"], targetFields: ["name"], onDelete: "NO ACTION", onUpdate: "NO ACTION" } as Relation;
+    const { user } = renderGrid({ fields: fields.map((f) => (f.name === "name" ? { ...f, isForeignKey: true } : f)), relations: [owner] });
+    const links = () => screen.getAllByRole("button", { name: "Go to related row" });
+    expect(links().map((l) => l.tabIndex)).toEqual([-1, -1]);
+    await tabIn(user);
+    await user.keyboard("{ArrowDown}{ArrowRight}");
+    expect(links().map((l) => l.tabIndex)).toEqual([-1, 0]);
+    await user.tab();
+    expect(links()[1]).toHaveFocus();
+  });
+
+  it("makes a clicked cell the one Tab returns to", async () => {
+    const { user } = renderGrid();
+    await user.click(screen.getByText("Tom"));
+    expect(cell(1, 1)).toHaveAttribute("tabindex", "0");
+    expect(cell(0, 0)).toHaveAttribute("tabindex", "-1");
   });
 });

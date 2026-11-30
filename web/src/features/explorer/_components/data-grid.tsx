@@ -10,7 +10,7 @@ import {
   type ColumnDef,
   type Row,
 } from "@tanstack/react-table";
-import { useMemo, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { AlertCircle, ArrowDown, ArrowUp, ArrowUpRight, ChevronsUpDown, Lock, TableProperties, TriangleAlert } from "lucide-react";
 
 import { useStudioStore } from "@/shared/store/studio-store";
@@ -104,7 +104,12 @@ interface EditableCellProps {
   onCommit: (next: string | null) => void;
   onCancel: () => void;
   onNavigate: (() => void) | null;
+  rowIndex: number;
+  column: string;
 }
+
+// The grid's current cell, by context: in the column defs it would remount every cell on each move.
+const ActiveCell = createContext<{ row: number; column: string | undefined }>({ row: -1, column: undefined });
 
 function EditableCell({
   value,
@@ -120,7 +125,11 @@ function EditableCell({
   onCommit,
   onCancel,
   onNavigate,
+  rowIndex,
+  column,
 }: EditableCellProps) {
+  const here = useContext(ActiveCell);
+  const active = here.row === rowIndex && here.column === column;
   const current = pending ? pending.newValue : cellText(value);
   const [localValue, setLocalValue] = useState(current ?? "");
   const suppressBlurRef = useRef(false);
@@ -238,6 +247,7 @@ function EditableCell({
           }}
           aria-label="Go to related row"
           title="Go to related row"
+          tabIndex={active ? 0 : -1}
           className="grid size-5 shrink-0 cursor-pointer place-items-center rounded-sm text-relation opacity-0 group-hover/cell:opacity-100 hover:bg-relation-tint focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-accent">
           <ArrowUpRight size={13} aria-hidden />
         </button>
@@ -301,6 +311,21 @@ export default function DataGrid({
     rowId: string;
     columnId: string;
   } | null>(null);
+  // The one cell in the Tab order (ARIA grid pattern); arrows move it.
+  const [activeCell, setActiveCell] = useState({ row: 0, col: 0 });
+  const visibleColumns = columns.filter((c) => columnVisibility[c] !== false);
+  const at = { row: Math.max(0, Math.min(activeCell.row, rows.length - 1)), col: Math.max(0, Math.min(activeCell.col, visibleColumns.length - 1)) };
+  const activeColumn = visibleColumns[at.col];
+  const gridRef = useRef<HTMLTableElement>(null);
+  const focusPending = useRef(false);
+  useEffect(() => {
+    if (!focusPending.current) return;
+    focusPending.current = false;
+    // An editor closing leaves focus on the body; focus that went elsewhere stays there.
+    const now = document.activeElement;
+    if (now && now !== document.body && !gridRef.current?.contains(now)) return;
+    gridRef.current?.querySelector<HTMLElement>(`[data-cell="${at.row}:${at.col}"]`)?.focus();
+  });
 
   const fieldMap = useMemo(
     () => new Map(fields.map((f) => [f.name, f])),
@@ -384,8 +409,14 @@ export default function DataGrid({
                 onStartEdit={() =>
                   setEditingCell({ rowId: row.id, columnId: col })
                 }
-                onCancel={() => setEditingCell(null)}
+                onCancel={() => {
+                  focusPending.current = true;
+                  setEditingCell(null);
+                }}
+                rowIndex={row.index}
+                column={col}
                 onCommit={(newValue) => {
+                  focusPending.current = true;
                   setEditingCell(null);
                   const original = row.original[col];
                   if (!key || (!pending && isUnchanged(original, newValue))) {
@@ -446,6 +477,33 @@ export default function DataGrid({
     },
   });
 
+  function moveTo(row: number, col: number) {
+    focusPending.current = true;
+    setActiveCell({ row: Math.max(0, Math.min(row, rows.length - 1)), col: Math.max(0, Math.min(col, visibleColumns.length - 1)) });
+  }
+  function onGridKeyDown(e: KeyboardEvent<HTMLTableElement>) {
+    if ((e.target as HTMLElement).getAttribute("role") !== "gridcell") return;
+    const { row, col } = at;
+    const lastRow = rows.length - 1, lastCol = visibleColumns.length - 1;
+    const moves: Record<string, [number, number]> = {
+      ArrowUp: [row - 1, col],
+      ArrowDown: [row + 1, col],
+      ArrowLeft: [row, col - 1],
+      ArrowRight: [row, col + 1],
+      Home: e.ctrlKey || e.metaKey ? [0, 0] : [row, 0],
+      End: e.ctrlKey || e.metaKey ? [lastRow, lastCol] : [row, lastCol],
+    };
+    if (moves[e.key]) {
+      e.preventDefault();
+      moveTo(...moves[e.key]);
+    } else if (e.key === "Enter" || e.key === "F2") {
+      const field = fieldMap.get(activeColumn);
+      if (!field || lockedReason || field.isPrimaryKey) return;
+      e.preventDefault();
+      setEditingCell({ rowId: table.getRowModel().rows[row].id, columnId: activeColumn });
+    }
+  }
+
   if (isLoading) {
     return (
       <div aria-busy className="flex-1 overflow-hidden">
@@ -490,49 +548,64 @@ export default function DataGrid({
           {lockedReason}
         </div>
       )}
-      <table className="table-fixed border-separate border-spacing-0 text-body" style={{ width: table.getTotalSize() }}>
-        <colgroup>
-          {table.getVisibleLeafColumns().map((col) => (
-            <col key={col.id} style={{ width: col.getSize() }} />
-          ))}
-        </colgroup>
-        <thead className="sticky top-0 z-10 bg-panel">
-          {table.getHeaderGroups().map((headerGroup) => (
-            <tr key={headerGroup.id}>
-              {headerGroup.headers.map((header) => (
-                <th
-                  key={header.id}
-                  aria-sort={sortCol === header.column.id ? (sortDir === "asc" ? "ascending" : "descending") : undefined}
-                  className="relative overflow-hidden border-b border-line-strong px-3.5 text-left font-normal whitespace-nowrap">
-                  {flexRender(header.column.columnDef.header, header.getContext())}
-                  {header.column.getCanResize() && (
-                    <div
-                      onMouseDown={header.getResizeHandler()}
-                      onTouchStart={header.getResizeHandler()}
-                      aria-hidden
-                      className={cx(
-                        "absolute top-0 right-0 h-full w-1 cursor-col-resize touch-none select-none",
-                        header.column.getIsResizing() ? "bg-accent" : "hover:bg-line-strong",
-                      )}
-                    />
-                  )}
-                </th>
-              ))}
-            </tr>
-          ))}
-        </thead>
-        <tbody>
-          {table.getRowModel().rows.map((row) => (
-            <tr key={row.id} className="hover:bg-sunk/60">
-              {row.getVisibleCells().map((cell) => (
-                <td key={cell.id} className="h-8.5 overflow-hidden border-b border-line px-3.5 whitespace-nowrap">
-                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <ActiveCell value={{ row: at.row, column: activeColumn }}>
+        <table
+          ref={gridRef}
+          role="grid"
+          aria-label={`Rows of ${tableName}`}
+          aria-readonly={lockedReason ? true : undefined}
+          onKeyDown={onGridKeyDown}
+          className="table-fixed border-separate border-spacing-0 text-body"
+          style={{ width: table.getTotalSize() }}>
+          <colgroup>
+            {table.getVisibleLeafColumns().map((col) => (
+              <col key={col.id} style={{ width: col.getSize() }} />
+            ))}
+          </colgroup>
+          <thead className="sticky top-0 z-10 bg-panel">
+            {table.getHeaderGroups().map((headerGroup) => (
+              <tr key={headerGroup.id}>
+                {headerGroup.headers.map((header) => (
+                  <th
+                    key={header.id}
+                    aria-sort={sortCol === header.column.id ? (sortDir === "asc" ? "ascending" : "descending") : undefined}
+                    className="relative overflow-hidden border-b border-line-strong px-3.5 text-left font-normal whitespace-nowrap">
+                    {flexRender(header.column.columnDef.header, header.getContext())}
+                    {header.column.getCanResize() && (
+                      <div
+                        onMouseDown={header.getResizeHandler()}
+                        onTouchStart={header.getResizeHandler()}
+                        aria-hidden
+                        className={cx(
+                          "absolute top-0 right-0 h-full w-1 cursor-col-resize touch-none select-none",
+                          header.column.getIsResizing() ? "bg-accent" : "hover:bg-line-strong",
+                        )}
+                      />
+                    )}
+                  </th>
+                ))}
+              </tr>
+            ))}
+          </thead>
+          <tbody>
+            {table.getRowModel().rows.map((row, r) => (
+              <tr key={row.id} className="hover:bg-sunk/60">
+                {row.getVisibleCells().map((cell, c) => (
+                  <td
+                    key={cell.id}
+                    role="gridcell"
+                    data-cell={`${r}:${c}`}
+                    tabIndex={r === at.row && c === at.col ? 0 : -1}
+                    onFocus={() => (r !== at.row || c !== at.col) && setActiveCell({ row: r, col: c })}
+                    className="h-8.5 overflow-hidden border-b border-line px-3.5 whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent">
+                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </ActiveCell>
     </div>
   );
 }
