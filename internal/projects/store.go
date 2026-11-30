@@ -28,7 +28,7 @@ type Project struct {
 }
 
 type store struct {
-	mu       sync.RWMutex
+	mu       sync.Mutex
 	projects map[string]*Project
 	path     string
 }
@@ -63,8 +63,9 @@ func NewStore() (Store, error) {
 }
 
 func (s *store) List() []*Project {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.refresh()
 
 	list := make([]*Project, 0, len(s.projects))
 	for _, p := range s.projects {
@@ -75,8 +76,9 @@ func (s *store) List() []*Project {
 }
 
 func (s *store) Get(id string) (*Project, error) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.refresh()
 
 	p, ok := s.projects[id]
 	if !ok {
@@ -88,6 +90,7 @@ func (s *store) Get(id string) (*Project, error) {
 func (s *store) Create(name, uri string, provider db.ProviderKind) (*Project, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.refresh()
 
 	for _, p := range s.projects {
 		if p.Name == name {
@@ -120,6 +123,7 @@ func (s *store) Create(name, uri string, provider db.ProviderKind) (*Project, er
 func (s *store) Rename(id, name string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.refresh()
 
 	p, ok := s.projects[id]
 	if !ok {
@@ -138,6 +142,7 @@ func (s *store) Rename(id, name string) error {
 func (s *store) Delete(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.refresh()
 
 	if _, ok := s.projects[id]; !ok {
 		return ErrProjectNotFound
@@ -155,6 +160,7 @@ func (s *store) Delete(id string) error {
 func (s *store) Touch(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.refresh()
 
 	p, ok := s.projects[id]
 	if !ok {
@@ -173,6 +179,7 @@ func (s *store) Touch(id string) error {
 func (s *store) load() error {
 	data, err := os.ReadFile(s.path)
 	if errors.Is(err, os.ErrNotExist) {
+		s.projects = make(map[string]*Project)
 		return nil
 	}
 	if err != nil {
@@ -184,12 +191,17 @@ func (s *store) load() error {
 		return err
 	}
 
+	fresh := make(map[string]*Project, len(list))
 	for _, p := range list {
-		s.projects[p.ID] = p
+		fresh[p.ID] = p
 	}
-
+	s.projects = fresh
 	return nil
 }
+
+// refresh rereads the file, since another NexusQL may have saved since; on a read
+// error the last good list stands. Call with s.mu held for writing.
+func (s *store) refresh() { _ = s.load() }
 
 func (s *store) persist() error {
 	list := make([]*Project, 0, len(s.projects))

@@ -1052,8 +1052,10 @@ SAFE PROJECT STORE (user agreed 2026-12-01, branch feat/safe-project-store): kee
 (small, readable; SQLite app db later when history/layouts move server-side), in this order:
  1 DONE atomic save: writeAtomic (CreateTemp in ~/.nexusql, Sync, rename); first tests in
    internal/projects (store_test.go). Sync is untested by design (power loss only).
- 2 NEXT two running copies: re-read the file before each change so the last save keeps both.
- 3 passwords to the OS keychain (zalando/go-keyring, pure Go), migrate on start, fall back
+ 2 DONE two running copies: every store call rereads projects.json first (refresh; a bad read
+   keeps the last good list), plain Mutex now. Same-instant saves can still race (no
+   cross-process lock in the stdlib; not worth a dependency for one user's two windows).
+ 3 NEXT passwords to the OS keychain (zalando/go-keyring, pure Go), migrate on start, fall back
    to the file with an honest note where no keychain exists; PRODUCT.md undecided -> decided.
 Later (not yet agreed): open a file from the command line, e.g. `nexusql ./app.db`; it fits
 how developers work and handles relative paths without a dialog.

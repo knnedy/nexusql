@@ -84,3 +84,90 @@ func TestAFailedSaveLeavesNothingBehind(t *testing.T) {
 		t.Fatalf("left beside projects.json: %v", entries)
 	}
 }
+
+// Two NexusQL processes share ~/.nexusql: each call sees what the other saved,
+// and neither erases it. Each case is b's first call after a saved.
+func TestTwoRunningCopiesKeepEachOthersChanges(t *testing.T) {
+	pg := db.ProviderKindPostgres
+	twoStores := func(t *testing.T) (a, b projects.Store, shop *projects.Project) {
+		a, _ = newStore(t)
+		b, err := projects.NewStore() // same HOME: another process
+		if err != nil {
+			t.Fatal(err)
+		}
+		shop, err = a.Create("shop", "postgres://u@localhost/shop", pg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a, b, shop
+	}
+	saved := func(t *testing.T) map[string]bool {
+		fresh, err := projects.NewStore()
+		if err != nil {
+			t.Fatal(err)
+		}
+		names := map[string]bool{}
+		for _, p := range fresh.List() {
+			names[p.Name] = true
+		}
+		return names
+	}
+
+	t.Run("list", func(t *testing.T) {
+		_, b, _ := twoStores(t)
+		if got := len(b.List()); got != 1 {
+			t.Fatalf("b lists %d, want 1", got)
+		}
+	})
+	t.Run("get", func(t *testing.T) {
+		_, b, shop := twoStores(t)
+		if _, err := b.Get(shop.ID); err != nil {
+			t.Fatal(err)
+		}
+	})
+	t.Run("create keeps the other's project and its name", func(t *testing.T) {
+		_, b, _ := twoStores(t)
+		if _, err := b.Create("shop", "postgres://u@elsewhere/shop", pg); err != projects.ErrProjectExists {
+			t.Fatalf("b reused a's name: %v", err)
+		}
+		if _, err := b.Create("notes", "sqlite:///home/you/notes.db", db.ProviderKindSQLite); err != nil {
+			t.Fatal(err)
+		}
+		if names := saved(t); len(names) != 2 || !names["shop"] || !names["notes"] {
+			t.Fatalf("saved: %v", names)
+		}
+	})
+	t.Run("rename", func(t *testing.T) {
+		_, b, shop := twoStores(t)
+		if err := b.Rename(shop.ID, "shop renamed"); err != nil {
+			t.Fatal(err)
+		}
+		if names := saved(t); len(names) != 1 || !names["shop renamed"] {
+			t.Fatalf("saved: %v", names)
+		}
+	})
+	t.Run("delete", func(t *testing.T) {
+		a, b, shop := twoStores(t)
+		if _, err := a.Create("notes", "sqlite:///home/you/notes.db", db.ProviderKindSQLite); err != nil {
+			t.Fatal(err)
+		}
+		if err := b.Delete(shop.ID); err != nil {
+			t.Fatal(err)
+		}
+		if names := saved(t); len(names) != 1 || !names["notes"] {
+			t.Fatalf("saved: %v", names)
+		}
+	})
+	t.Run("touch", func(t *testing.T) {
+		a, b, shop := twoStores(t)
+		if err := a.Rename(shop.ID, "shop renamed"); err != nil {
+			t.Fatal(err)
+		}
+		if err := b.Touch(shop.ID); err != nil {
+			t.Fatal(err)
+		}
+		if names := saved(t); len(names) != 1 || !names["shop renamed"] {
+			t.Fatalf("saved: %v", names)
+		}
+	})
+}
