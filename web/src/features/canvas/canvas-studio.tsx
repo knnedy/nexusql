@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ReactNode,
 } from "react";
 import {
   ReactFlow,
@@ -25,7 +26,8 @@ import "@xyflow/react/dist/style.css";
 import { useTheme } from "next-themes";
 import { capturePng, cssVar } from "@/features/canvas/lib/capture";
 import { imageName } from "@/shared/lib/image-name";
-import { Loader2, TriangleAlert } from "lucide-react";
+import { ImageDown, Loader2, Maximize, Network, TriangleAlert } from "lucide-react";
+import { Tooltip } from "@/shared/ui/tooltip";
 import { EmptyState } from "@/shared/ui/empty-state";
 import { buildCanvasGraph, getNodeHeight, NODE_WIDTH, reapplyLayout } from "@/features/canvas/lib/canvas-utils";
 import { Button } from "@/shared/ui/button";
@@ -46,6 +48,18 @@ const CARD_SPACE = 304 + 12 + 12;
 const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Zoom level, fit, layout and image: one row beside the minimap. */
+// On a narrow diagram the labels give way to icons, so the row clears the details card.
+function Control({ icon, label, onClick, disabled }: { icon: ReactNode; label: string; onClick: () => void; disabled?: boolean }) {
+  return (
+    <Tooltip label={label}>
+      <Button size="sm" className="shadow-card @max-4xl:px-2" onClick={onClick} disabled={disabled}>
+        <span className="hidden @max-4xl:contents">{icon}</span>
+        <span className="@max-4xl:sr-only">{label}</span>
+      </Button>
+    </Tooltip>
+  );
+}
+
 function CanvasControls({ base, onFit, onAutoLayout, onSavePng, savingPng }: { base: number; onFit: () => void; onAutoLayout: () => void; onSavePng: () => void; savingPng: boolean }) {
   const zoom = useViewportStore((s) => s.transform[2]);
   return (
@@ -54,9 +68,9 @@ function CanvasControls({ base, onFit, onAutoLayout, onSavePng, savingPng }: { b
         <span className="sr-only">Zoom </span>
         {zoomLabel(zoom, base)}
       </span>
-      <Button size="sm" className="shadow-card" onClick={onFit}>Fit schema</Button>
-      <Button size="sm" className="shadow-card" onClick={onAutoLayout}>Auto-layout</Button>
-      <Button size="sm" className="shadow-card" onClick={onSavePng} disabled={savingPng}>Save as PNG</Button>
+      <Control icon={<Maximize aria-hidden />} label="Fit schema" onClick={onFit} />
+      <Control icon={<Network aria-hidden />} label="Auto-layout" onClick={onAutoLayout} />
+      <Control icon={<ImageDown aria-hidden />} label="Save as PNG" onClick={onSavePng} disabled={savingPng} />
     </div>
   );
 }
@@ -301,7 +315,7 @@ function CanvasInner({ selectedTable: selectedName, onSelectTable, detailsOpen, 
   }
 
   return (
-    <div className="relative w-full h-full overflow-hidden">
+    <div className="@container relative w-full h-full overflow-hidden">
       <CanvasControls
         base={baseZoom}
         onFit={() => fitView({ padding: "4%", duration: reducedMotion() ? 0 : 300 })}

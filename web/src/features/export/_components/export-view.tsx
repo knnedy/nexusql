@@ -170,14 +170,16 @@ export function ExportView({ format, onFormatChange, schema, table, include, onI
 
       <section aria-label={chosen?.label ?? "Export"} className="flex min-h-0 flex-col">
         {chosen && (
-          <header className="flex items-center gap-3 border-b border-line px-4 py-2.5">
-            <h2 className="min-w-0 truncate font-mono text-body font-medium text-fg" translate="no">{filename}</h2>
-            <p className="mr-auto shrink-0 text-caption text-fg-subtle tabular-nums">
-              {plural(tableCount, "table")}
-              {isImage
-                ? image.png && ` · ${image.png.width.toLocaleString("en")} × ${image.png.height.toLocaleString("en")} px`
-                : text && ` · ${plural(lines, "line")}`}
-            </p>
+          <header className="flex items-center gap-3 border-b border-line px-4 py-2">
+            <div className="mr-auto min-w-0">
+              <h2 className="truncate font-mono text-body font-medium text-fg" translate="no" title={filename}>{filename}</h2>
+              <p className="truncate text-caption text-fg-subtle tabular-nums">
+                {plural(tableCount, "table")}
+                {isImage
+                  ? image.png && ` · ${image.png.width.toLocaleString("en")} × ${image.png.height.toLocaleString("en")} px`
+                  : text && ` · ${plural(lines, "line")}`}
+              </p>
+            </div>
             {!isImage && (
               <Button size="sm" variant="ghost" aria-pressed={wrap} className="aria-pressed:bg-sunk aria-pressed:text-fg" onClick={() => setWrap((w) => !w)}>
                 <WrapText aria-hidden />
@@ -194,6 +196,7 @@ export function ExportView({ format, onFormatChange, schema, table, include, onI
             <Button
               size="sm"
               variant="primary"
+              aria-label={`Download ${filename}`}
               disabled={!canSave}
               onClick={() => {
                 if (isImage && image.png) save(image.png.url, filename);
@@ -201,7 +204,7 @@ export function ExportView({ format, onFormatChange, schema, table, include, onI
                 toast({ title: `Saved ${filename}`, tone: "success" });
               }}>
               <Download aria-hidden />
-              Download {filename}
+              Download
             </Button>
           </header>
         )}
