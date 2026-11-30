@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	_ "modernc.org/sqlite"
@@ -114,32 +115,75 @@ func dsn(path string, create bool) string {
 	if path == ":memory:" {
 		return "file::memory:?_pragma=foreign_keys(1)"
 	}
-	return "file:" + (&url.URL{Path: path}).EscapedPath() + "?mode=" + mode + "&_pragma=foreign_keys(1)"
+	return "file:" + uriPath(path, runtime.GOOS) + "?mode=" + mode + "&_pragma=foreign_keys(1)"
 }
 
-// extractPath strips the "sqlite://" scheme prefix and validates the
-// remainder. Paths must be absolute (start with "/") to avoid ambiguity
-// tied to the process's current working directory; ":memory:" is accepted
-// as SQLite's documented in-memory database convention.
+// uriPath is path as a file: URI path; a Windows drive gets a leading slash so
+// SQLite reads it as absolute.
+func uriPath(path, goos string) string {
+	if goos == "windows" {
+		path = strings.ReplaceAll(path, `\`, "/")
+		if hasDrive(path) {
+			path = "/" + path
+		}
+	}
+	return (&url.URL{Path: path}).EscapedPath()
+}
+
+// extractPath strips the "sqlite://" prefix and returns the file's path. Paths must be
+// absolute (or start with ~); ":memory:" is SQLite's in-memory database.
 func extractPath(uri string) (string, error) {
 	const prefix = "sqlite://"
 	if !strings.HasPrefix(uri, prefix) {
 		return "", fmt.Errorf("invalid sqlite URI: %s", db.RedactURI(uri))
 	}
-
-	path := strings.TrimPrefix(uri, prefix)
-
-	if path == ":memory:" {
-		return path, nil
+	rest := strings.TrimPrefix(uri, prefix)
+	if rest == ":memory:" {
+		return rest, nil
 	}
-
-	if !strings.HasPrefix(path, "/") {
-		return "", fmt.Errorf("sqlite path must be absolute, got: %s", db.RedactURI(uri))
+	home, _ := os.UserHomeDir()
+	path, err := filePath(rest, runtime.GOOS, home)
+	if err != nil {
+		return "", err
 	}
-
-	return path, nil
+	return filepath.FromSlash(path), nil
 }
 
+// filePath turns what follows sqlite:// into an absolute path in slash form for goos:
+// ~ is the home folder; on Windows a drive (C:/, with or without a leading /) or a share.
+func filePath(rest, goos, home string) (string, error) {
+	if goos == "windows" {
+		rest = strings.ReplaceAll(rest, `\`, "/")
+	}
+	if rest == "~" || strings.HasPrefix(rest, "~/") {
+		if home == "" {
+			return "", errors.New("sqlite path starts with ~ but this machine has no home folder")
+		}
+		h := home
+		if goos == "windows" {
+			h = strings.ReplaceAll(h, `\`, "/")
+		}
+		rest = strings.TrimSuffix(h, "/") + rest[1:]
+	}
+	if goos == "windows" {
+		if strings.HasPrefix(rest, "/") && hasDrive(rest[1:]) {
+			rest = rest[1:]
+		}
+		if hasDrive(rest) || strings.HasPrefix(rest, "//") {
+			return rest, nil
+		}
+		return "", fmt.Errorf("sqlite path must be absolute, like C:/data/app.db; got %s", rest)
+	}
+	if !strings.HasPrefix(rest, "/") {
+		return "", fmt.Errorf("sqlite path must be absolute, like /home/you/app.db or ~/app.db; got %s", rest)
+	}
+	return rest, nil
+}
+
+// hasDrive reports a path that starts with a drive letter, like C:/.
+func hasDrive(p string) bool {
+	return len(p) >= 3 && p[1] == ':' && p[2] == '/' && (p[0]|0x20 >= 'a' && p[0]|0x20 <= 'z')
+}
 func (p *provider) Kind() db.ProviderKind {
 	return db.ProviderKindSQLite
 }

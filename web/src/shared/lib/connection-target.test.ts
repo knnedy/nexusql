@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { connectionTarget, placeLabel, shortPath, suggestedName, targetDetail } from "./connection-target";
+import { asConnectionString, connectionTarget, placeLabel, shortPath, suggestedName, targetDetail } from "./connection-target";
 
 describe("connectionTarget", () => {
   it("reads a server address: database, host, port and user, never the password", () => {
@@ -84,5 +84,32 @@ describe("placeLabel and targetDetail", () => {
     expect(targetDetail(t("postgres://u@localhost:5432"))).toBe("");
     expect(targetDetail(t("sqlite:///home/you/code/notes.db"))).toBe("~/code/notes.db");
     expect(targetDetail(t("sqlite://:memory:"))).toBe("");
+  });
+});
+
+describe("asConnectionString", () => {
+  it("turns a path copied from a file manager into a SQLite connection string", () => {
+    expect(asConnectionString("/home/you/app.db")).toBe("sqlite:///home/you/app.db");
+    expect(asConnectionString("  ~/code/app.db\n")).toBe("sqlite://~/code/app.db");
+    expect(asConnectionString("C:\\data\\app.db")).toBe("sqlite:///C:/data/app.db");
+    expect(asConnectionString('"C:\\Users\\you\\my app.db"')).toBe("sqlite:///C:/Users/you/my app.db");
+    expect(asConnectionString("\\\\server\\share\\app.db")).toBe("sqlite:////server/share/app.db");
+    expect(asConnectionString("'/Users/you/My Data/app.db'")).toBe("sqlite:///Users/you/My Data/app.db");
+    expect(asConnectionString("file:///home/you/my%20app.db")).toBe("sqlite:///home/you/my app.db");
+    expect(asConnectionString("file:///C:/data/app.db")).toBe("sqlite:///C:/data/app.db");
+  });
+
+  it("leaves connection strings and anything else as they are, trimmed", () => {
+    expect(asConnectionString(" postgres://u@localhost/shop ")).toBe("postgres://u@localhost/shop");
+    expect(asConnectionString("sqlite:///home/you/app.db")).toBe("sqlite:///home/you/app.db");
+    expect(asConnectionString("app.db")).toBe("app.db");
+    expect(asConnectionString("~other/app.db")).toBe("~other/app.db");
+    expect(asConnectionString("")).toBe("");
+  });
+
+  it("gives paths a target, so the form can say what they point at", () => {
+    expect(connectionTarget(asConnectionString("~/notes.db"))).toMatchObject({ place: "file", path: "~/notes.db" });
+    expect(connectionTarget(asConnectionString("D:\\games\\saves.sqlite"))).toMatchObject({ path: "D:/games/saves.sqlite" });
+    expect(targetDetail(connectionTarget(asConnectionString("~/notes.db"))!)).toBe("~/notes.db");
   });
 });

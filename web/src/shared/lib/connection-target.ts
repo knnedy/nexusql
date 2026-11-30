@@ -46,6 +46,24 @@ export function connectionTarget(uri: string): ConnectionTarget | null {
   return target;
 }
 
+/** A pasted file path (plain, ~, C:\…, \\share, quoted, or file://) as a SQLite connection
+ * string; anything else comes back trimmed. */
+export function asConnectionString(input: string): string {
+  const trimmed = input.trim();
+  let path = trimmed.replace(/^(["'])(.*)\1$/, "$2").trim();
+  if (/^file:\/\//i.test(path)) {
+    try {
+      path = decodeURIComponent(new URL(path).pathname); // file:///C:/x keeps its slash, as sqlite:/// wants
+    } catch {
+      return trimmed;
+    }
+  }
+  if (/^[A-Za-z]:[\\/]/.test(path)) return "sqlite:///" + path.replace(/\\/g, "/");
+  if (path.startsWith("\\\\")) return "sqlite://" + path.replace(/\\/g, "/");
+  if (path.startsWith("/") || /^~(\/|$)/.test(path)) return "sqlite://" + path;
+  return trimmed;
+}
+
 /** A project name to start from: the database's, or the file's without its extension. */
 export function suggestedName(target: ConnectionTarget): string {
   if (target.path) return (target.path.split("/").pop() ?? "").replace(/\.[^.]+$/, "");

@@ -413,3 +413,18 @@ func TestReconnectingNeverRecreatesADeletedFile(t *testing.T) {
 		t.Fatal("reopening the connection recreated the deleted file")
 	}
 }
+
+func TestTildeOpensFromTheHomeFolder(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	ctx := context.Background()
+	p, err := sqlite.ConnectWith(ctx, "sqlite://~/app.db", db.Options{CreateFile: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Close()
+	if _, err := os.Stat(filepath.Join(home, "app.db")); err != nil {
+		t.Fatalf("not created in the home folder: %v", err)
+	}
+}

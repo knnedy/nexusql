@@ -9,7 +9,7 @@ import { ApiError } from "@/shared/api/client";
 import { useProjects } from "@/shared/hooks/use-projects";
 import { studioSession } from "@/shared/lib/session-storage";
 import { formatRelativeTime } from "@/shared/lib/utils";
-import { connectionTarget, shortPath, suggestedName, targetDetail, type ConnectionTarget } from "@/shared/lib/connection-target";
+import { asConnectionString, connectionTarget, shortPath, suggestedName, targetDetail, type ConnectionTarget } from "@/shared/lib/connection-target";
 import type { Project } from "@/shared/types/project";
 import { PROVIDERS } from "@/shared/types/provider";
 import { Button } from "@/shared/ui/button";
@@ -155,7 +155,7 @@ export default function ConnectView() {
   const { data, isLoading } = useProjects();
   const projects = data?.projects ?? [];
   const recent = [...projects].sort((a, b) => Date.parse(b.lastOpenedAt) - Date.parse(a.lastOpenedAt)).slice(0, 5);
-  const target = connectionTarget(uri.trim());
+  const target = connectionTarget(asConnectionString(uri));
   const name = ownName ?? (target ? suggestedName(target) : "");
 
   function changeUri(value: string) {
@@ -171,7 +171,7 @@ export default function ConnectView() {
     if (found.name || !target) return nameRef.current?.focus();
     studioSession.setProjectName(name.trim());
     const file = target.place === "file";
-    connect.mutate({ uri: uri.trim(), provider: target.provider, name: name.trim(), ...(file && createNew && { create: true }) });
+    connect.mutate({ uri: asConnectionString(uri), provider: target.provider, name: name.trim(), ...(file && createNew && { create: true }) });
   }
 
   const returning = projects.length > 0;
@@ -265,7 +265,7 @@ export default function ConnectView() {
                           wrapperClassName="h-10"
                           className="font-mono text-label"
                           leading={<Link2 aria-hidden />}
-                          placeholder="postgres://… mysql://… or sqlite:///…"
+                          placeholder="postgres://… mysql://… or a SQLite file path"
                           spellCheck={false}
                           autoComplete="off"
                           value={uri}

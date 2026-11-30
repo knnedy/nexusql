@@ -90,3 +90,15 @@ test("the sample bookshop opens from the first visit and again once there are pr
   const { projects } = await (await page.request.get("/api/projects")).json();
   expect(projects.filter((p: { name: string }) => p.name === "Sample bookshop")).toHaveLength(1);
 });
+
+test("a path copied from a file manager opens the file", async ({ page }) => {
+  const file = await connectSqlite(page, "CREATE TABLE pasted_here (id INTEGER PRIMARY KEY)");
+  await page.goto("/");
+  await page.getByLabel("Connection string").fill(`'${file}'`); // some file managers quote what they copy
+  await expect(page.getByText(file.replace(/^\/(home|Users)\/[^/]+/, "~"))).toBeVisible();
+  await expect(page.getByLabel("Project name")).toHaveValue("e2e");
+  await page.getByLabel("Project name").fill(`pasted ${Date.now()}`);
+  await page.getByRole("button", { name: "Connect" }).click();
+  await expect(page).toHaveURL(/\/studio/);
+  await expect(page.getByText("pasted_here", { exact: true }).first()).toBeVisible();
+});

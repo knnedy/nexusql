@@ -1033,6 +1033,13 @@ Plan (~1-2h, own commits, TDD):
  b Fix Windows paths on the server (sqlite:///C:/…), with unit tests; not provable on Linux.
  c File not found: say so clearly and list the .db/.sqlite files in that folder (catches typos).
  d A one-line hint under the field on how to copy a path on your OS.
+STAGE 4 started 2026-12-01 on feat/sqlite-paths (main fast-forwarded to 8a47c51 and pushed).
+ a+b DONE (one commit: same Go function): sqlite filePath(rest, goos, home) reads ~, C:/ with or
+   without the leading /, backslashes and \\\\shares on Windows (unit-tested per OS; not run on
+   Windows); dsn via uriPath gives drives a leading /. Client asConnectionString turns pasted
+   paths (quoted, ~, C:\\, \\\\share, file://) into the URI for detection and submit; field keeps
+   what was pasted. A bare file name asks for the full path. Harness: d18-harness/paths-shots.spec.ts.
+ c NEXT: file not found lists the .db/.sqlite files in that folder.  d: copy-path hint.
 Later (not yet agreed): open a file from the command line, e.g. `nexusql ./app.db`; it fits
 how developers work and handles relative paths without a dialog.
 
