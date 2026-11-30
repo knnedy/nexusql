@@ -204,16 +204,29 @@ function CanvasInner({ selectedTable: selectedName, onSelectTable, detailsOpen, 
     setViewport(centreBeside(box, room, detailsOpen ? CARD_SPACE : 0, getViewport().zoom), { duration: reducedMotion() ? 0 : 300 });
   }, [graphReady, selectedName, detailsOpen, getNodes, getViewport, setViewport]);
 
-  const handleNodeClick = useCallback(
-    (_: React.MouseEvent, node: CanvasNode) => {
-      if (node.type !== "tableNode") return;
+  const selectNode = useCallback(
+    (id: string) => {
       setSelectedRelation(null);
-      clickedRef.current = node.id;
-      onSelectTable(node.id);
+      clickedRef.current = id;
+      onSelectTable(id);
       setEdges((eds) => eds.map((e) => ({ ...e, selected: false })));
     },
     [setEdges, onSelectTable],
   );
+  const handleNodeClick = useCallback(
+    (_: React.MouseEvent, node: CanvasNode) => {
+      if (node.type === "tableNode") selectNode(node.id);
+    },
+    [selectNode],
+  );
+  // Enter or Space on a focused card selects it, as a click does; keys inside the card are left alone.
+  function handleKeyDown(e: React.KeyboardEvent) {
+    const el = e.target as HTMLElement;
+    if ((e.key !== "Enter" && e.key !== " ") || !el.classList.contains("react-flow__node-tableNode")) return;
+    e.preventDefault();
+    const id = el.dataset.id;
+    if (id) selectNode(id);
+  }
 
   const handleEdgeClick = useCallback(
     (_: React.MouseEvent, edge: Edge<RelationEdgeData>) => {
@@ -339,7 +352,7 @@ function CanvasInner({ selectedTable: selectedName, onSelectTable, detailsOpen, 
         />
       )}
 
-      <div ref={canvasWrapperRef} className="absolute inset-0">
+      <div ref={canvasWrapperRef} className="absolute inset-0" onKeyDown={handleKeyDown}>
         <ReactFlow
           nodes={nodes}
           edges={edges}

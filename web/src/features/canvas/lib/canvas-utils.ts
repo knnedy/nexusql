@@ -288,6 +288,7 @@ export async function buildCanvasGraph(
         return {
           id: elkNode.id,
           type: "tableNode",
+          ariaLabel: `${table.name} table`,
           position: { x: elkNode.x ?? 0, y: elkNode.y ?? 0 },
           data: {
             table,

@@ -158,3 +158,16 @@ test("reopening with a table chosen keeps the whole schema in view", async ({ pa
   await page.waitForTimeout(800); // past the move a chosen table would make
   await expect(page.locator("span", { hasText: /^Zoom \d+%$/ })).toHaveText("Zoom 100%");
 });
+
+test("Enter or Space on a focused table selects it", async ({ page }) => {
+  await connectSqlite(page, SHOP);
+  await page.reload();
+  const card = (name: string) => page.locator(".react-flow").getByRole("group", { name: `${name} table` });
+  await card("orders").focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/table=orders/);
+  await expect(page.locator(`.react-flow__node[data-id="orders"] [data-focus]`)).toHaveAttribute("data-focus", "selected");
+  await card("users").focus();
+  await page.keyboard.press("Space");
+  await expect(page).toHaveURL(/table=users/);
+});

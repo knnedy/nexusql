@@ -836,7 +836,7 @@ findings.jsonl + sheet-a1..a4.png in d18-harness/audit/, axe-core 4.10.2 injecte
    Data says "Pick a table", Structure shows a header-only table
  3 Export header at 1024: file name squeezed to nothing, Download button cut off
  4 details card at 1024 covers the diagram controls (Auto-layout, Save as PNG)
- 5 keyboard: Enter/Space on a focused card does nothing; Data cells unreachable (edit is
+ 5 keyboard: card Enter/Space DONE (cards named "<t> table", wrapper onKeyDown); LEFT: Data cells unreachable (edit is
    mouse-only); column resize mouse-only
  6 DONE (+ dark: now follows the app theme class; sidebar headings h2; axe clean both themes) dock result + seed sample scroll areas not focusable; light code theme comments/purple
    3.9-4.3:1 on sunk; Run key hint 3.7:1
