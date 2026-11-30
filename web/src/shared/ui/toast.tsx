@@ -36,6 +36,9 @@ function ToastList() {
           <Toast.Title className="text-body font-medium text-fg" />
           <Toast.Description className="text-label text-fg-muted" />
         </div>
+        {t.actionProps && (
+          <Toast.Action className="-my-0.5 h-7 shrink-0 cursor-pointer rounded-control px-2 text-label font-medium text-accent hover:bg-sunk focus-visible:outline-2 focus-visible:outline-accent" />
+        )}
         <Toast.Close aria-label="Dismiss" className="-mt-0.5 -mr-1 grid size-6 cursor-pointer place-items-center rounded-control text-fg-subtle hover:bg-sunk hover:text-fg">
           <X size={14} aria-hidden />
         </Toast.Close>
@@ -47,6 +50,20 @@ function ToastList() {
 /** Returns a function that shows a toast. */
 export function useToast() {
   const manager = Toast.useToastManager();
-  return ({ title, description, tone = "neutral" }: { title: string; description?: string; tone?: ToastTone }) =>
-    manager.add({ title, description, type: tone });
+  return ({ title, description, tone = "neutral", action }: { title: string; description?: string; tone?: ToastTone; action?: { label: string; onClick: () => void } }) => {
+    // An action is done once taken, so its toast closes with it.
+    const id: string = manager.add({
+      title,
+      description,
+      type: tone,
+      actionProps: action && {
+        children: action.label,
+        onClick: () => {
+          action.onClick();
+          manager.close(id);
+        },
+      },
+    });
+    return id;
+  };
 }

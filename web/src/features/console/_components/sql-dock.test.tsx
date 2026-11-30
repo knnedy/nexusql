@@ -175,3 +175,15 @@ it("shows and copies both columns when two share a name", async () => {
   // JSON keys must differ, so the repeat is numbered past any name already taken.
   await waitFor(async () => expect(JSON.parse(await navigator.clipboard.readText())).toEqual([{ id: 1, id_3: 7, id_2: "x" }]));
 });
+
+it("puts cleared SQL back on Undo", async () => {
+  renderDock();
+  await userEvent.click(editor());
+  await userEvent.paste("SELECT name FROM pets");
+  await userEvent.click(screen.getByRole("button", { name: "Clear" }));
+  expect(editor()).toHaveValue("");
+  await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
+  expect(editor()).toHaveValue("SELECT name FROM pets");
+  expect(editor()).toHaveFocus();
+  await waitFor(() => expect(screen.queryByText("Cleared the editor")).not.toBeInTheDocument());
+});

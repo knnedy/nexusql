@@ -269,8 +269,19 @@ export function SqlDock({ open, onOpenChange, tables = [] }: { open: boolean; on
               variant="ghost"
               disabled={!sql}
               onClick={() => {
+                const cleared = sql;
                 setSql("");
                 reset();
+                toast({
+                  title: "Cleared the editor",
+                  action: {
+                    label: "Undo",
+                    onClick: () => {
+                      setSql(cleared);
+                      editorRef.current?.querySelector("textarea")?.focus();
+                    },
+                  },
+                });
               }}>
               <Eraser aria-hidden />
               Clear
