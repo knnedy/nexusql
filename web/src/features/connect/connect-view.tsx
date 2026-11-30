@@ -9,10 +9,13 @@ import { ApiError } from "@/shared/api/client";
 import { useProjects } from "@/shared/hooks/use-projects";
 import { studioSession } from "@/shared/lib/session-storage";
 import { formatRelativeTime } from "@/shared/lib/utils";
-import { connectionTarget, shortPath, suggestedName, type ConnectionTarget } from "@/shared/lib/connection-target";
+import { connectionTarget, shortPath, suggestedName, targetDetail, type ConnectionTarget } from "@/shared/lib/connection-target";
+import { cx } from "@/shared/lib/cx";
+import type { Project } from "@/shared/types/project";
 import { PROVIDERS } from "@/shared/types/provider";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
+import { PlaceTag } from "@/shared/ui/place-tag";
 import { ProviderMark } from "@/shared/ui/provider-mark";
 import { TooltipProvider } from "@/shared/ui/tooltip";
 import { useConnect } from "./hooks/use-connect";
@@ -111,6 +114,35 @@ function Field({ label, error, hint, children }: { label: string; error?: string
   );
 }
 
+/** A saved project: what and where it opens, and when it was last used. */
+function RecentRow({ project, onOpen }: { project: Project; onOpen: () => void }) {
+  const target = connectionTarget(project.displayUri);
+  const detail = target ? targetDetail(target) : project.displayUri;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="grid w-full cursor-pointer grid-cols-[1.25rem_minmax(0,1fr)_auto] items-center gap-3 px-3.5 py-3 text-left transition-colors duration-150 hover:bg-sunk focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent">
+      <ProviderMark provider={project.provider} />
+      <span className="min-w-0">
+        <span className="block truncate text-title font-medium">
+          <span className="sr-only">{PROVIDERS.find((p) => p.id === project.provider)?.label} </span>
+          {project.name}
+        </span>
+        <span className="mt-1 flex min-w-0 items-center gap-2">
+          {target && <PlaceTag target={target} />}
+          {detail && (
+            <span translate="no" className="min-w-0 truncate font-mono text-caption text-fg-subtle">
+              {detail}
+            </span>
+          )}
+        </span>
+      </span>
+      <span className="self-start pt-0.5 text-label text-fg-subtle tabular-nums">{formatRelativeTime(project.lastOpenedAt)}</span>
+    </button>
+  );
+}
+
 export default function ConnectView() {
   const [uri, setUri] = useState("");
   // The name follows the connection string until the user types their own.
@@ -122,7 +154,7 @@ export default function ConnectView() {
   const connect = useConnect();
   const { data, isLoading } = useProjects();
   const projects = data?.projects ?? [];
-  const recent = [...projects].sort((a, b) => Date.parse(b.lastOpenedAt) - Date.parse(a.lastOpenedAt)).slice(0, 3);
+  const recent = [...projects].sort((a, b) => Date.parse(b.lastOpenedAt) - Date.parse(a.lastOpenedAt)).slice(0, 5);
   const target = connectionTarget(uri.trim());
   const name = ownName ?? (target ? suggestedName(target) : "");
 
@@ -142,7 +174,7 @@ export default function ConnectView() {
     connect.mutate({ uri: uri.trim(), provider: target.provider, name: name.trim(), ...(file && createNew && { create: true }) });
   }
 
-  const firstRun = !isLoading && projects.length === 0;
+  const returning = projects.length > 0;
   const examples = (
     <>
       Often in your app&apos;s <code className="font-mono text-caption">.env</code> as <code className="font-mono text-caption">DATABASE_URL</code>.
@@ -179,108 +211,117 @@ export default function ConnectView() {
           )}
         </AppBar>
 
-        <main id="main" className="mx-auto w-full max-w-115 px-4 pt-16 pb-16">
-          <h1 className="text-display font-semibold tracking-tight text-balance">{firstRun ? "Connect a database" : "New connection"}</h1>
-          <p className="mt-2 mb-6 max-w-100 text-title text-fg-muted">
-            Paste a connection string. NexusQL reads the schema and draws how the tables relate; nothing leaves this machine.
-          </p>
+        {/* Saved projects decide the layout: wait for them rather than flash the first-visit one. */}
+        {!isLoading && (
+          <main id="main" className={cx("mx-auto w-full px-4 pt-16 pb-16", returning ? "max-w-232" : "max-w-115")}>
+            <h1 className="text-display font-semibold tracking-tight text-balance">{returning ? "Welcome back" : "Connect a database"}</h1>
+            <p className="mt-2 mb-8 max-w-110 text-title text-fg-muted">
+              {returning
+                ? "Open a recent project, or connect another database."
+                : "Paste a connection string. NexusQL reads the schema and draws how the tables relate; nothing leaves this machine."}
+            </p>
 
-          <form noValidate onSubmit={submit} aria-label="New connection" className="grid grid-cols-1 gap-4 rounded-panel border border-line-strong bg-panel p-5 shadow-card">
-            <div className="grid grid-cols-1 gap-2.5">
-              {/* Once the string parses, what it points at takes the examples' place. */}
-              <Field label="Connection string" error={errors.uri} hint={!target && examples}>
-                {({ id, describedBy }) => (
-                  <Input
-                    ref={uriRef}
-                    id={id}
-                    name="connection-uri"
-                    aria-describedby={describedBy}
-                    aria-invalid={!!errors.uri}
-                    wrapperClassName="h-10"
-                    className="font-mono text-label"
-                    leading={<Link2 aria-hidden />}
-                    placeholder="postgres://… mysql://… or sqlite:///…"
-                    spellCheck={false}
-                    autoComplete="off"
-                    value={uri}
-                    onChange={(e) => changeUri(e.target.value)}
-                  />
+            <div className={cx("grid items-start gap-x-8 gap-y-10", returning && "md:grid-cols-2")}>
+              {returning && (
+                <section aria-labelledby="recent-heading" className="min-w-0">
+                  <div className="mb-2.5 flex items-baseline justify-between gap-3 px-0.5">
+                    <h2 id="recent-heading" className="text-title font-semibold">
+                      Recent projects
+                    </h2>
+                    <Link
+                      href="/projects"
+                      className="rounded-sm text-label font-medium text-accent underline-offset-3 hover:underline focus-visible:outline-2 focus-visible:outline-accent">
+                      All {projects.length} projects
+                    </Link>
+                  </div>
+                  <ul className="overflow-hidden rounded-panel border border-line bg-panel shadow-card">
+                    {recent.map((p) => (
+                      <li key={p.id} className="border-t border-line first:border-t-0">
+                        <RecentRow project={p} onOpen={() => connect.mutate({ projectId: p.id, name: p.name })} />
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
+              <section aria-labelledby={returning ? "new-heading" : undefined} className="min-w-0">
+                {returning && (
+                  <h2 id="new-heading" className="mb-2.5 px-0.5 text-title font-semibold">
+                    New connection
+                  </h2>
                 )}
-              </Field>
-              <div aria-live="polite">{target && !errors.uri && <TargetLine target={target} />}</div>
+
+              <form noValidate onSubmit={submit} aria-label="New connection" className="grid grid-cols-1 gap-4 rounded-panel border border-line-strong bg-panel p-5 shadow-card">
+                <div className="grid grid-cols-1 gap-2.5">
+                  {/* Once the string parses, what it points at takes the examples' place. */}
+                  <Field label="Connection string" error={errors.uri} hint={!target && examples}>
+                    {({ id, describedBy }) => (
+                      <Input
+                        ref={uriRef}
+                        id={id}
+                        name="connection-uri"
+                        aria-describedby={describedBy}
+                        aria-invalid={!!errors.uri}
+                        wrapperClassName="h-10"
+                        className="font-mono text-label"
+                        leading={<Link2 aria-hidden />}
+                        placeholder="postgres://… mysql://… or sqlite:///…"
+                        spellCheck={false}
+                        autoComplete="off"
+                        value={uri}
+                        onChange={(e) => changeUri(e.target.value)}
+                      />
+                    )}
+                  </Field>
+                  <div aria-live="polite">{target && !errors.uri && <TargetLine target={target} />}</div>
+                </div>
+
+                {target && (
+                  <Field label="Project name" error={errors.name}>
+                    {({ id, describedBy }) => (
+                      <Input
+                        ref={nameRef}
+                        id={id}
+                        name="project-name"
+                        autoComplete="off"
+                        aria-describedby={describedBy}
+                        aria-invalid={!!errors.name}
+                        wrapperClassName="h-8.5"
+                        value={name}
+                        onChange={(e) => {
+                          setOwnName(e.target.value);
+                          setErrors((er) => ({ ...er, name: undefined }));
+                        }}
+                      />
+                    )}
+                  </Field>
+                )}
+
+                {target?.place === "file" && (
+                  // Opening never creates a file, so a mistyped path cannot start an empty database.
+                  <label className="flex cursor-pointer items-start gap-2.5 text-body">
+                    <input type="checkbox" checked={createNew} onChange={(e) => setCreateNew(e.target.checked)} className="mt-0.5 size-3.75 accent-(--nx-accent-fill)" />
+                    <span>
+                      Create a new database file
+                      <span className="block text-label text-fg-subtle">Off: the file must already exist, so a typo can&apos;t start an empty database.</span>
+                    </span>
+                  </label>
+                )}
+
+                {connect.isError && <ConnectFailure error={connect.error} />}
+
+                <Button type="submit" variant="primary" className="h-9 text-title" disabled={connect.isPending}>
+                  {connect.isPending ? <Loader2 aria-hidden className="animate-spin" /> : null}
+                  {connect.isPending ? "Connecting…" : "Connect"}
+                  {!connect.isPending && <ArrowRight aria-hidden />}
+                </Button>
+              </form>
+              </section>
             </div>
 
-            {target && (
-              <Field label="Project name" error={errors.name}>
-                {({ id, describedBy }) => (
-                  <Input
-                    ref={nameRef}
-                    id={id}
-                    name="project-name"
-                    autoComplete="off"
-                    aria-describedby={describedBy}
-                    aria-invalid={!!errors.name}
-                    wrapperClassName="h-8.5"
-                    value={name}
-                    onChange={(e) => {
-                      setOwnName(e.target.value);
-                      setErrors((er) => ({ ...er, name: undefined }));
-                    }}
-                  />
-                )}
-              </Field>
-            )}
-
-            {target?.place === "file" && (
-              // Opening never creates a file, so a mistyped path cannot start an empty database.
-              <label className="flex cursor-pointer items-start gap-2.5 text-body">
-                <input type="checkbox" checked={createNew} onChange={(e) => setCreateNew(e.target.checked)} className="mt-0.5 size-3.75 accent-(--nx-accent-fill)" />
-                <span>
-                  Create a new database file
-                  <span className="block text-label text-fg-subtle">Off: the file must already exist, so a typo can&apos;t start an empty database.</span>
-                </span>
-              </label>
-            )}
-
-            {connect.isError && <ConnectFailure error={connect.error} />}
-
-            <Button type="submit" variant="primary" className="h-9 text-title" disabled={connect.isPending}>
-              {connect.isPending ? <Loader2 aria-hidden className="animate-spin" /> : null}
-              {connect.isPending ? "Connecting…" : "Connect"}
-              {!connect.isPending && <ArrowRight aria-hidden />}
-            </Button>
-          </form>
-
-          {recent.length > 0 && (
-            <section aria-label="Recent projects" className="mt-6">
-              <div className="mb-2 flex items-center justify-between px-1">
-                <h2 className="text-label font-medium text-fg-subtle">Recent projects</h2>
-                <Link href="/projects" className="text-label font-medium text-accent hover:underline">
-                  All projects
-                </Link>
-              </div>
-              <ul className="overflow-hidden rounded-card border border-line bg-panel">
-                {recent.map((p) => (
-                  <li key={p.id} className="border-t border-line first:border-t-0">
-                    <button
-                      type="button"
-                      onClick={() => connect.mutate({ projectId: p.id, name: p.name })}
-                      className="grid w-full cursor-pointer grid-cols-[1.25rem_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2.5 text-left hover:bg-sunk focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent">
-                      <ProviderMark provider={p.provider} />
-                      <span className="min-w-0">
-                        <span className="block truncate font-medium">{p.name}</span>
-                        <span className="block truncate font-mono text-caption text-fg-subtle">{p.displayUri}</span>
-                      </span>
-                      <span className="text-label text-fg-subtle">{formatRelativeTime(p.lastOpenedAt)}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          <LocalNotes />
-        </main>
+            <LocalNotes />
+          </main>
+        )}
       </div>
     </TooltipProvider>
   );

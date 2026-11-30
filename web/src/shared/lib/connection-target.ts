@@ -56,3 +56,14 @@ export function suggestedName(target: ConnectionTarget): string {
 export function shortPath(path: string): string {
   return path.replace(/^(\/home\/[^/]+|\/Users\/[^/]+|[A-Za-z]:\/Users\/[^/]+)(?=\/)/, "~");
 }
+
+/** Where a connection points, in words: other machines go by their host. */
+export function placeLabel(target: ConnectionTarget): string {
+  if (target.place === "other-machine") return target.host ?? "";
+  return { "this-machine": "This machine", file: "File", memory: "In memory" }[target.place];
+}
+
+/** What it opens there: the database, or the file by a short path. */
+export function targetDetail(target: ConnectionTarget): string {
+  return target.path ? shortPath(target.path) : (target.database ?? "");
+}

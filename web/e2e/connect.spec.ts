@@ -2,6 +2,7 @@ import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
+import { connectSqlite } from "./helpers";
 
 test("a SQLite file is only created when asked", async ({ page }) => {
   const file = join(mkdtempSync(join(tmpdir(), "nexusql-db-")), "typo.db");
@@ -58,4 +59,17 @@ test("a failed connection says what happened and what to check", async ({ page }
   await expect(alert).toContainText("Check that the database is running");
   await alert.getByText("What the driver said").click();
   await expect(alert).toContainText("connection refused");
+});
+
+test("coming back leads with recent projects, each saying where it connects", async ({ page }) => {
+  const file = await connectSqlite(page);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Welcome back");
+  const recent = page.getByRole("region", { name: "Recent projects" });
+  const row = recent.getByRole("button").first();
+  await expect(row).toContainText("File");
+  await expect(row).toContainText(file.split("/").pop()!);
+  await expect(page.getByRole("form", { name: "New connection" })).toBeVisible();
+  await row.click();
+  await expect(page).toHaveURL(/\/studio/);
 });

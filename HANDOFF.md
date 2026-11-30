@@ -878,7 +878,8 @@ HOME V2 (user, 2026-11-30: "not at their potential"; vision approved from mock
    (provider, place this-machine/other-machine/file/memory, host/port/database/user/path,
    suggestedName, shortPath); detection line replaces the examples hint once it parses;
    project name follows the string until the user types one; SQLite create box only for files.
- 2 returning layout: recent projects first, beside the form, each with where it connects.
+ 2 DONE returning layout: "Welcome back", 5 recent projects left of the form (stacked on phones),
+   rows carry shared/ui/place-tag.tsx + targetDetail; main waits for the projects list (no flash).
  3 projects page: location column (This machine / File / host, other machines in warn),
    database line instead of the redacted URI, This machine / Other machines filter.
  4 sample database: endpoint creates ~/.nexusql/sample/bookshop.db (README's 12-table bookshop,

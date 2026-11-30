@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { connectionTarget, shortPath, suggestedName } from "./connection-target";
+import { connectionTarget, placeLabel, shortPath, suggestedName, targetDetail } from "./connection-target";
 
 describe("connectionTarget", () => {
   it("reads a server address: database, host, port and user, never the password", () => {
@@ -67,5 +67,22 @@ describe("shortPath", () => {
     expect(shortPath("/Users/you/notes.db")).toBe("~/notes.db");
     expect(shortPath("C:/Users/you/shop.db")).toBe("~/shop.db");
     expect(shortPath("/srv/data/app.db")).toBe("/srv/data/app.db");
+  });
+});
+
+describe("placeLabel and targetDetail", () => {
+  const t = (uri: string) => connectionTarget(uri)!;
+  it("says where a connection points, naming other machines by host", () => {
+    expect(placeLabel(t("postgres://u@localhost:5432/db"))).toBe("This machine");
+    expect(placeLabel(t("postgres://u@staging.internal:5432/db"))).toBe("staging.internal");
+    expect(placeLabel(t("sqlite:///home/you/a.db"))).toBe("File");
+    expect(placeLabel(t("sqlite://:memory:"))).toBe("In memory");
+  });
+
+  it("names the database, or the file by a short path", () => {
+    expect(targetDetail(t("postgres://u@localhost:5432/bookshop"))).toBe("bookshop");
+    expect(targetDetail(t("postgres://u@localhost:5432"))).toBe("");
+    expect(targetDetail(t("sqlite:///home/you/code/notes.db"))).toBe("~/code/notes.db");
+    expect(targetDetail(t("sqlite://:memory:"))).toBe("");
   });
 });
