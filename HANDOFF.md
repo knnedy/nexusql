@@ -855,7 +855,7 @@ d18-harness/crit/, tour crit.spec.ts). User: fix all five + Ctrl+K shortcut list
  2 diagram region pill "books 8" reads as a table -> group label (COMP FIRST)
  3 Projects connected row inset side bar DONE (removed; pill says Connected)
  4 seeded dates 1900-2025 -> recent
- 5 "Show DDL"/"CREATE statement"/"SQL DDL" -> "Show CREATE statement" on the details card
+ 5 DONE: details card toggle is now "CREATE statement" + chevron (aria-expanded); section + copy renamed
  + "Keyboard shortcuts" in Ctrl+K Found while shooting: seed ignored numeric
 CHECKs (reviews.rating BETWEEN 1 AND 5 skipped every row). FIXED: db.RangeOf + Field.Range
 on all three dialects (pg quotes negatives '-100', MySQL prints -(100)), seed picks inside.

@@ -53,11 +53,14 @@ test("draws the diagram as a PNG named after the project", async ({ page }) => {
   await expect(page.getByRole("heading", { name: /-pets\.png$/ })).toBeVisible();
 });
 
-test("the details card shows the server's DDL for the selected table", async ({ page }) => {
+test("the details card shows the CREATE statement for the selected table", async ({ page }) => {
   await connectSqlite(page, "CREATE TABLE pets (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)");
   await page.reload();
   await page.getByText("pets", { exact: true }).first().click();
-  await page.getByRole("button", { name: "Show DDL" }).click();
+  const toggle = page.getByRole("button", { name: "CREATE statement", exact: true });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await expect(page.getByText(/"id" INTEGER PRIMARY KEY AUTOINCREMENT/)).toBeVisible();
 });
 

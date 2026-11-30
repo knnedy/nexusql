@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Check, Code2, Copy, Key, Link2, Table2, X } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Copy, Key, Link2, Table2, X } from "lucide-react";
 import { tableDdlQueryOptions } from "@/shared/hooks/use-export";
 import { linkedTables, type LinkedTable } from "@/shared/lib/linked-tables";
 import { cx } from "@/shared/lib/cx";
@@ -162,8 +162,8 @@ function TableDetails({ table, relations, onSelectTable, onOpenData }: DetailsCa
 
       <div className="flex gap-2 px-4 py-3">
         <Button size="sm" aria-expanded={showDdl} onClick={() => setShowDdl((s) => !s)}>
-          <Code2 aria-hidden />
-          {showDdl ? "Hide DDL" : "Show DDL"}
+          CREATE statement
+          <ChevronDown aria-hidden className={cx("transition-transform duration-150", showDdl && "rotate-180")} />
         </Button>
         <Button size="sm" onClick={() => onOpenData(table.name)}>
           <Table2 aria-hidden />
@@ -178,11 +178,11 @@ function Ddl({ table }: { table: string }) {
   const ddl = useQuery(tableDdlQueryOptions(table, true));
   const [copied, setCopied] = useState(false);
   return (
-    <Section title="DDL">
+    <Section title="CREATE statement">
       {ddl.data ? (
         <div className="relative">
           <IconButton
-            label={copied ? "Copied" : "Copy DDL"}
+            label={copied ? "Copied" : "Copy CREATE statement"}
             size="sm"
             className="absolute top-1 right-1 bg-panel"
             onClick={async () => {
