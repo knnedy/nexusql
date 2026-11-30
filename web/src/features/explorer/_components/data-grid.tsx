@@ -62,6 +62,8 @@ interface DataGridProps {
 }
 
 // sizing must be registered before resizing, which builds on it
+const MIN_WIDTH = 80; // px; narrower and the header loses its name
+
 const features = tableFeatures({
   columnVisibilityFeature,
   columnSizingFeature,
@@ -378,7 +380,7 @@ export default function DataGrid({
               col
             ),
           size: 200,
-          minSize: 80,
+          minSize: MIN_WIDTH,
           cell: (info) => {
             if (!field) {
               return (
@@ -473,7 +475,7 @@ export default function DataGrid({
     },
     defaultColumn: {
       size: 200,
-      minSize: 80,
+      minSize: MIN_WIDTH,
     },
   });
 
@@ -573,11 +575,23 @@ export default function DataGrid({
                     {flexRender(header.column.columnDef.header, header.getContext())}
                     {header.column.getCanResize() && (
                       <div
+                        role="separator"
+                        aria-orientation="vertical"
+                        aria-label={`Resize ${header.column.id}`}
+                        aria-valuenow={header.column.getSize()}
+                        aria-valuemin={MIN_WIDTH}
+                        tabIndex={0}
                         onMouseDown={header.getResizeHandler()}
                         onTouchStart={header.getResizeHandler()}
-                        aria-hidden
+                        onKeyDown={(e) => {
+                          const step = (e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0) * (e.shiftKey ? 64 : 16);
+                          if (!step) return;
+                          e.preventDefault();
+                          // getSize clamps to the column's minSize, so the next step starts from what is drawn.
+                          table.setColumnSizing((old) => ({ ...old, [header.column.id]: header.column.getSize() + step }));
+                        }}
                         className={cx(
-                          "absolute top-0 right-0 h-full w-1 cursor-col-resize touch-none select-none",
+                          "absolute top-0 right-0 h-full w-1 cursor-col-resize touch-none select-none focus-visible:bg-accent focus-visible:outline-none",
                           header.column.getIsResizing() ? "bg-accent" : "hover:bg-line-strong",
                         )}
                       />

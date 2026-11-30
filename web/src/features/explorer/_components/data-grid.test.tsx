@@ -205,6 +205,21 @@ describe("DataGrid keyboard", () => {
     expect(links()[1]).toHaveFocus();
   });
 
+  it("resizes a column with the arrow keys", async () => {
+    const { user } = renderGrid();
+    const handle = screen.getByRole("separator", { name: "Resize name" });
+    expect(handle).toHaveAttribute("aria-valuenow", "200");
+    handle.focus();
+    await user.keyboard("{ArrowRight}");
+    expect(handle).toHaveAttribute("aria-valuenow", "216");
+    await user.keyboard("{Shift>}{ArrowLeft}{/Shift}");
+    expect(handle).toHaveAttribute("aria-valuenow", "152");
+    await user.keyboard("{Shift>}{ArrowLeft}{ArrowLeft}{/Shift}");
+    expect(handle).toHaveAttribute("aria-valuenow", "80"); // the narrowest a column goes
+    await user.keyboard("{ArrowRight}");
+    expect(handle).toHaveAttribute("aria-valuenow", "96"); // widens straight away from the floor
+  });
+
   it("makes a clicked cell the one Tab returns to", async () => {
     const { user } = renderGrid();
     await user.click(screen.getByText("Tom"));

@@ -836,8 +836,7 @@ findings.jsonl + sheet-a1..a4.png in d18-harness/audit/, axe-core 4.10.2 injecte
    Data says "Pick a table", Structure shows a header-only table
  3 Export header at 1024: file name squeezed to nothing, Download button cut off
  4 details card at 1024 covers the diagram controls (Auto-layout, Save as PNG)
- 5 keyboard: card Enter/Space DONE; data grid DONE (role=grid, roving tabindex, arrows/Home/End/Ctrl, Enter/F2 edit, focus back to cell; active cell via context, NOT column defs: flexRender remounts cells when defs change); LEFT:
-   column resize mouse-only
+ 5 keyboard: card Enter/Space DONE; data grid DONE (role=grid, roving tabindex, arrows/Home/End/Ctrl, Enter/F2 edit, focus back to cell; active cell via context, NOT column defs: flexRender remounts cells when defs change); column resize DONE (handle is a focusable separator, arrows 16px, Shift 64px).
  6 DONE (+ dark: now follows the app theme class; sidebar headings h2; axe clean both themes) dock result + seed sample scroll areas not focusable; light code theme comments/purple
    3.9-4.3:1 on sunk; Run key hint 3.7:1
  FIXED hydration mismatch on reload under next dev: sidebar loading used isLoading (false on the server, where sessionStorage has no project id, so the query is off); now isPending. Prod export has no SSR sidebar, so only the dev harness catches it: d18-harness/hydrate-dev.spec.ts with dev.config.ts. NOTE: dev.config serves d18-harness/webdev, a COPY: rsync -a --delete web/src/ webdev/src/ before using it.
