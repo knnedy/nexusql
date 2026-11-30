@@ -1,25 +1,28 @@
 # NexusQL
 
-A local-first SQL data studio with a visual ERD canvas, spreadsheet-style data explorer, SQL console, and fake data seeding — supports Postgres, MySQL, and SQLite. No installation required — just download and run a single binary.
+A local-first SQL data studio: see how your tables relate, browse and edit rows, run SQL, seed fake data and export the schema. Supports Postgres, MySQL and SQLite. No installation required: download and run a single binary.
 
-![NexusQL Canvas](https://raw.githubusercontent.com/knnedy/nexusql/main/docs/assets/preview-canvas.png)
-_Canvas — interactive ERD with auto-layout, relation edges, and an inspector panel._
+![The Diagram view of a bookshop database, with the books table selected and its details open](docs/assets/preview-canvas.png)
+_Diagram: tables grouped around the ones they link to, with the selected table's relationships, columns and checks._
 
-![NexusQL Explorer](https://raw.githubusercontent.com/knnedy/nexusql/main/docs/assets/preview-explorer.png)
-_Explorer — spreadsheet-style data grid with inline editing and foreign-key navigation._
+![The Data view of the orders table](docs/assets/preview-explorer.png)
+_Data: sort, search, filter and edit rows, and follow a key to the row it points at._
 
 ---
 
 ## Features
 
 - **Single binary** — no separate services. One file, run it anywhere.
-- **Visual ERD canvas** — interactive schema graph with automatic layout, relation edges, and an inspector panel for tables and relations.
-- **Data explorer** — spreadsheet-style grid with inline cell editing, server-side sorting/search/pagination, typed column filters, foreign-key navigation, and CSV export.
-- **SQL console** — syntax-highlighted editor with query history, a confirmation gate on destructive queries, and JSON/CSV export of results.
-- **Seed data generator** — populates every table with realistic fake data in dependency order, respecting foreign keys and enum constraints.
-- **Schema export** — generate SQL DDL, Prisma, Drizzle, Kysely, TypeORM, GORM, SQLAlchemy, DBML or Mermaid ER files directly from an introspected database.
-- **Multi-provider** — works with Postgres, MySQL, and SQLite through a common provider interface.
-- **Dark & light theme** — clean, modern UI, toggleable at runtime.
+- **Diagram** — every table and key, grouped around the tables they link to, with a details card for the selected table and PNG export.
+- **Data** — a grid with sorting, search, typed filters and paging done by the database, inline editing (changes wait until you save them), key-following and CSV export. Works from the keyboard.
+- **Structure** — each table's columns, keys, checks, defaults and the rules that apply on delete, plus its `CREATE` statement.
+- **SQL console** — a dock under every view, with history, a confirmation step before anything that writes, and JSON/CSV copies of results.
+- **Seed data** — fills tables with realistic fake rows in key order, keeping to foreign keys, enums and CHECK constraints, with a preview before anything is written.
+- **Schema export** — SQL DDL, Prisma, Drizzle, Kysely, TypeORM, GORM, SQLAlchemy, DBML or Mermaid ER, for the whole schema or a table and its neighbours.
+- **Row counts** — each table's size in the sidebar, exact for small tables and estimated for large ones.
+- **Search** — Ctrl+K finds any table, column or action.
+- **Read-only mode** — one switch to keep a connection from writing.
+- **Dark & light theme.**
 
 ---
 
@@ -37,7 +40,7 @@ Then run:
 nexusql
 ```
 
-Open your browser at `http://localhost:8080` (or the port printed in your terminal).
+Open your browser at `http://localhost:7080` (or the URL printed in your terminal).
 
 > The install script and released binaries assume Linux/macOS. If you're on Windows, build from source (below) for now.
 
@@ -79,7 +82,7 @@ nexusql -version
 
 NexusQL listens on `127.0.0.1` only. Binding any other interface requires `-expose`, which also turns on an access token: open the printed URL once and the browser keeps it in a cookie. Anyone holding that URL gets full access to the connected database.
 
-On first launch, connect to a database using a connection URI (`postgres://`, `mysql://`, or `sqlite://`) and NexusQL will introspect the schema and open the Canvas view.
+On first launch, connect to a database with a connection URI (`postgres://`, `mysql://` or `sqlite://`). NexusQL reads the schema and opens the Diagram. Connections you have used are listed under Projects.
 
 MySQL URIs accept the options `tls` (`true`, `skip-verify`, `preferred`), `charset`, `collation`, `timeout`, `readTimeout` and `writeTimeout`, e.g. `mysql://user:pass@host:3306/app?tls=true`. Other options are refused. Percent-encode special characters in the password.
 
@@ -87,10 +90,22 @@ MySQL URIs accept the options `tls` (`true`, `skip-verify`, `preferred`), `chars
 
 ## Studio
 
-| Mode         | Contents                                                                                                                           |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| **Canvas**   | Interactive ERD graph · auto-layout · table/relation inspector · SQL console · seed generator · SQL/Prisma/Drizzle/Kysely/TypeORM/GORM/SQLAlchemy/DBML/Mermaid export · PNG export |
-| **Explorer** | Table list · sortable/searchable/filterable data grid · inline cell editing · foreign-key navigation · CSV export                             |
+One workspace per database: the tables down the left, four views across the top, and the SQL console docked underneath. The view and the selected table live in the URL, so a reload or the Back button comes back to the same place.
+
+| View          | Contents                                                                                       |
+| ------------- | ---------------------------------------------------------------------------------------------- |
+| **Diagram**   | Tables grouped by what they link to · details card · auto-layout · PNG export                  |
+| **Data**      | Rows with sort, search, filters and paging · inline editing · key-following · CSV export        |
+| **Structure** | Every table at a glance, then one table's columns, keys, checks, delete rules and `CREATE` SQL |
+| **Export**    | DDL, Prisma, Drizzle, Kysely, TypeORM, GORM, SQLAlchemy, DBML, Mermaid and diagram images      |
+
+| Shortcut | Does                     |
+| -------- | ------------------------ |
+| Ctrl+K   | Search tables, columns and actions |
+| Ctrl+J   | Open or close the SQL console |
+| Ctrl+B   | Show or hide the tables sidebar |
+| /        | Filter the tables sidebar |
+| Ctrl+Enter | Run the SQL in the console |
 
 ---
 
