@@ -3,11 +3,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Check, MoreHorizontal, Network, Pencil, Plus, Search, Table2, Trash2, X } from "lucide-react";
+import { Check, ChevronDown, MoreHorizontal, Network, Pencil, Plus, Search, Table2, Trash2, X } from "lucide-react";
 import { AppBar } from "@/components/app-bar";
 import { LocalNotes } from "@/components/local-notes";
 import { useConnect } from "@/features/connect/hooks/use-connect";
 import { useDeleteProject, useProjects, useRenameProject } from "@/shared/hooks/use-projects";
+import { connectionTarget, targetDetail } from "@/shared/lib/connection-target";
 import { studioSession } from "@/shared/lib/session-storage";
 import { formatRelativeTime } from "@/shared/lib/utils";
 import type { Project } from "@/shared/types/project";
@@ -17,13 +18,19 @@ import { Dialog, DialogContent } from "@/shared/ui/dialog";
 import { EmptyState } from "@/shared/ui/empty-state";
 import { Input } from "@/shared/ui/input";
 import { Kbd } from "@/shared/ui/kbd";
-import { Menu, MenuContent, MenuItem, MenuSeparator } from "@/shared/ui/menu";
+import { Menu, MenuContent, MenuItem, MenuRadioItem, MenuSeparator } from "@/shared/ui/menu";
+import { PlaceTag } from "@/shared/ui/place-tag";
 import { ProviderMark } from "@/shared/ui/provider-mark";
 import { Skeleton } from "@/shared/ui/surface";
 import { TooltipProvider } from "@/shared/ui/tooltip";
-import { countByProvider, visibleProjects, type ProviderFilter } from "./lib/project-list";
+import { countByPlace, countByProvider, visibleProjects, type PlaceFilter, type ProviderFilter } from "./lib/project-list";
 
-const FILTERS: { id: ProviderFilter; label: string }[] = [{ id: "all", label: "All" }, ...PROVIDERS.map((p) => ({ id: p.id, label: p.label }))];
+const FILTERS: { id: ProviderFilter; label: string }[] = [{ id: "all", label: "All databases" }, ...PROVIDERS.map((p) => ({ id: p.id, label: p.label }))];
+const PLACES: { id: PlaceFilter; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "this-machine", label: "This machine" },
+  { id: "other-machine", label: "Other machines" },
+];
 const label = (p: Project) => PROVIDERS.find((x) => x.id === p.provider)?.label ?? p.provider;
 
 function ProjectRow({ project, connected, onDelete }: { project: Project; connected: boolean; onDelete: (p: Project) => void }) {
@@ -32,6 +39,9 @@ function ProjectRow({ project, connected, onDelete }: { project: Project; connec
   const rename = useRenameProject();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(project.name);
+  const target = connectionTarget(project.displayUri);
+  // The database (and who connects) or the file; the full address stays out of the way.
+  const detail = !target ? project.displayUri : [targetDetail(target), target.user && `user ${target.user}`].filter(Boolean).join(" · ");
 
   function open(view: "diagram" | "data") {
     connect.mutate({ projectId: project.id, name: project.name }, { onSuccess: () => router.push(`/studio/?view=${view}`) });
@@ -48,7 +58,7 @@ function ProjectRow({ project, connected, onDelete }: { project: Project; connec
 
   return (
     <li
-      className="group relative grid min-h-16 grid-cols-[2.25rem_minmax(0,1fr)_6rem_6rem] items-center gap-3.5 border-t border-line pr-3 pl-3.5 first:border-t-0 focus-within:bg-sunk hover:bg-sunk">
+      className="group relative grid min-h-17 grid-cols-[2.25rem_minmax(0,1fr)_6rem] items-center gap-3.5 border-t border-line py-3 pr-3 pl-3.5 first:border-t-0 focus-within:bg-sunk hover:bg-sunk">
       <span className="grid size-9 place-items-center rounded-card border border-line bg-sunk">
         <ProviderMark provider={project.provider} size={20} />
       </span>
@@ -90,7 +100,10 @@ function ProjectRow({ project, connected, onDelete }: { project: Project; connec
             onClick={() => open("diagram")}
             className="block max-w-full cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent after:absolute after:inset-0">
             <span className="flex items-center gap-2">
-              <span className="truncate text-title font-semibold">{project.name}</span>
+              <span className="truncate text-title font-semibold">
+                <span className="sr-only">{label(project)} </span>
+                {project.name}
+              </span>
               {connected && (
                 <span className="inline-flex h-5 shrink-0 items-center gap-1.25 rounded-full bg-relation-tint px-1.75 text-caption font-medium text-relation">
                   <span aria-hidden className="size-1.5 rounded-full bg-relation-line" />
@@ -98,13 +111,17 @@ function ProjectRow({ project, connected, onDelete }: { project: Project; connec
                 </span>
               )}
             </span>
-            <span className="mt-0.5 block truncate font-mono text-label text-fg-subtle">{project.displayUri}</span>
+            <span className="mt-1.5 flex min-w-0 items-center gap-2">
+              {target && <PlaceTag target={target} />}
+              <span translate="no" className="min-w-0 truncate font-mono text-label text-fg-subtle">
+                {detail}
+              </span>
+            </span>
           </button>
         )}
       </div>
 
-      <span className="text-label text-fg-muted">{label(project)}</span>
-      <span className="text-label text-fg-subtle">{formatRelativeTime(project.lastOpenedAt)}</span>
+      <span className="text-right text-label text-fg-subtle tabular-nums">{formatRelativeTime(project.lastOpenedAt)}</span>
 
       {/* Over the database and date columns, shown on hover or focus. */}
       <div className="absolute top-1/2 right-3 z-10 flex -translate-y-1/2 items-center gap-1 bg-sunk pl-3 opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 has-data-popup-open:opacity-100">
@@ -151,17 +168,21 @@ export default function ProjectsView() {
   const [search, setSearch] = useState(params.get("q") ?? "");
   const db = params.get("db");
   const provider: ProviderFilter = FILTERS.some((f) => f.id === db) ? (db as ProviderFilter) : "all";
-  function setUrl(q: string, next: ProviderFilter) {
+  const at = params.get("at");
+  const place: PlaceFilter = PLACES.some((f) => f.id === at) ? (at as PlaceFilter) : "all";
+  function setUrl(q: string, next: ProviderFilter, nextPlace: PlaceFilter = place) {
     const sp = new URLSearchParams();
     if (q.trim()) sp.set("q", q);
+    if (nextPlace !== "all") sp.set("at", nextPlace);
     if (next !== "all") sp.set("db", next);
     router.replace(`/projects/${sp.size ? `?${sp}` : ""}`, { scroll: false });
   }
   const [deleting, setDeleting] = useState<Project | null>(null);
   const filterRef = useRef<HTMLInputElement>(null);
   const all = useMemo(() => data?.projects ?? [], [data]);
-  const shown = useMemo(() => visibleProjects(all, search, provider), [all, search, provider]);
+  const shown = useMemo(() => visibleProjects(all, search, provider, place), [all, search, provider, place]);
   const counts = countByProvider(all);
+  const places = countByPlace(all);
   const connectedId = studioSession.projectId();
 
   useEffect(() => {
@@ -203,7 +224,7 @@ export default function ProjectsView() {
                 <Input
                   ref={filterRef}
                   aria-label="Filter projects"
-                  placeholder="Filter by name or address"
+                  placeholder="Filter by name, host or database"
                   value={search}
                   onChange={(e) => {
                     setSearch(e.target.value);
@@ -211,21 +232,40 @@ export default function ProjectsView() {
                   }}
                   leading={<Search aria-hidden />}
                   trailing={<Kbd>/</Kbd>}
-                  wrapperClassName="w-full max-w-85 bg-panel"
+                  wrapperClassName="min-w-56 flex-1 bg-panel"
                 />
-                <div role="group" aria-label="Database" className="inline-flex gap-0.5 rounded-card border border-line bg-sunk p-0.5">
-                  {FILTERS.map((f) => (
+                <div role="group" aria-label="Where" className="inline-flex gap-0.5 rounded-card border border-line bg-sunk p-0.5">
+                  {PLACES.map((f) => (
                     <button
                       key={f.id}
                       type="button"
-                      aria-pressed={provider === f.id}
-                      onClick={() => setUrl(search, f.id)}
-                      className="inline-flex h-6.5 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-label font-medium text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-accent aria-pressed:bg-panel aria-pressed:text-fg aria-pressed:shadow-sm">
+                      aria-pressed={place === f.id}
+                      onClick={() => setUrl(search, provider, f.id)}
+                      className="inline-flex h-6.5 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-label font-medium whitespace-nowrap text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-accent aria-pressed:bg-panel aria-pressed:text-fg aria-pressed:shadow-sm">
                       {f.label}
-                      <span className="font-normal text-fg-subtle tabular-nums">{counts[f.id]}</span>
+                      <span className="font-normal text-fg-subtle tabular-nums">{places[f.id]}</span>
                     </button>
                   ))}
                 </div>
+                <Menu.Root>
+                  <Menu.Trigger
+                    aria-label={`Database: ${FILTERS.find((f) => f.id === provider)?.label}`}
+                    className="inline-flex h-7.5 cursor-pointer items-center gap-1.5 rounded-card border border-line bg-panel px-2.5 text-label font-medium whitespace-nowrap text-fg-muted hover:border-line-strong hover:text-fg focus-visible:outline-2 focus-visible:outline-accent data-popup-open:border-line-strong data-popup-open:text-fg">
+                    {provider !== "all" && <ProviderMark provider={provider} size={14} />}
+                    {FILTERS.find((f) => f.id === provider)?.label}
+                    <ChevronDown aria-hidden className="size-3.5 text-fg-subtle" />
+                  </Menu.Trigger>
+                  <MenuContent align="end">
+                    <Menu.RadioGroup value={provider} onValueChange={(v) => setUrl(search, v as ProviderFilter)}>
+                      {FILTERS.map((f) => (
+                        <MenuRadioItem key={f.id} value={f.id}>
+                          <span className="flex-1">{f.label}</span>
+                          <span className="text-label text-fg-subtle tabular-nums">{counts[f.id]}</span>
+                        </MenuRadioItem>
+                      ))}
+                    </Menu.RadioGroup>
+                  </MenuContent>
+                </Menu.Root>
               </div>
             )}
 
@@ -248,7 +288,8 @@ export default function ProjectsView() {
             ) : shown.length === 0 ? (
               <p className="rounded-panel border border-line bg-panel px-4 py-8 text-center text-body text-fg-subtle">
                 No project matches{search.trim() ? ` “${search.trim()}”` : ""}
-                {provider !== "all" ? ` among ${FILTERS.find((f) => f.id === provider)?.label} projects` : ""}.
+                {provider !== "all" ? ` among ${FILTERS.find((f) => f.id === provider)?.label} projects` : ""}
+                {place !== "all" ? ` on ${place === "this-machine" ? "this machine" : "other machines"}` : ""}.
               </p>
             ) : (
               <>

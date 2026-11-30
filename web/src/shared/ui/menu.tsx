@@ -63,3 +63,15 @@ export function MenuCheckboxItem({ children, checked, onCheckedChange }: { child
     </Menu.CheckboxItem>
   );
 }
+
+/** One choice of several, inside a Menu.RadioGroup; picking it closes the menu. */
+export function MenuRadioItem({ value, children }: { value: string; children: ReactNode }) {
+  return (
+    <Menu.RadioItem value={value} closeOnClick className={cx(ITEM, "grid grid-cols-[15px_1fr] pr-3.5")}>
+      <Menu.RadioItemIndicator className="col-start-1 text-accent">
+        <Check aria-hidden />
+      </Menu.RadioItemIndicator>
+      <span className="col-start-2 flex items-center gap-2">{children}</span>
+    </Menu.RadioItem>
+  );
+}

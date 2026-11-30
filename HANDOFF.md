@@ -880,8 +880,10 @@ HOME V2 (user, 2026-11-30: "not at their potential"; vision approved from mock
    project name follows the string until the user types one; SQLite create box only for files.
  2 DONE returning layout: "Welcome back", 5 recent projects left of the form (stacked on phones),
    rows carry shared/ui/place-tag.tsx + targetDetail; main waits for the projects list (no flash).
- 3 projects page: location column (This machine / File / host, other machines in warn),
-   database line instead of the redacted URI, This machine / Other machines filter.
+ 3 DONE projects page: place tag inline under the name (not a column: the hover actions cover
+   the right side), "database · user x" or short path instead of the URI, provider text column
+   gone (sr-only), "Where" filter (at= in URL; files count as this machine), database type as a
+   menu (MenuRadioItem in shared/ui/menu).
  4 sample database: endpoint creates ~/.nexusql/sample/bookshop.db (README's 12-table bookshop,
    seeded) and opens it; card on first visit, link once projects exist.
 Show the user real screenshots (d18-harness/pages.config.ts seeds made-up projects;

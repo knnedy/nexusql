@@ -6,7 +6,7 @@ test("a project can be renamed, opened at its data, and deleted after confirming
   await page.goto("/projects");
   const list = page.getByRole("list", { name: "Projects" });
   const row = list.getByRole("listitem").first(); // the one just connected: newest
-  const name = (await row.getByRole("button").first().innerText()).split("\n")[0];
+  const name = (await row.innerText()).match(/e2e \d+/)![0]; // connectSqlite's name
 
   await row.hover();
   await row.getByRole("button", { name: `More for ${name}` }).click();
@@ -31,9 +31,23 @@ test("a project can be renamed, opened at its data, and deleted after confirming
 test("the projects filter lives in the URL and survives a reload", async ({ page }) => {
   await connectSqlite(page);
   await page.goto("/projects");
-  await page.getByRole("group", { name: "Database" }).getByRole("button", { name: /MySQL/ }).click();
+  await page.getByRole("button", { name: "Database: All databases" }).click();
+  await page.getByRole("menuitemradio", { name: /MySQL/ }).click();
   await expect(page).toHaveURL(/db=mysql/);
   await page.reload();
   await expect(page.getByText(/No project matches among MySQL projects/)).toBeVisible();
-  await expect(page.getByRole("group", { name: "Database" }).getByRole("button", { name: /MySQL/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Database: MySQL" })).toBeVisible();
+});
+
+test("projects say where they connect and filter by it", async ({ page }) => {
+  await connectSqlite(page);
+  await page.goto("/projects");
+  const list = page.getByRole("list", { name: "Projects" });
+  await expect(list.getByRole("listitem").first()).toContainText("File");
+  const where = page.getByRole("group", { name: "Where" });
+  await where.getByRole("button", { name: /Other machines/ }).click();
+  await expect(page).toHaveURL(/at=other-machine/);
+  await expect(page.getByText(/No project matches on other machines/)).toBeVisible();
+  await where.getByRole("button", { name: /This machine/ }).click();
+  await expect(list.getByRole("listitem").first()).toBeVisible();
 });
