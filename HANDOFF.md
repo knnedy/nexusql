@@ -1039,7 +1039,11 @@ STAGE 4 started 2026-12-01 on feat/sqlite-paths (main fast-forwarded to 8a47c51 
    Windows); dsn via uriPath gives drives a leading /. Client asConnectionString turns pasted
    paths (quoted, ~, C:\\, \\\\share, file://) into the URI for detection and submit; field keeps
    what was pasted. A bare file name asks for the full path. Harness: d18-harness/paths-shots.spec.ts.
- c NEXT: file not found lists the .db/.sqlite files in that folder.  d: copy-path hint.
+ c DONE: missing file -> ConnectError reason "file" + Nearby (db/sqlite/sqlite3/db3 beside it,
+   closest by edit distance first, rest by name, max 8); missing folder -> reason "folder".
+   API sends "nearby"; ApiError.nearby; error box lists them as buttons that open that file
+   (pathBeside). Harness: d18-harness/nearby-shots.spec.ts.
+ d NEXT: one-line hint on how to copy a path on the user's OS.
 Later (not yet agreed): open a file from the command line, e.g. `nexusql ./app.db`; it fits
 how developers work and handles relative paths without a dialog.
 

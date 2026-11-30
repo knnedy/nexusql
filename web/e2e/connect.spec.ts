@@ -13,7 +13,7 @@ test("a SQLite file is only created when asked", async ({ page }) => {
   await page.getByLabel("Connection string").fill(`sqlite://${file}`);
   await page.getByLabel("Project name").fill(`new ${Date.now()}`);
   await page.getByRole("button", { name: "Connect" }).click();
-  await expect(page.getByText(/no SQLite database at/)).toBeVisible();
+  await expect(page.getByText("There's no SQLite file at that path")).toBeVisible();
   await expect(page).not.toHaveURL(/\/studio/);
   expect(existsSync(file)).toBe(false);
 
@@ -101,4 +101,16 @@ test("a path copied from a file manager opens the file", async ({ page }) => {
   await page.getByRole("button", { name: "Connect" }).click();
   await expect(page).toHaveURL(/\/studio/);
   await expect(page.getByText("pasted_here", { exact: true }).first()).toBeVisible();
+});
+
+test("a missing file lists the databases beside it, and one click opens the right one", async ({ page }) => {
+  const file = await connectSqlite(page, "CREATE TABLE found_it (id INTEGER PRIMARY KEY)");
+  await page.goto("/");
+  await page.getByLabel("Connection string").fill(file.replace(/e2e\.db$/, "e2d.db"));
+  await page.getByLabel("Project name").fill(`typo ${Date.now()}`);
+  await page.getByRole("button", { name: "Connect" }).click();
+  const alert = page.getByRole("alert").filter({ hasText: "There's no SQLite file at that path" });
+  await alert.getByRole("list", { name: "Database files in that folder" }).getByRole("button", { name: "e2e.db" }).click();
+  await expect(page).toHaveURL(/\/studio/);
+  await expect(page.getByText("found_it", { exact: true }).first()).toBeVisible();
 });

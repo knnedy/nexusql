@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 
 	_ "modernc.org/sqlite"
@@ -52,7 +53,7 @@ func ConnectWith(ctx context.Context, uri string, opts db.Options) (db.Provider,
 		case opts.CreateFile && statErr == nil:
 			return nil, fmt.Errorf("a file already exists at %s; connect to it instead of creating a new database", path)
 		case !opts.CreateFile && errors.Is(statErr, fs.ErrNotExist):
-			return nil, fmt.Errorf("no SQLite database at %s; check the path, or create a new database there", path)
+			return nil, missing(path)
 		}
 	}
 
@@ -71,6 +72,70 @@ func ConnectWith(ctx context.Context, uri string, opts db.Options) (db.Provider,
 	}
 
 	return &provider{conn: conn, inMemory: path == ":memory:", confined: opts.Confined()}, nil
+}
+
+// MaxNearby caps the database files a missing-file error lists.
+const MaxNearby = 8
+
+// missing explains a path with no file: the folder is missing too, or these database files sit beside it.
+func missing(path string) error {
+	dir := filepath.Dir(path)
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return &db.ConnectError{Reason: db.ReasonNoFolder, Err: fmt.Errorf("no folder at %s; check the path", dir)}
+	}
+	var nearby []string
+	for _, e := range entries {
+		if e.Type().IsRegular() && isDatabaseName(e.Name()) {
+			nearby = append(nearby, e.Name())
+		}
+	}
+	slices.SortFunc(nearby, func(a, b string) int { return strings.Compare(strings.ToLower(a), strings.ToLower(b)) })
+	if len(nearby) > 1 { // the likeliest typo first, the rest by name
+		want := strings.ToLower(filepath.Base(path))
+		best := 0
+		for i, n := range nearby {
+			if distance(strings.ToLower(n), want) < distance(strings.ToLower(nearby[best]), want) {
+				best = i
+			}
+		}
+		first := nearby[best]
+		nearby = append([]string{first}, slices.Delete(nearby, best, best+1)...)
+	}
+	return &db.ConnectError{
+		Reason: db.ReasonNoFile,
+		Err:    fmt.Errorf("no SQLite database at %s; check the path, or create a new database there", path),
+		Nearby: nearby[:min(len(nearby), MaxNearby)],
+	}
+}
+
+// distance is the edit distance between a and b, by byte.
+func distance(a, b string) int {
+	prev := make([]int, len(b)+1)
+	for j := range prev {
+		prev[j] = j
+	}
+	for i := 1; i <= len(a); i++ {
+		cur := make([]int, len(b)+1)
+		cur[0] = i
+		for j := 1; j <= len(b); j++ {
+			cost := 1
+			if a[i-1] == b[j-1] {
+				cost = 0
+			}
+			cur[j] = min(prev[j]+1, cur[j-1]+1, prev[j-1]+cost)
+		}
+		prev = cur
+	}
+	return prev[len(b)]
+}
+
+func isDatabaseName(name string) bool {
+	switch strings.ToLower(filepath.Ext(name)) {
+	case ".db", ".sqlite", ".sqlite3", ".db3":
+		return true
+	}
+	return false
 }
 
 // allowed checks path against opts, resolving symlinks so a link inside the

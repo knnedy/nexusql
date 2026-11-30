@@ -41,7 +41,11 @@ func (h *handler) handleConnect(w http.ResponseWriter, r *http.Request) {
 	}
 	var ce *db.ConnectError
 	if errors.As(err, &ce) && ce.Reason != "" {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error(), "reason": string(ce.Reason)})
+		body := map[string]any{"error": err.Error(), "reason": string(ce.Reason)}
+		if len(ce.Nearby) > 0 {
+			body["nearby"] = ce.Nearby
+		}
+		writeJSON(w, http.StatusBadRequest, body)
 		return
 	}
 	if err != nil {

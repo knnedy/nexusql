@@ -2,6 +2,7 @@ package sqlite_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -426,5 +427,45 @@ func TestTildeOpensFromTheHomeFolder(t *testing.T) {
 	p.Close()
 	if _, err := os.Stat(filepath.Join(home, "app.db")); err != nil {
 		t.Fatalf("not created in the home folder: %v", err)
+	}
+}
+
+func TestMissingFileListsTheDatabasesBesideIt(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	for _, name := range []string{"shop.db", "Notes.SQLITE", "game.sqlite3", "old.db3", "readme.txt", "shop.db-journal"} {
+		if err := os.WriteFile(filepath.Join(dir, name), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Mkdir(filepath.Join(dir, "folder.db"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	_, err := sqlite.ConnectWith(ctx, "sqlite://"+filepath.Join(dir, "shpo.db"), db.Options{})
+	var ce *db.ConnectError
+	if !errors.As(err, &ce) || ce.Reason != db.ReasonNoFile {
+		t.Fatalf("want a no-file reason, got %v", err)
+	}
+	if want := []string{"shop.db", "game.sqlite3", "Notes.SQLITE", "old.db3"}; !slices.Equal(ce.Nearby, want) {
+		t.Fatalf("nearby = %v, want %v", ce.Nearby, want)
+	}
+
+	_, err = sqlite.ConnectWith(ctx, "sqlite://"+filepath.Join(dir, "nope", "shop.db"), db.Options{})
+	if !errors.As(err, &ce) || ce.Reason != db.ReasonNoFolder || len(ce.Nearby) != 0 {
+		t.Fatalf("want a no-folder reason and nothing nearby, got %v", err)
+	}
+}
+
+func TestMissingFileListsAtMostAFew(t *testing.T) {
+	dir := t.TempDir()
+	for i := range 30 {
+		if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("db%02d.db", i)), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, err := sqlite.ConnectWith(context.Background(), "sqlite://"+filepath.Join(dir, "x.db"), db.Options{})
+	var ce *db.ConnectError
+	if !errors.As(err, &ce) || len(ce.Nearby) != sqlite.MaxNearby || ce.Nearby[0] != "db00.db" {
+		t.Fatalf("got %v", err)
 	}
 }

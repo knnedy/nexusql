@@ -16,12 +16,15 @@ const (
 	ReasonTimeout    ConnectReason = "timeout"  // no answer in time
 	ReasonAuth       ConnectReason = "auth"     // user or password turned down
 	ReasonNoDatabase ConnectReason = "database" // the server has no such database
+	ReasonNoFile     ConnectReason = "file"     // no database file at that path; see Nearby
+	ReasonNoFolder   ConnectReason = "folder"   // the file's folder does not exist
 )
 
 // ConnectError is a failed connection with its reason, when one is known.
 type ConnectError struct {
 	Reason ConnectReason
 	Err    error
+	Nearby []string // ReasonNoFile: database files in the same folder, by name
 }
 
 func (e *ConnectError) Error() string { return e.Err.Error() }

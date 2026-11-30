@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowRight, FolderOpen, Link2, Loader2 } from "lucide-react";
+import { ArrowRight, File as FileIcon, FolderOpen, Link2, Loader2 } from "lucide-react";
 import { AppBar } from "@/components/app-bar";
 import { LocalNotes } from "@/components/local-notes";
 import { ApiError } from "@/shared/api/client";
@@ -19,7 +19,7 @@ import { ProviderMark } from "@/shared/ui/provider-mark";
 import { TooltipProvider } from "@/shared/ui/tooltip";
 import { SampleCard, SampleLink } from "./_components/sample-card";
 import { useConnect } from "./hooks/use-connect";
-import { explainConnectError, uniqueLines } from "./lib/connect-error";
+import { explainConnectError, pathBeside, uniqueLines } from "./lib/connect-error";
 import { validateConnection, type ConnectionErrors } from "./lib/connection-form";
 
 const EXAMPLES = [
@@ -65,15 +65,37 @@ function TargetLine({ target }: { target: ConnectionTarget }) {
 }
 
 
-function ConnectFailure({ error }: { error: unknown }) {
+function ConnectFailure({ error, onPick }: { error: unknown; onPick: (file: string) => void }) {
   const message = uniqueLines(error instanceof Error ? error.message : "Could not connect.");
   const known = explainConnectError(error instanceof ApiError ? error.reason : undefined);
+  const nearby = error instanceof ApiError ? error.nearby : [];
   return (
     <div role="alert" className="rounded-control border border-danger/40 bg-danger-tint px-3 py-2 text-label text-fg">
       {known ? (
         <>
           <p className="font-semibold text-danger">{known.title}</p>
           <p className="mt-0.5">{known.hint}</p>
+          {nearby.length > 0 && (
+            <div className="mt-2">
+              <p id="nearby-heading" className="text-fg-muted">
+                Database files in that folder
+              </p>
+              <ul aria-labelledby="nearby-heading" className="mt-1 flex flex-wrap gap-1.5">
+                {nearby.map((file) => (
+                  <li key={file} className="min-w-0">
+                    <button
+                      type="button"
+                      translate="no"
+                      onClick={() => onPick(file)}
+                      className="inline-flex h-6 max-w-full cursor-pointer items-center gap-1 rounded-full border border-line-strong bg-panel px-2 font-mono text-caption text-fg transition-colors hover:border-accent-line hover:text-accent focus-visible:outline-2 focus-visible:outline-accent active:scale-97">
+                      <FileIcon aria-hidden className="size-3 shrink-0" />
+                      <span className="truncate">{file}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <details className="mt-1.5 text-fg-muted">
             <summary className="cursor-pointer rounded-sm hover:text-fg focus-visible:outline-2 focus-visible:outline-accent">What the driver said</summary>
             <p translate="no" className="mt-1 font-mono text-caption break-words whitespace-pre-wrap">
@@ -172,6 +194,17 @@ export default function ConnectView() {
     studioSession.setProjectName(name.trim());
     const file = target.place === "file";
     connect.mutate({ uri: asConnectionString(uri), provider: target.provider, name: name.trim(), ...(file && createNew && { create: true }) });
+  }
+
+  // A file listed beside a missing one: open it as if it had been pasted.
+  function openBeside(file: string) {
+    const next = pathBeside(uri, file);
+    const nextTarget = next && connectionTarget(asConnectionString(next));
+    if (!next || !nextTarget) return;
+    changeUri(next);
+    const nextName = (ownName ?? suggestedName(nextTarget)).trim();
+    studioSession.setProjectName(nextName);
+    connect.mutate({ uri: asConnectionString(next), provider: nextTarget.provider, name: nextName });
   }
 
   const returning = projects.length > 0;
@@ -308,7 +341,7 @@ export default function ConnectView() {
                     </label>
                   )}
 
-                  {connect.isError && <ConnectFailure error={connect.error} />}
+                  {connect.isError && <ConnectFailure error={connect.error} onPick={openBeside} />}
 
                   <Button type="submit" variant="primary" className="h-9 text-title" disabled={connect.isPending}>
                     {connect.isPending ? <Loader2 aria-hidden className="animate-spin" /> : null}

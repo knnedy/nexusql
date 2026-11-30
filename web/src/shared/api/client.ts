@@ -30,6 +30,8 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly reason?: string,
+    /** A missing SQLite file: the database files beside where it was looked for. */
+    readonly nearby: string[] = [],
   ) {
     super(message);
   }
@@ -42,6 +44,18 @@ function errorReason(body: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+function errorNearby(body: string): string[] {
+  try {
+    const parsed: unknown = JSON.parse(body);
+    if (parsed && typeof parsed === "object" && "nearby" in parsed && Array.isArray(parsed.nearby)) {
+      return parsed.nearby.filter((n): n is string => typeof n === "string");
+    }
+  } catch {
+    // not JSON: nothing nearby
+  }
+  return [];
 }
 
 /** The server's {"error": "..."} message, or the raw body when it has none. */
@@ -70,7 +84,7 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 
   if (!response.ok) {
     const body = await response.text();
-    throw new ApiError(errorMessage(body) || `Request failed with status ${response.status}`, errorReason(body));
+    throw new ApiError(errorMessage(body) || `Request failed with status ${response.status}`, errorReason(body), errorNearby(body));
   }
 
   return response.json() as Promise<T>;
