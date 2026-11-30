@@ -23,4 +23,9 @@ describe("shortcutFor", () => {
     expect(shortcutFor(key("/", {}, document.createElement("textarea")))).toBeNull();
     expect(shortcutFor(key("/", {}, editable))).toBeNull();
   });
+
+  it("opens the shortcut list on ?, unless the user is typing", () => {
+    expect(shortcutFor(key("?", { shiftKey: true }))).toBe("help");
+    expect(shortcutFor(key("?", { shiftKey: true }, document.createElement("input")))).toBeNull();
+  });
 });

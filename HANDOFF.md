@@ -856,7 +856,9 @@ d18-harness/crit/, tour crit.spec.ts). User: fix all five + Ctrl+K shortcut list
  3 Projects connected row inset side bar DONE (removed; pill says Connected)
  4 DONE: seeded dates within the last 3 years; birth/born/dob 18-80 years back (seed.when)
  5 DONE: details card toggle is now "CREATE statement" + chevron (aria-expanded); section + copy renamed
- + "Keyboard shortcuts" in Ctrl+K Found while shooting: seed ignored numeric
+ + DONE: ? and a "Keyboard shortcuts" action in Ctrl+K show a shortcut list inside the search panel
+NEXT: comps for 1 (grid widths) and 2 (region labels), shown in the browser before code.
+Found while shooting: seed ignored numeric
 CHECKs (reviews.rating BETWEEN 1 AND 5 skipped every row). FIXED: db.RangeOf + Field.Range
 on all three dialects (pg quotes negatives '-100', MySQL prints -(100)), seed picks inside.
 The note below is the previous session's plan, now done.

@@ -20,7 +20,7 @@ import { TooltipProvider } from "@/shared/ui/tooltip";
 import { DataView } from "./_components/data-view";
 import { NoTables } from "./_components/no-tables";
 import { RelationshipTrail } from "./_components/relationship-trail";
-import { SearchPanel } from "./_components/search-panel";
+import { SearchPanel, type SearchView } from "./_components/search-panel";
 import { StructureView } from "./_components/structure-view";
 import { TablesSidebar } from "./_components/tables-sidebar";
 import { TopBar } from "./_components/top-bar";
@@ -63,6 +63,7 @@ function WorkspaceInner() {
   const [seedOpen, setSeedOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(true);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [searchView, setSearchView] = useState<SearchView>("search");
   const filterRef = useRef<HTMLInputElement>(null);
   const { resolvedTheme, setTheme } = useTheme();
   const relations = schema?.relations ?? [];
@@ -88,7 +89,14 @@ function WorkspaceInner() {
       const shortcut = shortcutFor(e);
       if (!shortcut) return;
       e.preventDefault();
-      if (shortcut === "search") setSearchOpen((o) => !o);
+      if (shortcut === "search") {
+        setSearchView("search");
+        setSearchOpen((o) => !o);
+      }
+      if (shortcut === "help") {
+        setSearchView("shortcuts");
+        setSearchOpen(true);
+      }
       if (shortcut === "sidebar") setCollapsed((c) => !c);
       if (shortcut === "sql") setDockOpen((o) => !o);
       if (shortcut === "filter") focusFilter();
@@ -112,6 +120,7 @@ function WorkspaceInner() {
       { id: "action:seed", kind: "action", label: "Seed data", keywords: "generate fake rows" },
       { id: "action:theme", kind: "action", label: "Switch theme", keywords: "dark light mode" },
       { id: "action:projects", kind: "action", label: "All projects", keywords: "switch project connection" },
+      { id: "action:shortcuts", kind: "action", label: "Keyboard shortcuts", detail: "?", keywords: "keys help hotkeys", opens: "shortcuts" },
       ...tables.flatMap((t) =>
         t.fields.map((f): SearchItem => ({ id: `column:${t.name}.${f.name}`, kind: "column", label: f.name, detail: t.name })),
       ),
@@ -136,7 +145,13 @@ function WorkspaceInner() {
         "grid h-screen grid-rows-[auto_3rem_minmax(0,1fr)_auto] bg-ground text-body text-fg",
         collapsed ? "grid-cols-[3.25rem_minmax(0,1fr)]" : "grid-cols-[16.5rem_minmax(0,1fr)]",
       )}>
-      <TopBar onSearch={() => setSearchOpen(true)} skipTo={tabId(TABS_ID, view)} />
+      <TopBar
+        onSearch={() => {
+          setSearchView("search");
+          setSearchOpen(true);
+        }}
+        skipTo={tabId(TABS_ID, view)}
+      />
       <TablesSidebar
         counts={counts}
         loading={schemaLoading}
@@ -215,7 +230,7 @@ function WorkspaceInner() {
         table={table}
         onOpenData={(name) => go({ ...selectTableUpdates(name), view: "data" })}
       />
-      <SearchPanel open={searchOpen} onOpenChange={setSearchOpen} items={searchItems} onRun={runSearch} />
+      <SearchPanel open={searchOpen} initialView={searchView} onOpenChange={setSearchOpen} items={searchItems} onRun={runSearch} />
     </div>
   );
 }

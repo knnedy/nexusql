@@ -48,6 +48,21 @@ test("Ctrl+K goes to a table or a column's table; / and Ctrl+B work the sidebar"
   await expect(page.getByRole("button", { name: "Show tables" })).toBeVisible();
 });
 
+test("? lists the keyboard shortcuts, and Ctrl+K reaches the same list", async ({ page }) => {
+  await connectSqlite(page, SHOP);
+  await page.locator("body").press("?");
+  const list = page.getByRole("table", { name: "Keyboard shortcuts" });
+  await expect(list).toContainText("Open or close the SQL console");
+  await page.keyboard.press("Escape");
+  await expect(list).toHaveCount(0);
+
+  await page.keyboard.press("Control+k");
+  await expect(list).toHaveCount(0);
+  await page.getByRole("combobox", { name: "Search" }).fill("shortcuts");
+  await page.keyboard.press("Enter");
+  await expect(list).toBeVisible();
+});
+
 test("a skip link jumps past the bar and the tables to the open view", async ({ page }) => {
   await connectSqlite(page, SHOP);
   await page.goto("/studio/?view=data&table=orders");

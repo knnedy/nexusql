@@ -8,6 +8,8 @@ export interface SearchItem {
   detail?: string;
   /** Other words the item answers to. */
   keywords?: string;
+  /** Switches the panel to another view instead of running. */
+  opens?: "shortcuts";
 }
 
 // Among equal matches, tables come first.
