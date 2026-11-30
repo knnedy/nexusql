@@ -5,7 +5,9 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 
 	"charm.land/lipgloss/v2"
@@ -104,6 +106,7 @@ func main() {
 		Token:        cfg.Token,
 		QueryTimeout: *queryTimeout,
 		Files:        cfg.Files,
+		SampleDir:    sampleDir(),
 		Version:      Version,
 		Session:      session.NewStore(),
 		Projects:     proj,
@@ -118,4 +121,13 @@ func main() {
 	}
 
 	fmt.Println("NexusQL stopped")
+}
+
+// sampleDir sits beside the saved projects; without a home folder there is no sample.
+func sampleDir() string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(home, ".nexusql", "sample")
 }

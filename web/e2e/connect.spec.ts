@@ -73,3 +73,20 @@ test("coming back leads with recent projects, each saying where it connects", as
   await row.click();
   await expect(page).toHaveURL(/\/studio/);
 });
+
+test("the sample bookshop opens from the first visit and again once there are projects", async ({ page }) => {
+  await page.route("**/api/projects", (r) => (r.request().method() === "GET" ? r.fulfill({ json: { projects: [] } }) : r.continue()), { times: 1 });
+  await page.goto("/");
+  const card = page.getByRole("region", { name: "No database to hand?" });
+  await expect(card).toContainText("12 tables");
+  await card.getByRole("button", { name: "Explore the sample" }).click();
+  await expect(page).toHaveURL(/\/studio/);
+  await expect(page.getByText("book_genres", { exact: true }).first()).toBeVisible();
+
+  await page.goto("/");
+  await expect(page.getByRole("region", { name: "No database to hand?" })).toHaveCount(0);
+  await page.getByRole("button", { name: "open the sample bookshop" }).click();
+  await expect(page).toHaveURL(/\/studio/);
+  const { projects } = await (await page.request.get("/api/projects")).json();
+  expect(projects.filter((p: { name: string }) => p.name === "Sample bookshop")).toHaveLength(1);
+});

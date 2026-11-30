@@ -41,6 +41,7 @@ type Config struct {
 	ConnectTimeout time.Duration
 	MaxRows        int        // console rows returned before Truncated is set
 	Files          db.Options // which database files connections may open
+	SampleDir      string     // where the sample bookshop is built; "" turns it off
 }
 
 const (

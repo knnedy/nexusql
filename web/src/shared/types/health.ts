@@ -9,7 +9,9 @@ export interface HealthResponse {
 export type ConnectRequest =
   /** create: make a new, empty SQLite file; otherwise the database must exist. */
   | { uri: string; provider: DatabaseProvider; name: string; create?: boolean }
-  | { projectId: string; name: string };
+  | { projectId: string; name: string }
+  /** The sample bookshop, built on first use. */
+  | { sample: true; name: string };
 
 export interface ConnectResponse {
   ok: boolean;

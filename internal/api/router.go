@@ -46,6 +46,7 @@ func Router(svc *studio.Service, cfg Config) *chi.Mux {
 	// Connection lifecycle
 	r.Post("/connect", h.handleConnect)
 	r.Post("/disconnect", h.handleDisconnect)
+	r.Post("/sample", h.handleSample)
 	r.Get("/connection/read-only", h.handleGetReadOnly)
 	r.Put("/connection/read-only", h.handleSetReadOnly)
 

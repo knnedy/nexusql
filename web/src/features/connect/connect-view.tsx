@@ -10,7 +10,6 @@ import { useProjects } from "@/shared/hooks/use-projects";
 import { studioSession } from "@/shared/lib/session-storage";
 import { formatRelativeTime } from "@/shared/lib/utils";
 import { connectionTarget, shortPath, suggestedName, targetDetail, type ConnectionTarget } from "@/shared/lib/connection-target";
-import { cx } from "@/shared/lib/cx";
 import type { Project } from "@/shared/types/project";
 import { PROVIDERS } from "@/shared/types/provider";
 import { Button } from "@/shared/ui/button";
@@ -18,6 +17,7 @@ import { Input } from "@/shared/ui/input";
 import { PlaceTag } from "@/shared/ui/place-tag";
 import { ProviderMark } from "@/shared/ui/provider-mark";
 import { TooltipProvider } from "@/shared/ui/tooltip";
+import { SampleCard, SampleLink } from "./_components/sample-card";
 import { useConnect } from "./hooks/use-connect";
 import { explainConnectError, uniqueLines } from "./lib/connect-error";
 import { validateConnection, type ConnectionErrors } from "./lib/connection-form";
@@ -213,7 +213,7 @@ export default function ConnectView() {
 
         {/* Saved projects decide the layout: wait for them rather than flash the first-visit one. */}
         {!isLoading && (
-          <main id="main" className={cx("mx-auto w-full px-4 pt-16 pb-16", returning ? "max-w-232" : "max-w-115")}>
+          <main id="main" className="mx-auto w-full max-w-232 px-4 pt-16 pb-16">
             <h1 className="text-display font-semibold tracking-tight text-balance">{returning ? "Welcome back" : "Connect a database"}</h1>
             <p className="mt-2 mb-8 max-w-110 text-title text-fg-muted">
               {returning
@@ -221,7 +221,7 @@ export default function ConnectView() {
                 : "Paste a connection string. NexusQL reads the schema and draws how the tables relate; nothing leaves this machine."}
             </p>
 
-            <div className={cx("grid items-start gap-x-8 gap-y-10", returning && "md:grid-cols-2")}>
+            <div className="grid items-start gap-x-8 gap-y-10 md:grid-cols-2">
               {returning && (
                 <section aria-labelledby="recent-heading" className="min-w-0">
                   <div className="mb-2.5 flex items-baseline justify-between gap-3 px-0.5">
@@ -251,72 +251,75 @@ export default function ConnectView() {
                   </h2>
                 )}
 
-              <form noValidate onSubmit={submit} aria-label="New connection" className="grid grid-cols-1 gap-4 rounded-panel border border-line-strong bg-panel p-5 shadow-card">
-                <div className="grid grid-cols-1 gap-2.5">
-                  {/* Once the string parses, what it points at takes the examples' place. */}
-                  <Field label="Connection string" error={errors.uri} hint={!target && examples}>
-                    {({ id, describedBy }) => (
-                      <Input
-                        ref={uriRef}
-                        id={id}
-                        name="connection-uri"
-                        aria-describedby={describedBy}
-                        aria-invalid={!!errors.uri}
-                        wrapperClassName="h-10"
-                        className="font-mono text-label"
-                        leading={<Link2 aria-hidden />}
-                        placeholder="postgres://… mysql://… or sqlite:///…"
-                        spellCheck={false}
-                        autoComplete="off"
-                        value={uri}
-                        onChange={(e) => changeUri(e.target.value)}
-                      />
-                    )}
-                  </Field>
-                  <div aria-live="polite">{target && !errors.uri && <TargetLine target={target} />}</div>
-                </div>
+                <form noValidate onSubmit={submit} aria-label="New connection" className="grid grid-cols-1 gap-4 rounded-panel border border-line-strong bg-panel p-5 shadow-card">
+                  <div className="grid grid-cols-1 gap-2.5">
+                    {/* Once the string parses, what it points at takes the examples' place. */}
+                    <Field label="Connection string" error={errors.uri} hint={!target && examples}>
+                      {({ id, describedBy }) => (
+                        <Input
+                          ref={uriRef}
+                          id={id}
+                          name="connection-uri"
+                          aria-describedby={describedBy}
+                          aria-invalid={!!errors.uri}
+                          wrapperClassName="h-10"
+                          className="font-mono text-label"
+                          leading={<Link2 aria-hidden />}
+                          placeholder="postgres://… mysql://… or sqlite:///…"
+                          spellCheck={false}
+                          autoComplete="off"
+                          value={uri}
+                          onChange={(e) => changeUri(e.target.value)}
+                        />
+                      )}
+                    </Field>
+                    <div aria-live="polite">{target && !errors.uri && <TargetLine target={target} />}</div>
+                  </div>
 
-                {target && (
-                  <Field label="Project name" error={errors.name}>
-                    {({ id, describedBy }) => (
-                      <Input
-                        ref={nameRef}
-                        id={id}
-                        name="project-name"
-                        autoComplete="off"
-                        aria-describedby={describedBy}
-                        aria-invalid={!!errors.name}
-                        wrapperClassName="h-8.5"
-                        value={name}
-                        onChange={(e) => {
-                          setOwnName(e.target.value);
-                          setErrors((er) => ({ ...er, name: undefined }));
-                        }}
-                      />
-                    )}
-                  </Field>
-                )}
+                  {target && (
+                    <Field label="Project name" error={errors.name}>
+                      {({ id, describedBy }) => (
+                        <Input
+                          ref={nameRef}
+                          id={id}
+                          name="project-name"
+                          autoComplete="off"
+                          aria-describedby={describedBy}
+                          aria-invalid={!!errors.name}
+                          wrapperClassName="h-8.5"
+                          value={name}
+                          onChange={(e) => {
+                            setOwnName(e.target.value);
+                            setErrors((er) => ({ ...er, name: undefined }));
+                          }}
+                        />
+                      )}
+                    </Field>
+                  )}
 
-                {target?.place === "file" && (
-                  // Opening never creates a file, so a mistyped path cannot start an empty database.
-                  <label className="flex cursor-pointer items-start gap-2.5 text-body">
-                    <input type="checkbox" checked={createNew} onChange={(e) => setCreateNew(e.target.checked)} className="mt-0.5 size-3.75 accent-(--nx-accent-fill)" />
-                    <span>
-                      Create a new database file
-                      <span className="block text-label text-fg-subtle">Off: the file must already exist, so a typo can&apos;t start an empty database.</span>
-                    </span>
-                  </label>
-                )}
+                  {target?.place === "file" && (
+                    // Opening never creates a file, so a mistyped path cannot start an empty database.
+                    <label className="flex cursor-pointer items-start gap-2.5 text-body">
+                      <input type="checkbox" checked={createNew} onChange={(e) => setCreateNew(e.target.checked)} className="mt-0.5 size-3.75 accent-(--nx-accent-fill)" />
+                      <span>
+                        Create a new database file
+                        <span className="block text-label text-fg-subtle">Off: the file must already exist, so a typo can&apos;t start an empty database.</span>
+                      </span>
+                    </label>
+                  )}
 
-                {connect.isError && <ConnectFailure error={connect.error} />}
+                  {connect.isError && <ConnectFailure error={connect.error} />}
 
-                <Button type="submit" variant="primary" className="h-9 text-title" disabled={connect.isPending}>
-                  {connect.isPending ? <Loader2 aria-hidden className="animate-spin" /> : null}
-                  {connect.isPending ? "Connecting…" : "Connect"}
-                  {!connect.isPending && <ArrowRight aria-hidden />}
-                </Button>
-              </form>
+                  <Button type="submit" variant="primary" className="h-9 text-title" disabled={connect.isPending}>
+                    {connect.isPending ? <Loader2 aria-hidden className="animate-spin" /> : null}
+                    {connect.isPending ? "Connecting…" : "Connect"}
+                    {!connect.isPending && <ArrowRight aria-hidden />}
+                  </Button>
+                </form>
+                {returning && <SampleLink />}
               </section>
+
+              {!returning && <SampleCard />}
             </div>
 
             <LocalNotes />

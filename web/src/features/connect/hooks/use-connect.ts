@@ -13,7 +13,7 @@ export function useConnect() {
   const qc = useQueryClient();
 
   return useMutation({
-    mutationFn: (req: ConnectRequest) => api.connect(req),
+    mutationFn: (req: ConnectRequest) => ("sample" in req ? api.openSample() : api.connect(req)),
     onSuccess: (data, variables) => {
       forgetConnection(qc); // the server dropped the old connection
       const projectName = variables.name ?? "";

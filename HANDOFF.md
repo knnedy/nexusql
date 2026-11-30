@@ -884,8 +884,12 @@ HOME V2 (user, 2026-11-30: "not at their potential"; vision approved from mock
    the right side), "database · user x" or short path instead of the URI, provider text column
    gone (sr-only), "Where" filter (at= in URL; files count as this machine), database type as a
    menu (MenuRadioItem in shared/ui/menu).
- 4 sample database: endpoint creates ~/.nexusql/sample/bookshop.db (README's 12-table bookshop,
-   seeded) and opens it; card on first visit, link once projects exist.
+ 4 DONE sample database: POST /api/sample -> studio.OpenSample builds internal/sample
+   (bookshop.sql embedded, seed 40/table, built in .part then renamed) into Config.SampleDir
+   (main: ~/.nexusql/sample) once, then reopens the same project by URI (rename-safe).
+   409 when -no-files / -sqlite-dir. UI: connect/_components/sample-card.tsx (SampleCard first
+   visit beside the form, SampleLink under the form once projects exist), via useConnect.
+HOME V2 COMPLETE. Harness: d18-harness/sample-shots.spec.ts (SEED=0 for first visit).
 Show the user real screenshots (d18-harness/pages.config.ts seeds made-up projects;
 form.spec.ts, pages.spec.ts) before each commit.
 Found while shooting: seed ignored numeric

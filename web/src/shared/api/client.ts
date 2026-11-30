@@ -88,6 +88,11 @@ export const api = {
     });
   },
 
+  /** Opens the sample bookshop, building it on first use. */
+  openSample(): Promise<ConnectResponse> {
+    return request<ConnectResponse>("/api/sample", { method: "POST" });
+  },
+
   disconnect(): Promise<void> {
     return request<void>("/api/disconnect", { method: "POST" });
   },

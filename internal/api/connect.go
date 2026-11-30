@@ -64,3 +64,13 @@ func (h *handler) handleDisconnect(w http.ResponseWriter, r *http.Request) {
 
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
+
+// handleSample opens the sample bookshop, building it on first use.
+func (h *handler) handleSample(w http.ResponseWriter, r *http.Request) {
+	res, err := h.studio.OpenSample(r.Context())
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, connectResponse{OK: true, Provider: res.Provider, ProjectID: res.ProjectID})
+}

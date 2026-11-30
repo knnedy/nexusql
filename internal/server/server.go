@@ -29,6 +29,7 @@ type Options struct {
 	// QueryTimeout bounds each database statement; 0 uses studio's default.
 	QueryTimeout time.Duration
 	Files        db.Options // which database files connections may open
+	SampleDir    string     // where the sample bookshop is built; "" turns it off
 }
 
 // Server is the HTTP server plus the database session it closes on exit.
@@ -41,7 +42,7 @@ type Server struct {
 func New(o Options) *Server {
 	r := chi.NewRouter()
 	r.Use(guard(o))
-	r.Mount("/api", api.Router(studio.New(o.Session, o.Projects, studio.Config{QueryTimeout: o.QueryTimeout, Files: o.Files}), api.Config{IsDev: o.IsDev, Version: o.Version}))
+	r.Mount("/api", api.Router(studio.New(o.Session, o.Projects, studio.Config{QueryTimeout: o.QueryTimeout, Files: o.Files, SampleDir: o.SampleDir}), api.Config{IsDev: o.IsDev, Version: o.Version}))
 	r.Handle("/*", ui.Handler())
 
 	queryTimeout := o.QueryTimeout
