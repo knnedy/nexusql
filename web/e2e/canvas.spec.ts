@@ -86,6 +86,45 @@ test("zoomed out, a card keeps only its keys; zoomed in, every column", async ({
   await expect(region.locator("xpath=..")).toContainText("6 tables");
 });
 
+test("every line still ends on a key after the cards switch to keys and back", async ({ page }) => {
+  // 44 columns, 35 of them keys: both cards are 1180px tall, so no resize reports the switch.
+  const parents = Array.from({ length: 34 }, (_, i) => `CREATE TABLE t${i} (id INTEGER PRIMARY KEY, name TEXT)`);
+  const keys = Array.from({ length: 34 }, (_, i) => `f${i}_id INTEGER REFERENCES t${i} (id)`);
+  const plain = Array.from({ length: 9 }, (_, i) => `c${i} TEXT`);
+  await page.setViewportSize({ width: 2560, height: 1600 });
+  await connectSqlite(page, [...parents, `CREATE TABLE wide (id INTEGER PRIMARY KEY, ${[...keys, ...plain].join(", ")})`].join(";\n"));
+  await page.reload();
+  const wide = page.locator('.react-flow__node[data-id="wide"]');
+  await expect(wide).toBeVisible();
+  const zoomUntil = async (dy: number, shown: string) =>
+    expect(async () => {
+      const b = (await wide.boundingBox())!;
+      await page.mouse.move(b.x + b.width / 2, b.y + Math.min(b.height / 2, 200));
+      await page.mouse.wheel(0, dy);
+      await expect(wide.getByText(shown, { exact: true })).toBeVisible({ timeout: 300 });
+    }).toPass();
+  // Each on-screen end of each drawn line, in screen pixels, against the nearest key handle.
+  const misses = () =>
+    page.evaluate(() => {
+      const pane = document.querySelector(".react-flow")!.getBoundingClientRect();
+      const handles = [...document.querySelectorAll(".react-flow__node .react-flow__handle")].map((h) => h.getBoundingClientRect());
+      const paths = [...document.querySelectorAll<SVGPathElement>(".react-flow__edge path.react-flow__edge-path")];
+      return paths.flatMap((p) => {
+        const m = p.getScreenCTM()!;
+        return [0, p.getTotalLength()].map((at) => p.getPointAtLength(at).matrixTransform(m));
+      })
+        .filter((q) => q.x >= pane.left && q.x <= pane.right && q.y >= pane.top && q.y <= pane.bottom)
+        .map((q) => Math.min(...handles.map((r) => Math.hypot(Math.max(r.left - q.x, 0, q.x - r.right), Math.max(r.top - q.y, 0, q.y - r.bottom)))))
+        .filter((d) => d > 2).length;
+    });
+  await zoomUntil(-150, "c8");
+  await expect.poll(misses).toBe(0);
+  await zoomUntil(150, "+ 9 more");
+  await expect.poll(misses).toBe(0);
+  await zoomUntil(-150, "c8");
+  await expect.poll(misses).toBe(0);
+});
+
 // Forty tables that all reference users (a hub), and every odd one its neighbour.
 const HUB = [
   "CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT)",

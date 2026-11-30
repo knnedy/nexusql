@@ -147,14 +147,6 @@ function TableNode({ id, data, selected }: NodeProps<Node<TableNodeData>>) {
   const full = detail === "full";
   const chosen = useCardFocus(id);
   const focus: CardFocus = selected && chosen === "none" ? "selected" : chosen;
-  // Handles move with the card's rows: re-measure them when the card switches.
-  const updateNodeInternals = useUpdateNodeInternals();
-  const shown = useRef(full);
-  useEffect(() => {
-    if (shown.current === full) return;
-    shown.current = full;
-    updateNodeInternals(id);
-  }, [full, id, updateNodeInternals]);
 
   if (!full) return <KeysCard data={data} focus={focus} blank={detail === "blocks"} />;
   const name = table.schema && table.schema !== "public" ? `${table.schema}.${table.name}` : table.name;
@@ -193,3 +185,16 @@ function TableNode({ id, data, selected }: NodeProps<Node<TableNodeData>>) {
 }
 
 export default memo(TableNode);
+
+/** Handles move with the cards' rows: re-measure every card at once when they switch. */
+export function RemeasureCards({ ids }: { ids: string[] }) {
+  const full = useDetail() === "full";
+  const updateNodeInternals = useUpdateNodeInternals();
+  const shown = useRef(full);
+  useEffect(() => {
+    if (shown.current === full) return;
+    shown.current = full;
+    updateNodeInternals(ids);
+  }, [full, ids, updateNodeInternals]);
+  return null;
+}

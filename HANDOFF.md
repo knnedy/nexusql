@@ -863,6 +863,12 @@ d18-harness/crit/, tour crit.spec.ts). User: fix all five + Ctrl+K shortcut list
  + DONE: ? and a "Keyboard shortcuts" action in Ctrl+K show a shortcut list inside the search panel
 CRITIQUE FIXES COMPLETE. Large-schema e2e still fails on its own (first render >20s, PERF), pre-existing.
 NEXT: step 15 done; then the pinned large-schema work (HANDOFF "PINNED").
+LARGE SCHEMAS (started 2026-11-30): cause of the slow first render found and fixed: each card
+called updateNodeInternals on its own when the opening view switched it to keys, so the canvas
+re-rendered once per table (407 at 400). Now one batched call (RemeasureCards in table-node).
+Kept, not dropped: a 44-column/35-key card is 1180px both ways, so no resize reports it (e2e).
+First card now: 50 ~1.6s, 100 ~2.5-4s, 150 ~4-5s, 200 ~6.5s, 400 ~9-11s (was 3.5/5-7/8-13/20).
+At 400 ~4.5s is ELK layout. Large-schema e2e passes again. Timing: d18-harness/sizes.spec.ts.
 Found while shooting: seed ignored numeric
 CHECKs (reviews.rating BETWEEN 1 AND 5 skipped every row). FIXED: db.RangeOf + Field.Range
 on all three dialects (pg quotes negatives '-100', MySQL prints -(100)), seed picks inside.

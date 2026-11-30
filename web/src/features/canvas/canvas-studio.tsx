@@ -34,6 +34,7 @@ import { Button } from "@/shared/ui/button";
 import { useToast } from "@/shared/ui/toast";
 import { useSchema } from "@/shared/hooks/use-schema";
 import { GroupOverlay } from "@/features/canvas/_components/group-overlay";
+import { RemeasureCards } from "@/features/canvas/_components/table-node";
 import { edgeTypes, nodeTypes } from "@/features/canvas/_components/flow-types";
 import { centreBeside, firstView, zoomLabel, type GroupLink } from "@/features/canvas/lib/overview";
 import { DetailsCard } from "@/features/canvas/_components/details-card";
@@ -131,6 +132,7 @@ function CanvasInner({ selectedTable: selectedName, onSelectTable, detailsOpen, 
     () => schema?.tables.find((t) => t.name === selectedName) ?? null,
     [schema, selectedName],
   );
+  const tableIds = useMemo(() => schema?.tables.map((t) => t.name) ?? [], [schema]);
   const setHovered = useCanvasFocus((s) => s.setHovered);
   const setFocusSelected = useCanvasFocus((s) => s.setSelected);
   useEffect(() => () => useCanvasFocus.getState().reset(), []);
@@ -372,6 +374,7 @@ function CanvasInner({ selectedTable: selectedName, onSelectTable, detailsOpen, 
           // React Flow asks non-Pro users to keep its attribution; top centre is clear of panels.
           attributionPosition="top-center">
           <GroupOverlay groups={overview.groups} links={overview.links} />
+          <RemeasureCards ids={tableIds} />
           <Background variant={BackgroundVariant.Dots} gap={18} size={1} color="var(--nx-grid-dot)" bgColor="var(--nx-ground)" />
           <MiniMap
             position="bottom-left"
