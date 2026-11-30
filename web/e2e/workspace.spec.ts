@@ -70,3 +70,12 @@ test("an empty database says so in every view and offers the SQL console", async
   await page.getByRole("button", { name: "Open the SQL console" }).click();
   await expect(page.getByRole("textbox", { name: "SQL query" })).toBeFocused();
 });
+
+test("a long table list scrolls inside the sidebar, not the page", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const tables = Array.from({ length: 40 }, (_, i) => `CREATE TABLE t${i} (id INTEGER PRIMARY KEY)`).join(";\n");
+  await connectSqlite(page, tables);
+  await expect(page.getByRole("navigation").getByRole("button", { name: /^t39/ })).toBeAttached();
+  const size = await page.evaluate(() => [document.documentElement.scrollHeight, innerHeight]);
+  expect(size[0]).toBe(size[1]);
+});

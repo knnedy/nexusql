@@ -86,7 +86,7 @@ export function TablesSidebar({ tables, relations, loading, counts, selected, on
           ))}
         </div>
       ) : (
-        <nav className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+        <nav className="relative min-h-0 flex-1 overflow-y-auto px-2 pb-3">
           {shownLinked.length > 0 && (
             <section aria-label={`Linked to ${selected}`}>
               <h2 className="mx-2 mt-3 mb-1 flex text-label font-medium text-fg-subtle">
