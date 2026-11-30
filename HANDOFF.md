@@ -1043,7 +1043,11 @@ STAGE 4 started 2026-12-01 on feat/sqlite-paths (main fast-forwarded to 8a47c51 
    closest by edit distance first, rest by name, max 8); missing folder -> reason "folder".
    API sends "nearby"; ApiError.nearby; error box lists them as buttons that open that file
    (pathBeside). Harness: d18-harness/nearby-shots.spec.ts.
- d NEXT: one-line hint on how to copy a path on the user's OS.
+ d DONE: connect/lib/copy-path-hint.ts (mac/win/linux from userAgentData.platform, else
+   navigator.platform; null otherwise), third line of the empty-field help; placeholder
+   "postgres://… mysql://… or a file path". Unverified: what the user's Linux file manager
+   pastes after Ctrl+C (plain path and file:// are both handled). Harness hint-shots.spec.ts.
+SQLITE PATHS COMPLETE. NEXT Stage 4 item: plaintext passwords in projects.json (agree approach).
 Later (not yet agreed): open a file from the command line, e.g. `nexusql ./app.db`; it fits
 how developers work and handles relative paths without a dialog.
 

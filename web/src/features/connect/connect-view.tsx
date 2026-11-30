@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowRight, File as FileIcon, FolderOpen, Link2, Loader2 } from "lucide-react";
 import { AppBar } from "@/components/app-bar";
@@ -20,6 +20,7 @@ import { TooltipProvider } from "@/shared/ui/tooltip";
 import { SampleCard, SampleLink } from "./_components/sample-card";
 import { useConnect } from "./hooks/use-connect";
 import { explainConnectError, pathBeside, uniqueLines } from "./lib/connect-error";
+import { copyPathHint } from "./lib/copy-path-hint";
 import { validateConnection, type ConnectionErrors } from "./lib/connection-form";
 
 const EXAMPLES = [
@@ -64,6 +65,10 @@ function TargetLine({ target }: { target: ConnectionTarget }) {
   );
 }
 
+
+// The newer field says Android where the older one says Linux; neither exists on the server.
+const platform = () => (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform || navigator.platform;
+const noChanges = () => () => {};
 
 function ConnectFailure({ error, onPick }: { error: unknown; onPick: (file: string) => void }) {
   const message = uniqueLines(error instanceof Error ? error.message : "Could not connect.");
@@ -207,6 +212,7 @@ export default function ConnectView() {
     connect.mutate({ uri: asConnectionString(next), provider: nextTarget.provider, name: nextName });
   }
 
+  const pathHint = copyPathHint(useSyncExternalStore(noChanges, platform, () => null));
   const returning = projects.length > 0;
   const examples = (
     <>
@@ -227,6 +233,12 @@ export default function ConnectView() {
           </button>
         </span>
       ))}
+      {pathHint && (
+        <>
+          <br />
+          {pathHint}
+        </>
+      )}
     </>
   );
 
@@ -298,7 +310,7 @@ export default function ConnectView() {
                           wrapperClassName="h-10"
                           className="font-mono text-label"
                           leading={<Link2 aria-hidden />}
-                          placeholder="postgres://… mysql://… or a SQLite file path"
+                          placeholder="postgres://… mysql://… or a file path"
                           spellCheck={false}
                           autoComplete="off"
                           value={uri}
