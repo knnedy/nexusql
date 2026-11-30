@@ -36,6 +36,9 @@ func (s *Service) Projects() []ProjectInfo {
 	return out
 }
 
+// PasswordsIn says where saved passwords are kept: the OS keychain, or the projects file.
+func (s *Service) PasswordsIn() projects.PasswordPlace { return s.projects.PasswordsIn() }
+
 // OpenProject connects to a saved project by id, so its URI never leaves the server.
 func (s *Service) OpenProject(ctx context.Context, id string) (ConnectResult, error) {
 	p, err := s.projects.Get(id)

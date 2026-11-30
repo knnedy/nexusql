@@ -24,7 +24,7 @@ import (
 func newAPI(t *testing.T) http.Handler {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir())
-	proj, err := projects.NewStore()
+	proj, err := projects.NewStore(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -461,5 +461,12 @@ func TestConnectSaysWhyItFailed(t *testing.T) {
 		if err := json.Unmarshal(w.Body.Bytes(), &res); err != nil || w.Code != http.StatusBadRequest || res.Reason != "refused" || res.Error == "" {
 			t.Errorf("%s: %d %s, want 400 with reason refused and the driver's message", uri, w.Code, w.Body)
 		}
+	}
+}
+
+func TestProjectListSaysWherePasswordsAreKept(t *testing.T) {
+	w := call(newAPI(t), "GET", "/projects", "") // no keychain in tests
+	if !strings.Contains(w.Body.String(), `"passwords":"file"`) {
+		t.Fatalf("GET /projects: %s", w.Body)
 	}
 }

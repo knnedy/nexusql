@@ -82,6 +82,7 @@ func main() {
 	expose := flag.Bool("expose", false, "allow a non-loopback -host; requires an access token")
 	sqliteDir := flag.String("sqlite-dir", "", "only open SQLite files in this directory (needed for SQLite when exposed)")
 	queryTimeout := flag.Duration("query-timeout", studio.DefaultQueryTimeout, "longest a single database statement may run")
+	useKeychain := flag.Bool("keychain", true, "keep saved passwords in the OS keychain; false keeps them in projects.json")
 	showVersion := flag.Bool("version", false, "print version and exit")
 	flag.Parse()
 
@@ -95,7 +96,11 @@ func main() {
 		log.Fatal(err)
 	}
 
-	proj, err := projects.NewStore()
+	var secrets projects.Secrets
+	if *useKeychain {
+		secrets = projects.Keychain()
+	}
+	proj, err := projects.NewStore(secrets)
 	if err != nil {
 		log.Fatalf("failed to initialise project store: %v", err)
 	}

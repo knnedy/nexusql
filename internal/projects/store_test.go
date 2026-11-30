@@ -16,7 +16,7 @@ func newStore(t *testing.T) (projects.Store, string) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
-	s, err := projects.NewStore()
+	s, err := projects.NewStore(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func TestTwoRunningCopiesKeepEachOthersChanges(t *testing.T) {
 	pg := db.ProviderKindPostgres
 	twoStores := func(t *testing.T) (a, b projects.Store, shop *projects.Project) {
 		a, _ = newStore(t)
-		b, err := projects.NewStore() // same HOME: another process
+		b, err := projects.NewStore(nil) // same HOME: another process
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -102,7 +102,7 @@ func TestTwoRunningCopiesKeepEachOthersChanges(t *testing.T) {
 		return a, b, shop
 	}
 	saved := func(t *testing.T) map[string]bool {
-		fresh, err := projects.NewStore()
+		fresh, err := projects.NewStore(nil)
 		if err != nil {
 			t.Fatal(err)
 		}

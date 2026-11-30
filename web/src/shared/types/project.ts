@@ -10,8 +10,12 @@ export interface Project {
   lastOpenedAt: string;
 }
 
+/** Where the server keeps saved passwords: the OS keychain, or projects.json when none answers. */
+export type PasswordPlace = "keychain" | "file";
+
 export interface ProjectsResponse {
   projects: Project[];
+  passwords: PasswordPlace;
 }
 
 export interface CreateProjectRequest {

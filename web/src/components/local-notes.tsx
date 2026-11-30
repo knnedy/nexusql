@@ -1,14 +1,17 @@
 import { Eye, HardDrive } from "lucide-react";
+import { useProjects } from "@/shared/hooks/use-projects";
+import { passwordNote } from "@/shared/lib/password-note";
 
 /** Where projects live and how writes are kept in check; plain facts, no promises. */
 export function LocalNotes() {
+  const passwords = passwordNote(useProjects().data?.passwords);
   return (
     <ul className="mt-4 grid gap-2 px-1 text-label text-fg-subtle">
       <li className="flex gap-2">
         <HardDrive aria-hidden className="mt-0.5 size-3.5 shrink-0" />
         <span>
-          Projects are saved in <code className="font-mono text-caption text-fg-muted">~/.nexusql/projects.json</code>. Passwords are not
-          encrypted yet.
+          Projects are saved in <code className="font-mono text-caption text-fg-muted">~/.nexusql/projects.json</code>
+          {passwords ? `, ${passwords}` : "."}
         </span>
       </li>
       <li className="flex gap-2">

@@ -16,7 +16,7 @@ import (
 
 func TestSampleOpensTheBookshop(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
-	proj, err := projects.NewStore()
+	proj, err := projects.NewStore(nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -54,6 +54,8 @@ Usage of nexusql:
     	allow a non-loopback -host; requires an access token
   -host string
     	network interface to bind (default 127.0.0.1)
+  -keychain
+    	keep saved passwords in the OS keychain; false keeps them in projects.json (default true)
   -port string
     	TCP port for the web server (default 7080)
   -query-timeout duration
@@ -182,10 +184,13 @@ sha256sum -c checksums.txt
 
 ---
 
+Saved projects live in `~/.nexusql/projects.json`. Their passwords go to the OS keychain (macOS Keychain, Windows Credential Manager, or GNOME Keyring/KWallet on Linux) under "NexusQL"; where no keychain answers, they stay in that file, readable only by you.
+
 ## Uninstalling
 
 ```bash
 sudo rm /usr/local/bin/nexusql
+rm -r ~/.nexusql   # saved projects; remove the "NexusQL" entries from your keychain too
 ```
 
 ---

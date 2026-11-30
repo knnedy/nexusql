@@ -1057,8 +1057,17 @@ SAFE PROJECT STORE (user agreed 2026-12-01, branch feat/safe-project-store): kee
    cross-process lock in the stdlib; not worth a dependency for one user's two windows).
  (side commit 2026-12-01: GitHub showed the repo as ~45% JS; it was skill scripts. hallmark deleted,
    .gitattributes marks .claude/** linguist-vendored, CLAUDE.md line updated.)
- 3 NEXT passwords to the OS keychain (zalando/go-keyring, pure Go), migrate on start, fall back
-   to the file with an honest note where no keychain exists; PRODUCT.md undecided -> decided.
+ 3 DONE passwords in the OS keychain (user: all of them, no host rules). projects.NewStore(Secrets):
+   keychain holds the whole URI by project ID (service "NexusQL"), file keeps it redacted with
+   "secret":"keychain"; read once a run (cache); moved over on start; nil / no answer / refused
+   write -> file (PasswordsIn). GET /projects sends "passwords"; LocalNotes says which.
+   main -keychain (default true). EVERY test server runs -keychain=false (web/playwright.config.ts,
+   d18-harness configs): never let tests reach the user's real GNOME Keyring.
+   INCIDENT 2026-12-01: the user's `make dev` (air) rebuilt on the main.go edit and moved their 5
+   real projects into their keyring. User: fine, they are local, will recreate if needed; leave.
+   RELEASE NOTES must say: upgrading moves passwords to the keychain; an older NexusQL reads
+   them as **** (downgrade = re-enter passwords). Not covered: keychain prompts on macOS for a
+   rebuilt unsigned binary (untested, no Mac here).
 Later (not yet agreed): open a file from the command line, e.g. `nexusql ./app.db`; it fits
 how developers work and handles relative paths without a dialog.
 

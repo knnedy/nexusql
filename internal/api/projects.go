@@ -7,7 +7,7 @@ import (
 )
 
 func (h *handler) handleListProjects(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"projects": h.studio.Projects()})
+	writeJSON(w, http.StatusOK, map[string]any{"projects": h.studio.Projects(), "passwords": h.studio.PasswordsIn()})
 }
 
 func (h *handler) handleCreateProject(w http.ResponseWriter, r *http.Request) {

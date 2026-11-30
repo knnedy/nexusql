@@ -31,7 +31,7 @@ func newService(t *testing.T) *studio.Service {
 func newServiceWith(t *testing.T, cfg studio.Config) *studio.Service {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir())
-	proj, err := projects.NewStore()
+	proj, err := projects.NewStore(nil)
 	if err != nil {
 		t.Fatal(err)
 	}

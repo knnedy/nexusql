@@ -29,7 +29,7 @@ What NexusQL should be known for, compared with TablePlus, DBeaver, Prisma Studi
 ## Operating Context
 
 - Runs as `nexusql` on the developer's machine and opens in a browser at `http://127.0.0.1:7080`. Exposing it on a network needs `-expose` and an access token (ADR 0007).
-- Projects are saved connections stored locally (`~/.nexusql/projects.json`); passwords are not yet encrypted at rest.
+- Projects are saved connections stored locally (`~/.nexusql/projects.json`); their passwords live in the OS keychain, or in that file (0600) where no keychain answers.
 - One active connection at a time. Only the database's default schema is loaded.
 - Schemas range from a handful of tables to several hundred.
 
@@ -41,7 +41,7 @@ What NexusQL should be known for, compared with TablePlus, DBeaver, Prisma Studi
 - Seed: fills every table in dependency order, respecting foreign keys, enums and simple CHECK lists.
 - Exports: the nine formats above, each checked against the real tool, plus the diagram as PNG.
 - Frontend: Next.js static export embedded in the Go binary, Tailwind v4, React Flow for the diagram, TanStack Query and Table.
-- Undecided: showing several schemas at once; encrypting saved passwords.
+- Undecided: showing several schemas at once.
 
 ## Brand Commitments
 

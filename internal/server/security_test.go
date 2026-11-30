@@ -16,7 +16,7 @@ const token = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 func handler(t *testing.T, opts server.Options) http.Handler {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir())
-	proj, err := projects.NewStore()
+	proj, err := projects.NewStore(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
