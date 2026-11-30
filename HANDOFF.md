@@ -847,7 +847,8 @@ findings.jsonl + sheet-a1..a4.png in d18-harness/audit/, axe-core 4.10.2 injecte
 Estimate 4-5.5h (grid keyboard ~1-1.5h of it). Awaiting user go-ahead/order.
 STEP 15 (started 2026-11-30): README DONE (port 7080, new shots of a made-up bookshop schema,
 harness d18-harness/readme.spec.ts; NOT the user's Quizify, README is public), diagram card
-row counts (comp first), then critique + polish. Found while shooting: seed ignored numeric
+row counts DONE (user chose A: count right of header; full card "N rows" replaces "N columns";
+400-table first render unchanged ~21s), then critique + polish. Found while shooting: seed ignored numeric
 CHECKs (reviews.rating BETWEEN 1 AND 5 skipped every row). FIXED: db.RangeOf + Field.Range
 on all three dialects (pg quotes negatives '-100', MySQL prints -(100)), seed picks inside.
 The note below is the previous session's plan, now done.

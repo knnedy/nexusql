@@ -1,6 +1,10 @@
 "use client";
 
 import { memo, useEffect, useRef } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { rowCountsQueryOptions } from "@/shared/hooks/use-row-counts";
+import { describeRows, formatRows } from "@/shared/lib/row-count";
+import type { RowCount } from "@/shared/types/schema";
 import { Handle, Position, useReactFlow, useUpdateNodeInternals, type NodeProps, type Node } from "@xyflow/react";
 import { useCanvasFocus, useCardFocus, type CardFocus } from "@/features/canvas/lib/focus-store";
 import {
@@ -85,8 +89,23 @@ const cardFrame = (focus: CardFocus) =>
   );
 
 /** Zoomed out: only the keys, larger, so names and links stay readable. Blocks drop the text too. */
+// One query for every card; each card reads only its own table's count.
+function useRows(table: string): RowCount | undefined {
+  return useQuery({ ...rowCountsQueryOptions(), select: (d) => d.counts[table] }).data;
+}
+
+function Rows({ count, className }: { count: RowCount | undefined; className?: string }) {
+  if (!count) return null;
+  return (
+    <span title={describeRows(count)} className={cx("shrink-0 text-fg-subtle tabular-nums", className)}>
+      {formatRows(count)}
+    </span>
+  );
+}
+
 function KeysCard({ data, focus, blank }: { data: TableNodeData; focus: CardFocus; blank: boolean }) {
   const { table } = data;
+  const count = useRows(table.name);
   const keys = keyFields(table.fields, data.referenced);
   const rest = table.fields.length - keys.length;
   const text = blank ? "invisible" : "";
@@ -97,8 +116,9 @@ function KeysCard({ data, focus, blank }: { data: TableNodeData; focus: CardFocu
         data-focus={focus}
         translate="no"
         className={cx(cardFrame(focus), focus === "selected" && "ring-2")}>
-        <div style={{ height: KEYS_HEADER }} className="flex items-center border-b border-line bg-sunk px-2.5">
-          <span className={cx("min-w-0 truncate text-body font-semibold text-fg", text)}>{table.name}</span>
+        <div style={{ height: KEYS_HEADER }} className="flex items-center gap-2 border-b border-line bg-sunk px-2.5">
+          <span className={cx("min-w-0 flex-1 truncate text-body font-semibold text-fg", text)}>{table.name}</span>
+          <Rows count={count} className={cx("text-label", text)} />
         </div>
         {keys.map((field) => (
           <div key={field.name} style={{ height: KEYS_ROW }} className="relative flex items-center gap-1.5 px-2.5 text-label">
@@ -122,6 +142,7 @@ function KeysCard({ data, focus, blank }: { data: TableNodeData; focus: CardFocu
 
 function TableNode({ id, data, selected }: NodeProps<Node<TableNodeData>>) {
   const { table } = data;
+  const count = useRows(table.name);
   const detail = useDetail();
   const full = detail === "full";
   const chosen = useCardFocus(id);
@@ -146,9 +167,15 @@ function TableNode({ id, data, selected }: NodeProps<Node<TableNodeData>>) {
       className={cardFrame(focus)}>
       <div style={{ height: NODE_HEADER }} className="flex items-center gap-2 border-b border-line bg-sunk px-3">
         <span className="min-w-0 flex-1 truncate text-body font-semibold text-fg">{name}</span>
-        <span className="shrink-0 text-caption text-fg-subtle tabular-nums">
-          {table.fields.length} {table.fields.length === 1 ? "column" : "columns"}
-        </span>
+        {count ? (
+          <span className="shrink-0 text-caption text-fg-subtle tabular-nums" title={describeRows(count)}>
+            {count.kind === "exact" && count.rows === 0 ? "empty" : `${formatRows(count)} ${count.kind === "exact" && count.rows === 1 ? "row" : "rows"}`}
+          </span>
+        ) : (
+          <span className="shrink-0 text-caption text-fg-subtle tabular-nums">
+            {table.fields.length} {table.fields.length === 1 ? "column" : "columns"}
+          </span>
+        )}
       </div>
       <div style={{ paddingBottom: NODE_PAD_BOTTOM }}>
         {table.fields.map((field) => (

@@ -171,3 +171,11 @@ test("Enter or Space on a focused table selects it", async ({ page }) => {
   await page.keyboard.press("Space");
   await expect(page).toHaveURL(/table=users/);
 });
+
+test("each card shows how many rows its table holds", async ({ page }) => {
+  await connectSqlite(page, `${SHOP};
+    INSERT INTO users (email) VALUES ('a@x.io'), ('b@x.io'), ('c@x.io')`);
+  const card = (t: string) => page.locator(`.react-flow__node[data-id="${t}"]`);
+  await expect(card("users").getByTitle("3 rows")).toHaveText(/^3( rows)?$/); // keys card, or full card when zoomed in
+  await expect(card("orders").getByTitle("No rows")).toHaveText("empty");
+});
