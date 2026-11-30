@@ -4,13 +4,15 @@ import { useViewportStore, ViewportPortal, type Node } from "@xyflow/react";
 import type { GroupNodeData } from "@/features/canvas/types";
 import { detailAt, routeLinks, type GroupLink } from "@/features/canvas/lib/overview";
 import { GROUP_LABEL } from "@/features/canvas/lib/canvas-utils";
+import { regionLabel } from "@/features/canvas/lib/region-label";
+import { cx } from "@/shared/lib/cx";
 
 // The name pill's height and inset, in pixels before scaling.
 const LABEL_H = 28;
 const LABEL_INSET = 12;
 // On-screen widths: the least a name gets, and what a region needs to also show its count.
 const MIN_NAME = 64;
-const ROOM_FOR_COUNT = 100;
+const ROOM_FOR_COUNT = 160;
 
 // Readable at any zoom: counter-scaled to a constant size on screen.
 const PILL = "inline-flex items-baseline gap-1.5 whitespace-nowrap rounded-full border border-line-strong bg-raised shadow-card";
@@ -52,6 +54,9 @@ export function GroupOverlay({ groups, links }: { groups: Node<GroupNodeData>[];
       {groups.map((g) => {
         // On screen, a small region's name may run past it a little rather than vanish.
         const room = ((g.width ?? 0) - 2 * LABEL_INSET) * zoom;
+        const label = regionLabel(g.data);
+        // As blocks the name may cover cards, so it keeps a pill; beside cards it stays quiet.
+        const pill = detail === "blocks";
         return (
           <div
             key={g.id}
@@ -63,9 +68,9 @@ export function GroupOverlay({ groups, links }: { groups: Node<GroupNodeData>[];
             }}
             translate="no"
             className="pointer-events-none absolute origin-top-left">
-            <p style={{ height: LABEL_H }} className={`${PILL} max-w-full items-center px-2.5`}>
-              <span className="truncate text-title font-semibold text-fg">{g.data.name}</span>
-              {room >= ROOM_FOR_COUNT && <span className="text-label text-fg-subtle tabular-nums">{g.data.count}</span>}
+            <p style={{ height: LABEL_H }} className={cx("max-w-full items-center", pill ? `${PILL} px-2.5` : "inline-flex gap-1.5 whitespace-nowrap")}>
+              <span className={cx("truncate", pill ? "text-title font-semibold text-fg" : "text-body font-medium text-fg-muted")}>{label.title}</span>
+              {room >= ROOM_FOR_COUNT && <span className="shrink-0 text-label text-fg-subtle tabular-nums">· {label.count}</span>}
             </p>
           </div>
         );

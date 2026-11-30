@@ -73,12 +73,16 @@ test("zoomed out, a card keeps only its keys; zoomed in, every column", async ({
   }).toPass();
   await expect(orders.getByText("total")).toHaveCount(0);
   await expect(orders.getByText("user_id")).toBeVisible();
+  const region = page.getByText(/^Around \w+$/).filter({ visible: true });
+  await expect(region).toHaveCount(1);
 
   await expect(async () => {
     await wheel(-150);
     await expect(orders.getByText("total")).toBeVisible({ timeout: 300 });
   }).toPass();
   await expect(orders.getByText("+ 1 more")).toHaveCount(0);
+  await expect(region).toHaveCount(1);
+  await expect(region.locator("xpath=..")).toContainText("6 tables");
 });
 
 // Forty tables that all reference users (a hub), and every odd one its neighbour.

@@ -854,12 +854,14 @@ d18-harness/crit/, tour crit.spec.ts). User: fix all five + Ctrl+K shortcut list
  1 DONE (comp .impeccable/mocks/polish-grid-regions.html approved): explorer/lib/column-width.ts;
    type base + header need (mono caption 7.2px/char), text/JSON share spare room up to 560;
    dragged widths kept per table (data-grid onColumnSizingChange); jsdom ResizeObserver stub
- 2 diagram region pill "books 8" reads as a table -> group label (COMP FIRST)
+ 2 DONE: regions read "Around books · 8 tables" (lib/region-label.ts; "Not linked" kept), quiet
+   text-body medium fg-muted beside cards, pill kept only as blocks (group-overlay)
  3 Projects connected row inset side bar DONE (removed; pill says Connected)
  4 DONE: seeded dates within the last 3 years; birth/born/dob 18-80 years back (seed.when)
  5 DONE: details card toggle is now "CREATE statement" + chevron (aria-expanded); section + copy renamed
  + DONE: ? and a "Keyboard shortcuts" action in Ctrl+K show a shortcut list inside the search panel
-NEXT: 2 region labels ("Around books · 8 tables", no pill, lighter; comp approved).
+CRITIQUE FIXES COMPLETE. Large-schema e2e still fails on its own (first render >20s, PERF), pre-existing.
+NEXT: step 15 done; then the pinned large-schema work (HANDOFF "PINNED").
 Found while shooting: seed ignored numeric
 CHECKs (reviews.rating BETWEEN 1 AND 5 skipped every row). FIXED: db.RangeOf + Field.Range
 on all three dialects (pg quotes negatives '-100', MySQL prints -(100)), seed picks inside.
