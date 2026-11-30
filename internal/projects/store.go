@@ -202,7 +202,31 @@ func (s *store) persist() error {
 		return err
 	}
 
-	return os.WriteFile(s.path, data, 0600)
+	return writeAtomic(s.path, data)
+}
+
+// writeAtomic replaces path with data through a synced side file and a rename, so
+// readers and a crash mid-save see the old file or the new one, never a partial one.
+func writeAtomic(path string, data []byte) error {
+	f, err := os.CreateTemp(filepath.Dir(path), ".projects-*.tmp") // created 0600
+	if err != nil {
+		return err
+	}
+	tmp := f.Name()
+	_, err = f.Write(data)
+	if err == nil {
+		err = f.Sync()
+	}
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Rename(tmp, path)
+	}
+	if err != nil {
+		os.Remove(tmp)
+	}
+	return err
 }
 
 func nexusqlDir() (string, error) {

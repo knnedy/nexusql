@@ -1047,7 +1047,14 @@ STAGE 4 started 2026-12-01 on feat/sqlite-paths (main fast-forwarded to 8a47c51 
    navigator.platform; null otherwise), third line of the empty-field help; placeholder
    "postgres://… mysql://… or a file path". Unverified: what the user's Linux file manager
    pastes after Ctrl+C (plain path and file:// are both handled). Harness hint-shots.spec.ts.
-SQLITE PATHS COMPLETE. NEXT Stage 4 item: plaintext passwords in projects.json (agree approach).
+SQLITE PATHS COMPLETE; merged to main ea794eb 2026-12-01; merged branches deleted (user asked).
+SAFE PROJECT STORE (user agreed 2026-12-01, branch feat/safe-project-store): keep projects.json
+(small, readable; SQLite app db later when history/layouts move server-side), in this order:
+ 1 DONE atomic save: writeAtomic (CreateTemp in ~/.nexusql, Sync, rename); first tests in
+   internal/projects (store_test.go). Sync is untested by design (power loss only).
+ 2 NEXT two running copies: re-read the file before each change so the last save keeps both.
+ 3 passwords to the OS keychain (zalando/go-keyring, pure Go), migrate on start, fall back
+   to the file with an honest note where no keychain exists; PRODUCT.md undecided -> decided.
 Later (not yet agreed): open a file from the command line, e.g. `nexusql ./app.db`; it fits
 how developers work and handles relative paths without a dialog.
 
