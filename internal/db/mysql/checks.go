@@ -47,9 +47,13 @@ func (p *provider) introspectChecks(ctx context.Context, schema string, tables [
 		}
 		t.Checks = append(t.Checks, db.Check{Name: name, Expr: unescapeClause(clause)})
 		col, vals := allowedFromClause(clause)
+		rcol, r, bounded := db.RangeOf(db.Tokenize(unescapeClause(clause), sqlscan.MySQL))
 		for j := range t.Fields {
 			if vals != nil && strings.EqualFold(t.Fields[j].Name, col) {
 				t.Fields[j].Allowed = vals
+			}
+			if bounded && strings.EqualFold(t.Fields[j].Name, rcol) {
+				t.Fields[j].Range = t.Fields[j].Range.Narrow(r)
 			}
 		}
 	}

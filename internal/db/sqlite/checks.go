@@ -7,13 +7,14 @@ import (
 	"github.com/knnedy/nexusql/internal/sqlscan"
 )
 
-// checks reads every CHECK constraint in a CREATE TABLE as written, and the
-// values each CHECK (col IN (...)) allows, keyed by lower-cased column (SQLite
-// names ignore case).
-func checks(createSQL string) ([]db.Check, map[string][]string) {
+// checks reads every CHECK constraint in a CREATE TABLE as written, the values
+// each CHECK (col IN (...)) allows and the numeric bounds, keyed by lower-cased
+// column (SQLite names ignore case).
+func checks(createSQL string) ([]db.Check, map[string][]string, map[string]*db.Range) {
 	toks := db.Tokenize(createSQL, sqlscan.SQLite)
 	var out []db.Check
 	allowed := map[string][]string{}
+	ranges := map[string]*db.Range{}
 	for i := 0; i < len(toks); i++ {
 		if !toks[i].IsWord("CHECK") || i+1 >= len(toks) || toks[i+1].Kind != '(' {
 			continue
@@ -27,7 +28,10 @@ func checks(createSQL string) ([]db.Check, map[string][]string) {
 		if col, vals, ok := db.AllowedIn(toks[i+2 : end]); ok {
 			allowed[strings.ToLower(col)] = vals
 		}
+		if col, r, ok := db.RangeOf(toks[i+2 : end]); ok {
+			ranges[strings.ToLower(col)] = ranges[strings.ToLower(col)].Narrow(r)
+		}
 		i = end
 	}
-	return out, allowed
+	return out, allowed, ranges
 }

@@ -38,6 +38,29 @@ const (
 	SortDesc SortDir = "desc"
 )
 
+// Range is a numeric bound from CHECK constraints; a nil end is unbounded.
+type Range struct {
+	Min          *float64 `json:"min,omitempty"`
+	Max          *float64 `json:"max,omitempty"`
+	MinExclusive bool     `json:"minExclusive,omitempty"`
+	MaxExclusive bool     `json:"maxExclusive,omitempty"`
+}
+
+// Narrow returns the tighter of r and o on each end.
+func (r *Range) Narrow(o Range) *Range {
+	out := o
+	if r != nil {
+		out = *r
+		if o.Min != nil && (out.Min == nil || *o.Min > *out.Min || (*o.Min == *out.Min && o.MinExclusive)) {
+			out.Min, out.MinExclusive = o.Min, o.MinExclusive
+		}
+		if o.Max != nil && (out.Max == nil || *o.Max < *out.Max || (*o.Max == *out.Max && o.MaxExclusive)) {
+			out.Max, out.MaxExclusive = o.Max, o.MaxExclusive
+		}
+	}
+	return &out
+}
+
 type Field struct {
 	Name         string    `json:"name"`
 	Type         FieldType `json:"type"`
@@ -52,6 +75,8 @@ type Field struct {
 	NativeType string `json:"nativeType"`
 	// Allowed lists the only values a CHECK (column IN (...)) constraint accepts.
 	Allowed []string `json:"allowed,omitempty"`
+	// Range bounds the numbers single-column CHECK constraints accept.
+	Range *Range `json:"range,omitempty"`
 	// Identity is set on GENERATED ... AS IDENTITY columns.
 	Identity Identity `json:"identity,omitempty"`
 	// Monotonic: generated keys are never reused, even after deletes (SQLite AUTOINCREMENT).

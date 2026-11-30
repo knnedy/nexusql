@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/knnedy/nexusql/internal/seed"
 )
 
 // testChecks: a single-column CHECK that lists string values (IN, or = for one)
@@ -36,6 +38,32 @@ func testChecks(t *testing.T, h Harness) {
 			t.Errorf("%s: Allowed = %q, want %q", col, got, vals)
 		}
 	}
+
+	t.Run("numeric bounds are read, and seeded rows keep to them", func(t *testing.T) {
+		mustExec(t, p, `CREATE TABLE rng (id INTEGER PRIMARY KEY,
+			rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+			pos INTEGER NOT NULL CHECK (pos > 0),
+			pct NUMERIC(5,2) NOT NULL CHECK (pct >= 0 AND pct <= 100),
+			low INTEGER NOT NULL CHECK (low < -100))`)
+		sch, err := p.IntrospectSchema(context.Background(), p.DefaultSchema())
+		if err != nil {
+			t.Fatal(err)
+		}
+		tbl, _ := sch.Table("rng")
+		for col, want := range map[string][2]float64{"rating": {1, 5}, "pct": {0, 100}} {
+			r := fieldOf(t, tbl, col).Range
+			if r == nil || r.Min == nil || r.Max == nil || *r.Min != want[0] || *r.Max != want[1] {
+				t.Errorf("%s: Range = %+v, want %v..%v", col, r, want[0], want[1])
+			}
+		}
+		if r := fieldOf(t, tbl, "pos").Range; r == nil || r.Min == nil || *r.Min != 0 || !r.MinExclusive {
+			t.Errorf("pos: Range = %+v, want > 0", r)
+		}
+		res, err := seed.Run(context.Background(), p, sch, seed.Options{RowsPerTable: 30, Tables: map[string]int{"rng": 30}})
+		if err != nil || res.RowsInserted["rng"] != 30 {
+			t.Fatalf("seeded %d of 30 rows (err %v, problem %q)", res.RowsInserted["rng"], err, res.Problems["rng"])
+		}
+	})
 
 	t.Run("every check constraint is listed with its expression", func(t *testing.T) {
 		mustExec(t, p, `CREATE TABLE chk2 (id INTEGER PRIMARY KEY, n INTEGER, m INTEGER CHECK (m < 10),

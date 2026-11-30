@@ -1,6 +1,7 @@
 package db
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/knnedy/nexusql/internal/sqlscan"
@@ -45,6 +46,146 @@ func AllowedIn(t []Token) (string, []string, bool) {
 		return "", nil, false
 	}
 	return t[0].Text, vals, true
+}
+
+// RangeOf reads a CHECK body bounding one column by numbers: comparisons with a
+// literal and BETWEEN, joined by AND. Dialects strip their own syntax first.
+func RangeOf(t []Token) (string, Range, bool) {
+	t = unwrap(t)
+	var col string
+	var r *Range
+	for len(t) > 0 {
+		end, between := len(t), false
+		for j, depth := 0, 0; j < len(t); j++ {
+			switch {
+			case t[j].Kind == '(':
+				depth++
+			case t[j].Kind == ')':
+				depth--
+			case depth == 0 && t[j].IsWord("BETWEEN"):
+				between = true
+			case depth == 0 && t[j].IsWord("AND") && between:
+				between = false
+			case depth == 0 && t[j].IsWord("AND"):
+				end = j
+			}
+			if end != len(t) {
+				break
+			}
+		}
+		c, part, ok := bound(unwrap(t[:end]))
+		if !ok || (col != "" && c != col) {
+			return "", Range{}, false
+		}
+		col, r = c, r.Narrow(part)
+		if end == len(t) {
+			break
+		}
+		t = t[end+1:]
+	}
+	if r == nil {
+		return "", Range{}, false
+	}
+	return col, *r, true
+}
+
+// bound reads one comparison: col op n, n op col, or col BETWEEN n AND m.
+func bound(t []Token) (string, Range, bool) {
+	if len(t) >= 5 && isColumn(t[0]) && t[1].IsWord("BETWEEN") {
+		for k := 3; k < len(t); k++ {
+			if !t[k].IsWord("AND") {
+				continue
+			}
+			lo, ok1 := literal(t[2:k])
+			hi, ok2 := literal(t[k+1:])
+			if ok1 && ok2 {
+				return t[0].Text, Range{Min: &lo, Max: &hi}, true
+			}
+		}
+		return "", Range{}, false
+	}
+	for k := 1; k < len(t); k++ {
+		if t[k].Kind != '<' && t[k].Kind != '>' {
+			continue
+		}
+		op, rhs := string(t[k].Kind), k+1
+		if rhs < len(t) && t[rhs].Kind == '=' {
+			op, rhs = op+"=", rhs+1
+		}
+		left, right := t[:k], t[rhs:]
+		if len(left) == 1 && isColumn(left[0]) {
+			if n, ok := literal(right); ok {
+				return left[0].Text, compare(op, n), true
+			}
+		}
+		if len(right) == 1 && isColumn(right[0]) {
+			if n, ok := literal(left); ok {
+				flip := map[string]string{"<": ">", "<=": ">=", ">": "<", ">=": "<="}
+				return right[0].Text, compare(flip[op], n), true
+			}
+		}
+		return "", Range{}, false
+	}
+	return "", Range{}, false
+}
+
+// compare is the range of col op n.
+func compare(op string, n float64) Range {
+	switch op {
+	case ">":
+		return Range{Min: &n, MinExclusive: true}
+	case ">=":
+		return Range{Min: &n}
+	case "<":
+		return Range{Max: &n, MaxExclusive: true}
+	}
+	return Range{Max: &n}
+}
+
+// literal reads a signed numeric literal, which the tokenizer splits at '.'.
+// Postgres quotes negatives ('-100'::integer); MySQL prints -(100).
+func literal(t []Token) (float64, bool) {
+	t = unwrap(t)
+	if len(t) == 1 && t[0].Kind == 's' {
+		n, err := strconv.ParseFloat(t[0].Text, 64)
+		return n, err == nil
+	}
+	if len(t) > 1 && (t[0].Kind == '-' || t[0].Kind == '+') && t[1].Kind == '(' {
+		n, ok := literal(t[1:])
+		if t[0].Kind == '-' {
+			n = -n
+		}
+		return n, ok
+	}
+	var b strings.Builder
+	for i, tk := range t {
+		switch {
+		case i == 0 && (tk.Kind == '-' || tk.Kind == '+'), tk.Kind == '.':
+			b.WriteByte(tk.Kind)
+		case tk.Kind == 'w':
+			b.WriteString(tk.Text)
+		default:
+			return 0, false
+		}
+	}
+	n, err := strconv.ParseFloat(b.String(), 64)
+	return n, err == nil
+}
+
+func isColumn(t Token) bool {
+	if t.Kind == 'i' {
+		return true
+	}
+	_, err := strconv.ParseFloat(t.Text, 64)
+	return t.Kind == 'w' && err != nil
+}
+
+// unwrap drops parentheses that enclose all of t.
+func unwrap(t []Token) []Token {
+	for len(t) >= 2 && t[0].Kind == '(' && Closing(t, 0) == len(t)-1 {
+		t = t[1 : len(t)-1]
+	}
+	return t
 }
 
 // Closing returns the index of the parenthesis closing the one at open.

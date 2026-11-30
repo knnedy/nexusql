@@ -46,9 +46,16 @@ func (p *provider) introspectChecks(ctx context.Context, schema string, tables [
 			continue
 		}
 		vals := allowedFromDefinition(def, *col)
+		r, bounded := rangeFromDefinition(def, *col)
 		for j := range t.Fields {
-			if vals != nil && t.Fields[j].Name == *col {
+			if t.Fields[j].Name != *col {
+				continue
+			}
+			if vals != nil {
 				t.Fields[j].Allowed = vals
+			}
+			if bounded {
+				t.Fields[j].Range = t.Fields[j].Range.Narrow(r)
 			}
 		}
 	}
@@ -79,6 +86,17 @@ func allowedFromDefinition(def, col string) []string {
 		return nil
 	}
 	return vals
+}
+
+// rangeFromDefinition reads the numeric bounds a CHECK on col sets; Postgres
+// prints BETWEEN as >= AND <=, with casts on the literals.
+func rangeFromDefinition(def, col string) (db.Range, bool) {
+	t := db.Tokenize(def, sqlscan.Postgres)
+	if len(t) == 0 || !t[0].IsWord("CHECK") {
+		return db.Range{}, false
+	}
+	got, r, ok := db.RangeOf(stripCasts(t[1:]))
+	return r, ok && got == col
 }
 
 // stripCasts drops ::type suffixes, including multi-word, sized and array types.

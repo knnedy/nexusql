@@ -4,6 +4,7 @@ package seed
 import (
 	"context"
 	"fmt"
+	"math"
 	mrand "math/rand"
 	"slices"
 	"strings"
@@ -403,6 +404,16 @@ func GenerateFakeValue(f db.Field, enums map[string]db.EnumType) string {
 	if v, ok := generateByColumnName(f); ok {
 		return v
 	}
+	if f.Range != nil {
+		switch f.Type {
+		case db.FieldTypeSerial, db.FieldTypeBigserial, db.FieldTypeInteger, db.FieldTypeBigint, db.FieldTypeSmallint:
+			lo, hi := within(*f.Range, 1, 10000, 1)
+			return fmt.Sprintf("%d", gofakeit.Number(int(lo), int(hi)))
+		case db.FieldTypeNumeric, db.FieldTypeReal, db.FieldTypeDoublePrecision:
+			lo, hi := within(*f.Range, 0, 999, 0.01)
+			return fmt.Sprintf("%.2f", gofakeit.Float64Range(lo, hi))
+		}
+	}
 	switch f.Type {
 	case db.FieldTypeSerial, db.FieldTypeBigserial, db.FieldTypeInteger, db.FieldTypeBigint, db.FieldTypeSmallint:
 		return fmt.Sprintf("%d", gofakeit.Number(1, 10000))
@@ -491,4 +502,27 @@ func isStringType(t db.FieldType) bool {
 	default:
 		return false
 	}
+}
+
+// within fits the default span lo..hi into r, stepping off exclusive ends by step;
+// an end r leaves open keeps the default, moved to stay beyond the other end.
+func within(r db.Range, lo, hi, step float64) (float64, float64) {
+	span := hi - lo
+	if r.Min != nil {
+		lo = math.Ceil(*r.Min/step) * step
+		if r.MinExclusive && lo == *r.Min {
+			lo += step
+		}
+		hi = max(hi, lo+span)
+	}
+	if r.Max != nil {
+		hi = math.Floor(*r.Max/step) * step
+		if r.MaxExclusive && hi == *r.Max {
+			hi -= step
+		}
+		if r.Min == nil {
+			lo = min(lo, hi-span)
+		}
+	}
+	return lo, max(lo, hi)
 }
