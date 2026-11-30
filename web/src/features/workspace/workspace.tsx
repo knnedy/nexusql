@@ -55,7 +55,7 @@ function WorkspaceInner() {
   const params = useSearchParams();
   const view = parseView(params.get("view"));
   const table = params.get("table");
-  const { data: schema, isLoading: schemaLoading } = useSchema();
+  const { data: schema, isPending: schemaLoading } = useSchema();
   const noTables = !!schema && schema.tables.length === 0;
   const counts = useQuery(rowCountsQueryOptions()).data?.counts;
   const [collapsed, setCollapsed] = useState(false);

@@ -840,6 +840,7 @@ findings.jsonl + sheet-a1..a4.png in d18-harness/audit/, axe-core 4.10.2 injecte
    mouse-only); column resize mouse-only
  6 DONE (+ dark: now follows the app theme class; sidebar headings h2; axe clean both themes) dock result + seed sample scroll areas not focusable; light code theme comments/purple
    3.9-4.3:1 on sunk; Run key hint 3.7:1
+ FIXED hydration mismatch on reload under next dev: sidebar loading used isLoading (false on the server, where sessionStorage has no project id, so the query is off); now isPending. Prod export has no SSR sidebar, so only the dev harness catches it: d18-harness/hydrate-dev.spec.ts with dev.config.ts. NOTE: dev.config serves d18-harness/webdev, a COPY: rsync -a --delete web/src/ webdev/src/ before using it.
  FIXED page scroll: sidebar row-count sr-only text hung below the window (nav now relative; e2e "a long table list scrolls inside the sidebar"). 3+4 DONE (diagram controls go icon-only under @4xl container; export header stacks name over counts, button says Download, aria-label keeps the file name).
  7 DONE (db.ConnectError reasons refused/host/timeout/auth/database; API sends reason; page shows title + hint, driver text under a toggle) connect error is the raw driver text, repeated, no next step
  8 History ring + seed result (focus Done, described) DONE; LEFT: Clear undo; dock result
