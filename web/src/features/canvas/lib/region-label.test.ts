@@ -1,11 +1,20 @@
 import { expect, it } from "vitest";
 import { regionLabel } from "./region-label";
 
-it("names a region after the table it gathers around, and counts its tables", () => {
-  expect(regionLabel({ name: "books", count: 8, tables: [] })).toEqual({ title: "Around books", count: "8 tables" });
-  expect(regionLabel({ name: "users", count: 1, tables: [] })).toEqual({ title: "Around users", count: "1 table" });
+const region = (name: string, count: number, unlinked?: true) => regionLabel({ name, count, tables: [], unlinked });
+
+it("writes the table a region gathers around as a subject, and counts its tables", () => {
+  expect(region("books", 8)).toEqual({ title: "Books", count: "8 tables" });
+  expect(region("users", 1)).toEqual({ title: "Users", count: "1 table" });
+});
+
+it("turns identifiers into words", () => {
+  expect(region("order_items", 5).title).toBe("Order items");
+  expect(region("customer-addresses", 3).title).toBe("Customer addresses");
+  expect(region("userAccounts", 3).title).toBe("User accounts");
+  expect(region("__tmp__rows", 2).title).toBe("Tmp rows");
 });
 
 it("leaves the unlinked region's own name alone", () => {
-  expect(regionLabel({ name: "Not linked", count: 3, tables: [], unlinked: true })).toEqual({ title: "Not linked", count: "3 tables" });
+  expect(region("Not linked", 3, true)).toEqual({ title: "Not linked", count: "3 tables" });
 });

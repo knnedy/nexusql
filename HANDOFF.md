@@ -854,7 +854,8 @@ d18-harness/crit/, tour crit.spec.ts). User: fix all five + Ctrl+K shortcut list
  1 DONE (comp .impeccable/mocks/polish-grid-regions.html approved): explorer/lib/column-width.ts;
    type base + header need (mono caption 7.2px/char), text/JSON share spare room up to 560;
    dragged widths kept per table (data-grid onColumnSizingChange); jsdom ResizeObserver stub
- 2 DONE: regions read "Around books · 8 tables" (lib/region-label.ts; "Not linked" kept), quiet
+ 2 DONE: regions read "Books · 8 tables" (user rejected "Around"; picked topic name from
+   .impeccable/mocks/region-names.html; lib/region-label.ts asWords; "Not linked" kept), quiet
    text-body medium fg-muted beside cards, pill kept only as blocks (group-overlay)
  3 Projects connected row inset side bar DONE (removed; pill says Connected)
  4 DONE: seeded dates within the last 3 years; birth/born/dob 18-80 years back (seed.when)

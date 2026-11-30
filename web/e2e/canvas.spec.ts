@@ -73,7 +73,8 @@ test("zoomed out, a card keeps only its keys; zoomed in, every column", async ({
   }).toPass();
   await expect(orders.getByText("total")).toHaveCount(0);
   await expect(orders.getByText("user_id")).toBeVisible();
-  const region = page.getByText(/^Around \w+$/).filter({ visible: true });
+  // The region reads as a subject ("Orders"), unlike the lower-case table names on the cards.
+  const region = page.locator(".react-flow").getByText(/^[A-Z][a-z]+$/).filter({ visible: true });
   await expect(region).toHaveCount(1);
 
   await expect(async () => {
