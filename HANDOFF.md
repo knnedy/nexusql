@@ -1068,6 +1068,8 @@ SAFE PROJECT STORE (user agreed 2026-12-01, branch feat/safe-project-store): kee
    RELEASE NOTES must say: upgrading moves passwords to the keychain; an older NexusQL reads
    them as **** (downgrade = re-enter passwords). Not covered: keychain prompts on macOS for a
    rebuilt unsigned binary (untested, no Mac here).
+ + DONE note: passwords get their own line (KeyRound) under "Projects are saved in …projects.json."
+   (user read the old one-sentence note as "everything is in projects.json").
 Later (not yet agreed): open a file from the command line, e.g. `nexusql ./app.db`; it fits
 how developers work and handles relative paths without a dialog.
 

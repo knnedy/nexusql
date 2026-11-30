@@ -71,7 +71,7 @@ test("coming back leads with recent projects, each saying where it connects", as
   await expect(row).toContainText(file.split("/").pop()!);
   await expect(page.getByRole("form", { name: "New connection" })).toBeVisible();
   // The e2e server runs with -keychain=false, so the note owns up to the file.
-  await expect(page.getByText("passwords included, since no system keychain answered")).toBeVisible();
+  await expect(page.getByText("Passwords are in that file too: no system keychain answered on this machine.")).toBeVisible();
   await row.click();
   await expect(page).toHaveURL(/\/studio/);
 });
