@@ -854,7 +854,7 @@ d18-harness/crit/, tour crit.spec.ts). User: fix all five + Ctrl+K shortcut list
  1 grid columns all 200px -> type-aware widths (COMP FIRST)
  2 diagram region pill "books 8" reads as a table -> group label (COMP FIRST)
  3 Projects connected row inset side bar DONE (removed; pill says Connected)
- 4 seeded dates 1900-2025 -> recent
+ 4 DONE: seeded dates within the last 3 years; birth/born/dob 18-80 years back (seed.when)
  5 DONE: details card toggle is now "CREATE statement" + chevron (aria-expanded); section + copy renamed
  + "Keyboard shortcuts" in Ctrl+K Found while shooting: seed ignored numeric
 CHECKs (reviews.rating BETWEEN 1 AND 5 skipped every row). FIXED: db.RangeOf + Field.Range

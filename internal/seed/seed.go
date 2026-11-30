@@ -8,6 +8,7 @@ import (
 	mrand "math/rand"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/brianvoe/gofakeit/v7"
 	"github.com/knnedy/nexusql/internal/db"
@@ -424,13 +425,13 @@ func GenerateFakeValue(f db.Field, enums map[string]db.EnumType) string {
 	case db.FieldTypeUUID:
 		return gofakeit.UUID()
 	case db.FieldTypeDate:
-		return gofakeit.Date().Format("2006-01-02")
+		return when(f).Format("2006-01-02")
 	case db.FieldTypeTime:
 		return gofakeit.Date().Format("15:04:05")
 	case db.FieldTypeTimestamp:
-		return gofakeit.Date().Format("2006-01-02 15:04:05")
+		return when(f).Format("2006-01-02 15:04:05")
 	case db.FieldTypeTimestamptz:
-		return gofakeit.Date().Format("2006-01-02 15:04:05-07")
+		return when(f).Format("2006-01-02 15:04:05-07")
 	case db.FieldTypeInterval:
 		return fmt.Sprintf("%d days", gofakeit.Number(1, 30))
 	case db.FieldTypeJSON, db.FieldTypeJSONB:
@@ -525,4 +526,15 @@ func within(r db.Range, lo, hi, step float64) (float64, float64) {
 		}
 	}
 	return lo, max(lo, hi)
+}
+
+// when picks a moment for a date column: a birth date 18 to 80 years back, else
+// within the last three years, so seeded rows look like current data.
+func when(f db.Field) time.Time {
+	now := time.Now()
+	name := strings.ToLower(f.Name)
+	if name == "dob" || strings.Contains(name, "birth") || strings.Contains(name, "born") {
+		return gofakeit.DateRange(now.AddDate(-80, 0, 0), now.AddDate(-18, 0, 0))
+	}
+	return gofakeit.DateRange(now.AddDate(-3, 0, 0), now)
 }
