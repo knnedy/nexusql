@@ -869,6 +869,22 @@ re-rendered once per table (407 at 400). Now one batched call (RemeasureCards in
 Kept, not dropped: a 44-column/35-key card is 1180px both ways, so no resize reports it (e2e).
 First card now: 50 ~1.6s, 100 ~2.5-4s, 150 ~4-5s, 200 ~6.5s, 400 ~9-11s (was 3.5/5-7/8-13/20).
 At 400 ~4.5s is ELK layout. Large-schema e2e passes again. Timing: d18-harness/sizes.spec.ts.
+Decided (user, 2026-11-30): rest of PINNED closed. No neighbourhood view; the 400-table e2e
+stays in the normal run as the guard; PRODUCT.md keeps "several hundred". LARGE SCHEMAS DONE.
+UI rebuild work on this branch is done; pushed 2026-11-30 through 0b076a7.
+HOME V2 (user, 2026-11-30: "not at their potential"; vision approved from mock
+.impeccable/mocks/home-v2.html, but build it with excellent UI, not the mock's look). Steps:
+ 1 DONE one connection-string field: no provider tiles; shared/lib/connection-target.ts
+   (provider, place this-machine/other-machine/file/memory, host/port/database/user/path,
+   suggestedName, shortPath); detection line replaces the examples hint once it parses;
+   project name follows the string until the user types one; SQLite create box only for files.
+ 2 returning layout: recent projects first, beside the form, each with where it connects.
+ 3 projects page: location column (This machine / File / host, other machines in warn),
+   database line instead of the redacted URI, This machine / Other machines filter.
+ 4 sample database: endpoint creates ~/.nexusql/sample/bookshop.db (README's 12-table bookshop,
+   seeded) and opens it; card on first visit, link once projects exist.
+Show the user real screenshots (d18-harness/pages.config.ts seeds made-up projects;
+form.spec.ts, pages.spec.ts) before each commit.
 Found while shooting: seed ignored numeric
 CHECKs (reviews.rating BETWEEN 1 AND 5 skipped every row). FIXED: db.RangeOf + Field.Range
 on all three dialects (pg quotes negatives '-100', MySQL prints -(100)), seed picks inside.
@@ -989,6 +1005,29 @@ None.
     rely on, peer mismatch, regression like html-to-image 1.11.12+), don't force it:
     stay on the current major and record why here.
 
+
+## Stage 4 candidates (after feat/ui-rebuild merges; not on this branch)
+
+Not yet a planned stage: agree scope and order with the user first. Also due then: saved
+credentials are plaintext in ~/.nexusql/projects.json (see Stage 2 notes).
+
+SQLite paths (user, 2026-11-30). A file picker was considered and NOT chosen: a browser
+can't give a page a file's absolute path, so it would need a server-side folder browser
+(mock .impeccable/mocks/sqlite-picker.html) or a native dialog (zenity). Too much for a pick
+made once per project. What's actually painful today:
+ 1 The URI field takes only sqlite:///absolute/path; a pasted /home/you/app.db, ~/app.db or
+   C:\data\app.db fails.
+ 2 Windows paths likely don't work at all: sqlite extractPath requires a leading "/".
+ 3 File managers already copy paths: macOS ⌥⌘C; Windows Shift+right-click "Copy as path"
+   (adds quotes); Linux Ctrl+L.
+Plan (~1-2h, own commits, TDD):
+ a Accept any pasted path in the URI field and turn it into the URI: plain paths, ~ (expanded
+   on the server), C:\… and "C:\…" with the quotes Windows adds.
+ b Fix Windows paths on the server (sqlite:///C:/…), with unit tests; not provable on Linux.
+ c File not found: say so clearly and list the .db/.sqlite files in that folder (catches typos).
+ d A one-line hint under the field on how to copy a path on your OS.
+Later (not yet agreed): open a file from the command line, e.g. `nexusql ./app.db`; it fits
+how developers work and handles relative paths without a dialog.
 
 ## Stage 2 backlog (found during Stage 1, not yet fixed)
 

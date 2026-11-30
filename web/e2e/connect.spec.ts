@@ -6,12 +6,11 @@ import { expect, test } from "@playwright/test";
 test("a SQLite file is only created when asked", async ({ page }) => {
   const file = join(mkdtempSync(join(tmpdir(), "nexusql-db-")), "typo.db");
   await page.goto("/");
-  await page.getByRole("group", { name: "Database" }).getByRole("button", { name: "PostgreSQL" }).click();
+  await page.getByLabel("Connection string").fill("postgres://u@localhost:5432/shop");
   await expect(page.getByLabel("Create a new database file")).toHaveCount(0);
 
-  await page.getByRole("group", { name: "Database" }).getByRole("button", { name: "SQLite" }).click();
+  await page.getByLabel("Connection string").fill(`sqlite://${file}`);
   await page.getByLabel("Project name").fill(`new ${Date.now()}`);
-  await page.getByLabel("Connection URI").fill(`sqlite://${file}`);
   await page.getByRole("button", { name: "Connect" }).click();
   await expect(page.getByText(/no SQLite database at/)).toBeVisible();
   await expect(page).not.toHaveURL(/\/studio/);
@@ -23,10 +22,36 @@ test("a SQLite file is only created when asked", async ({ page }) => {
   expect(existsSync(file)).toBe(true);
 });
 
+test("a pasted string says what it points at and names the project", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByLabel("Project name")).toHaveCount(0);
+  const uri = page.getByLabel("Connection string");
+  await uri.fill("postgres://shop:s3cret@localhost:5432/bookshop");
+  const form = page.getByRole("form", { name: "New connection" });
+  await expect(form).toContainText("PostgreSQL · localhost:5432 · database bookshop · user shop");
+  await expect(form).not.toContainText("s3cret");
+  await expect(page.getByLabel("Project name")).toHaveValue("bookshop");
+
+  await uri.fill("sqlite:///home/you/notes/notes.sqlite3");
+  await expect(form).toContainText("SQLite · file notes.sqlite3 in ~/notes");
+  await expect(page.getByLabel("Project name")).toHaveValue("notes");
+  // A name the user typed stays when the string changes.
+  await page.getByLabel("Project name").fill("my notes");
+  await uri.fill("sqlite:///home/you/notes/other.db");
+  await expect(page.getByLabel("Project name")).toHaveValue("my notes");
+
+  // Examples show only while the field names no database.
+  await expect(page.getByRole("button", { name: "MySQL" })).toHaveCount(0);
+  await uri.fill("");
+  await page.getByRole("button", { name: "MySQL" }).click();
+  await expect(uri).toHaveValue("mysql://root:password@127.0.0.1:3306/app");
+  await expect(uri).toBeFocused();
+});
+
 test("a failed connection says what happened and what to check", async ({ page }) => {
   await page.goto("/");
+  await page.getByLabel("Connection string").fill("postgres://nobody@127.0.0.1:1/none?sslmode=disable");
   await page.getByLabel("Project name").fill("nowhere");
-  await page.getByLabel("Connection URI").fill("postgres://nobody@127.0.0.1:1/none?sslmode=disable");
   await page.getByRole("button", { name: "Connect" }).click();
   const alert = page.locator("form").getByRole("alert");
   await expect(alert).toContainText("Nothing answered at that address");

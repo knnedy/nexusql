@@ -1,28 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { detectProvider, validateConnection } from "./connection-form";
-
-describe("detectProvider", () => {
-  it("knows each database from the URI's scheme, and nothing from a partial one", () => {
-    expect(detectProvider("postgresql://u@h/db")).toBe("postgres");
-    expect(detectProvider("postgres://u@h/db")).toBe("postgres");
-    expect(detectProvider("mysql://root@127.0.0.1/app")).toBe("mysql");
-    expect(detectProvider("sqlite:///tmp/a.db")).toBe("sqlite");
-    expect(detectProvider("postg")).toBeNull();
-  });
-});
+import { validateConnection } from "./connection-form";
 
 describe("validateConnection", () => {
-  it("needs a name and a URI", () => {
-    expect(validateConnection({ name: " ", uri: "", provider: "postgres" })).toEqual({
+  it("needs a connection string and a name", () => {
+    expect(validateConnection({ name: " ", uri: "" })).toEqual({
       name: "Give the project a name.",
-      uri: "Paste a connection URI.",
+      uri: "Paste a connection string.",
     });
   });
 
-  it("wants the chosen database's scheme", () => {
-    expect(validateConnection({ name: "shop", uri: "mysql://root@h/app", provider: "postgres" })).toEqual({
-      uri: "A PostgreSQL URI starts with postgres:// or postgresql://.",
+  it("names the schemes it knows when the string starts with another", () => {
+    expect(validateConnection({ name: "shop", uri: "mongodb://u@h/app" })).toEqual({
+      uri: "Start with postgres://, mysql:// or sqlite:///.",
     });
-    expect(validateConnection({ name: "shop", uri: "postgres://u@h/db", provider: "postgres" })).toEqual({});
+  });
+
+  it("says when a known database's string is incomplete", () => {
+    expect(validateConnection({ name: "shop", uri: "postgres://" })).toEqual({
+      uri: "This PostgreSQL connection string has no host or database.",
+    });
+    expect(validateConnection({ name: "shop", uri: "sqlite://" })).toEqual({
+      uri: "This SQLite connection string has no file path.",
+    });
+  });
+
+  it("accepts a complete string", () => {
+    expect(validateConnection({ name: "shop", uri: "mysql://root@127.0.0.1:3306/app" })).toEqual({});
+    expect(validateConnection({ name: "notes", uri: "sqlite:///home/you/notes.db" })).toEqual({});
   });
 });

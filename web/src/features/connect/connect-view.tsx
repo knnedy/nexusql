@@ -7,23 +7,60 @@ import { AppBar } from "@/components/app-bar";
 import { LocalNotes } from "@/components/local-notes";
 import { ApiError } from "@/shared/api/client";
 import { useProjects } from "@/shared/hooks/use-projects";
-import { cx } from "@/shared/lib/cx";
 import { studioSession } from "@/shared/lib/session-storage";
 import { formatRelativeTime } from "@/shared/lib/utils";
-import { PROVIDERS, type DatabaseProvider } from "@/shared/types/provider";
+import { connectionTarget, shortPath, suggestedName, type ConnectionTarget } from "@/shared/lib/connection-target";
+import { PROVIDERS } from "@/shared/types/provider";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { ProviderMark } from "@/shared/ui/provider-mark";
 import { TooltipProvider } from "@/shared/ui/tooltip";
 import { useConnect } from "./hooks/use-connect";
 import { explainConnectError, uniqueLines } from "./lib/connect-error";
-import { detectProvider, validateConnection, type ConnectionErrors } from "./lib/connection-form";
+import { validateConnection, type ConnectionErrors } from "./lib/connection-form";
 
-const EXAMPLES: { label: string; provider: DatabaseProvider; uri: string }[] = [
-  { label: "Postgres in Docker", provider: "postgres", uri: "postgres://postgres:postgres@localhost:5432/postgres" },
-  { label: "MySQL on this machine", provider: "mysql", uri: "mysql://root:password@127.0.0.1:3306/app" },
-  { label: "SQLite file", provider: "sqlite", uri: "sqlite:///absolute/path/to/app.db" },
+const EXAMPLES = [
+  { label: "Postgres in Docker", uri: "postgres://postgres:postgres@localhost:5432/postgres" },
+  { label: "MySQL", uri: "mysql://root:password@127.0.0.1:3306/app" },
+  { label: "SQLite file", uri: "sqlite:///absolute/path/to/app.db" },
 ];
+
+/** What the connection string points at, as soon as it parses; never the password. */
+function TargetLine({ target }: { target: ConnectionTarget }) {
+  const label = PROVIDERS.find((p) => p.id === target.provider)!.label;
+  const parts: ReactNode[] = [];
+  if (target.place === "memory") parts.push("in memory, gone when you disconnect");
+  else if (target.path) {
+    const cut = target.path.lastIndexOf("/");
+    parts.push(
+      <>
+        file <span className="font-mono text-fg">{target.path.slice(cut + 1)}</span> in <span className="font-mono break-all whitespace-normal">{shortPath(target.path.slice(0, cut) || "/")}</span>
+      </>,
+    );
+  } else {
+    parts.push(<span className="font-mono">{target.host ? `${target.host}${target.port ? `:${target.port}` : ""}` : "local socket"}</span>);
+    if (target.database) parts.push(<>database <span className="font-mono text-fg">{target.database}</span></>);
+    if (target.user) parts.push(<>user <span className="font-mono">{target.user}</span></>);
+  }
+  return (
+    <p translate="no" className="flex items-start gap-2.5 rounded-control border border-line bg-sunk px-3 py-2 text-label text-fg-muted">
+      <ProviderMark provider={target.provider} size={16} className="mt-px" />
+      <span className="min-w-0 break-words">
+        <span className="font-medium text-fg">{label}</span>
+        {parts.map((part, i) => (
+          <span key={i} className="whitespace-nowrap">
+            {" "}
+            <span aria-hidden className="text-fg-subtle">
+              ·
+            </span>{" "}
+            {part}
+          </span>
+        ))}
+      </span>
+    </p>
+  );
+}
+
 
 function ConnectFailure({ error }: { error: unknown }) {
   const message = uniqueLines(error instanceof Error ? error.message : "Could not connect.");
@@ -75,9 +112,9 @@ function Field({ label, error, hint, children }: { label: string; error?: string
 }
 
 export default function ConnectView() {
-  const [provider, setProvider] = useState<DatabaseProvider>("postgres");
-  const [name, setName] = useState("");
   const [uri, setUri] = useState("");
+  // The name follows the connection string until the user types their own.
+  const [ownName, setOwnName] = useState<string | null>(null);
   const [errors, setErrors] = useState<ConnectionErrors>({});
   const [createNew, setCreateNew] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
@@ -86,28 +123,47 @@ export default function ConnectView() {
   const { data, isLoading } = useProjects();
   const projects = data?.projects ?? [];
   const recent = [...projects].sort((a, b) => Date.parse(b.lastOpenedAt) - Date.parse(a.lastOpenedAt)).slice(0, 3);
-  const meta = PROVIDERS.find((p) => p.id === provider)!;
+  const target = connectionTarget(uri.trim());
+  const name = ownName ?? (target ? suggestedName(target) : "");
 
   function changeUri(value: string) {
     setUri(value);
     setErrors((e) => ({ ...e, uri: undefined }));
-    const detected = detectProvider(value);
-    if (detected) setProvider(detected);
   }
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    const found = validateConnection({ name, uri, provider });
+    const found = validateConnection({ name, uri });
     setErrors(found);
-    if (found.name || found.uri) {
-      (found.name ? nameRef : uriRef).current?.focus();
-      return;
-    }
+    if (found.uri) return uriRef.current?.focus();
+    if (found.name || !target) return nameRef.current?.focus();
     studioSession.setProjectName(name.trim());
-    connect.mutate({ uri, provider, name: name.trim(), ...(provider === "sqlite" && createNew && { create: true }) });
+    const file = target.place === "file";
+    connect.mutate({ uri: uri.trim(), provider: target.provider, name: name.trim(), ...(file && createNew && { create: true }) });
   }
 
   const firstRun = !isLoading && projects.length === 0;
+  const examples = (
+    <>
+      Often in your app&apos;s <code className="font-mono text-caption">.env</code> as <code className="font-mono text-caption">DATABASE_URL</code>.
+      <br />
+      Examples:{" "}
+      {EXAMPLES.map((ex, i) => (
+        <span key={ex.label}>
+          {i > 0 && <span aria-hidden> · </span>}
+          <button
+            type="button"
+            onClick={() => {
+              changeUri(ex.uri);
+              uriRef.current?.focus();
+            }}
+            className="cursor-pointer rounded-sm text-fg-muted underline decoration-line-strong underline-offset-3 hover:text-fg hover:decoration-fg-subtle focus-visible:outline-2 focus-visible:outline-accent">
+            {ex.label}
+          </button>
+        </span>
+      ))}
+    </>
+  );
 
   return (
     <TooltipProvider>
@@ -129,74 +185,53 @@ export default function ConnectView() {
             Paste a connection string. NexusQL reads the schema and draws how the tables relate; nothing leaves this machine.
           </p>
 
-          <form noValidate onSubmit={submit} aria-label="New connection" className="grid gap-4 rounded-panel border border-line-strong bg-panel p-4.5 shadow-card">
-            <div>
-              <p className="mb-1.5 text-label font-medium text-fg-muted" id="database-label">
-                Database
-              </p>
-              <div role="group" aria-labelledby="database-label" className="grid grid-cols-3 gap-1.5">
-                {PROVIDERS.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    aria-pressed={provider === p.id}
-                    onClick={() => {
-                      setProvider(p.id);
-                      setErrors((e) => ({ ...e, uri: undefined }));
-                    }}
-                    className={cx(
-                      "flex cursor-pointer flex-col items-start gap-2 rounded-card border px-2.5 pt-2.5 pb-2 text-left transition-[border-color,background-color,transform] duration-150 ease-out-strong active:scale-97",
-                      "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
-                      provider === p.id ? "border-accent-line bg-accent-tint ring-1 ring-accent-line" : "border-line hover:border-line-strong",
-                    )}>
-                    <ProviderMark provider={p.id} size={20} />
-                    <span className="text-label font-semibold">{p.label}</span>
-                  </button>
-                ))}
-              </div>
+          <form noValidate onSubmit={submit} aria-label="New connection" className="grid grid-cols-1 gap-4 rounded-panel border border-line-strong bg-panel p-5 shadow-card">
+            <div className="grid grid-cols-1 gap-2.5">
+              {/* Once the string parses, what it points at takes the examples' place. */}
+              <Field label="Connection string" error={errors.uri} hint={!target && examples}>
+                {({ id, describedBy }) => (
+                  <Input
+                    ref={uriRef}
+                    id={id}
+                    name="connection-uri"
+                    aria-describedby={describedBy}
+                    aria-invalid={!!errors.uri}
+                    wrapperClassName="h-10"
+                    className="font-mono text-label"
+                    leading={<Link2 aria-hidden />}
+                    placeholder="postgres://… mysql://… or sqlite:///…"
+                    spellCheck={false}
+                    autoComplete="off"
+                    value={uri}
+                    onChange={(e) => changeUri(e.target.value)}
+                  />
+                )}
+              </Field>
+              <div aria-live="polite">{target && !errors.uri && <TargetLine target={target} />}</div>
             </div>
 
-            <Field label="Project name" error={errors.name}>
-              {({ id, describedBy }) => (
-                <Input
-                  ref={nameRef}
-                  id={id}
-                  name="project-name"
-                  autoComplete="off"
-                  aria-describedby={describedBy}
-                  aria-invalid={!!errors.name}
-                  wrapperClassName="h-8.5"
-                  placeholder="shop_dev…"
-                  value={name}
-                  onChange={(e) => {
-                    setName(e.target.value);
-                    setErrors((er) => ({ ...er, name: undefined }));
-                  }}
-                />
-              )}
-            </Field>
+            {target && (
+              <Field label="Project name" error={errors.name}>
+                {({ id, describedBy }) => (
+                  <Input
+                    ref={nameRef}
+                    id={id}
+                    name="project-name"
+                    autoComplete="off"
+                    aria-describedby={describedBy}
+                    aria-invalid={!!errors.name}
+                    wrapperClassName="h-8.5"
+                    value={name}
+                    onChange={(e) => {
+                      setOwnName(e.target.value);
+                      setErrors((er) => ({ ...er, name: undefined }));
+                    }}
+                  />
+                )}
+              </Field>
+            )}
 
-            <Field label="Connection URI" error={errors.uri} hint={<>Often in your app&apos;s <code className="font-mono text-caption">.env</code> as <code className="font-mono text-caption">DATABASE_URL</code>.</>}>
-              {({ id, describedBy }) => (
-                <Input
-                  ref={uriRef}
-                  id={id}
-                  name="connection-uri"
-                  aria-describedby={describedBy}
-                  aria-invalid={!!errors.uri}
-                  wrapperClassName="h-8.5"
-                  className="font-mono text-label"
-                  leading={<Link2 aria-hidden />}
-                  placeholder={`${meta.uriPlaceholder}…`}
-                  spellCheck={false}
-                  autoComplete="off"
-                  value={uri}
-                  onChange={(e) => changeUri(e.target.value)}
-                />
-              )}
-            </Field>
-
-            {provider === "sqlite" && (
+            {target?.place === "file" && (
               // Opening never creates a file, so a mistyped path cannot start an empty database.
               <label className="flex cursor-pointer items-start gap-2.5 text-body">
                 <input type="checkbox" checked={createNew} onChange={(e) => setCreateNew(e.target.checked)} className="mt-0.5 size-3.75 accent-(--nx-accent-fill)" />
@@ -241,24 +276,6 @@ export default function ConnectView() {
                   </li>
                 ))}
               </ul>
-            </section>
-          )}
-
-          {firstRun && (
-            <section aria-label="Examples" className="mt-6">
-              <h2 className="mb-2 px-1 text-label font-medium text-fg-subtle">Examples to start from</h2>
-              <div className="grid gap-1.5">
-                {EXAMPLES.map((ex) => (
-                  <button
-                    key={ex.label}
-                    type="button"
-                    onClick={() => changeUri(ex.uri)}
-                    className="flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-card border border-dashed border-line-strong px-3 py-2 text-left hover:border-solid hover:bg-panel focus-visible:outline-2 focus-visible:outline-accent">
-                    <span className="w-36 shrink-0 text-label text-fg-muted">{ex.label}</span>
-                    <code className="min-w-0 truncate font-mono text-label">{ex.uri}</code>
-                  </button>
-                ))}
-              </div>
             </section>
           )}
 
