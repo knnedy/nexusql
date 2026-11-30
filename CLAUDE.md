@@ -22,7 +22,7 @@ Zustand) embedded via go:embed (internal/ui/dist). Ships as one binary.
 - The existing theme tokens are the starting point: reuse them, improve them, and add new ones when needed.
 - PRODUCT.md is the product brief; DESIGN.md (once written) is the design system. Both bind UI work.
 - impeccable for design direction, critique, audit and polish; emil-design-eng for motion and interaction feel.
-- web-design-guidelines reviews every finished screen; hallmark only when the user names it.
+- web-design-guidelines reviews every finished screen.
 - Tailwind v4 canonical classes if the project uses v4.
 
 ## Git

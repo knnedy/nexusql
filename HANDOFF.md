@@ -27,7 +27,7 @@ in every view; Ctrl/Cmd+K palette). Direction "Instrument" (calm precision, grap
 paper neutrals, coral for action/selection only, teal for relationships only, dense,
 readable type). Order: foundations, then layout, then screens. Comps approved by the user
 before any screen is coded. Skills: impeccable (direction/critique/audit/polish),
-emil-design-eng (motion), web-design-guidelines (review), hallmark only when named.
+emil-design-eng (motion), web-design-guidelines (review). (hallmark removed 2026-12-01: never used, 7 MB.)
 
 Plan:
 - A. Foundations: 1 PRODUCT.md (done, user interview 2026-11-26); 2 direction comps
@@ -1055,6 +1055,8 @@ SAFE PROJECT STORE (user agreed 2026-12-01, branch feat/safe-project-store): kee
  2 DONE two running copies: every store call rereads projects.json first (refresh; a bad read
    keeps the last good list), plain Mutex now. Same-instant saves can still race (no
    cross-process lock in the stdlib; not worth a dependency for one user's two windows).
+ (side commit 2026-12-01: GitHub showed the repo as ~45% JS; it was skill scripts. hallmark deleted,
+   .gitattributes marks .claude/** linguist-vendored, CLAUDE.md line updated.)
  3 NEXT passwords to the OS keychain (zalando/go-keyring, pure Go), migrate on start, fall back
    to the file with an honest note where no keychain exists; PRODUCT.md undecided -> decided.
 Later (not yet agreed): open a file from the command line, e.g. `nexusql ./app.db`; it fits
