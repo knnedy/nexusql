@@ -1086,6 +1086,8 @@ PINNED FOR LATER STAGES (user, 2026-12-01):
    Nov 21): no next-env.d.ts in CI, so `*.png` imports are unknown; `next typegen` before tsc fixes
    it (reproduced in a worktree). export (make export-check, since 8a47c51), Windows and macOS
    (go test) fail; their logs need gh auth.
+   FIX on fix/ci: web -> `pnpm exec next typegen` step before typecheck (CI only; locally next dev
+   writes next-env.d.ts).
 TRIMMED web tests (user, 2026-12-01: "many are not needed"): 8 e2e cut where unit tests already
 cover the logic (unique-key edge, focus fade, copy-path hint, console types/misspelt, column fit,
 rows-per-page URL, projects db filter URL, ? shortcut list), password-note unit test, and the
