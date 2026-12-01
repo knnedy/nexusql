@@ -1109,6 +1109,9 @@ RELEASE v0.4.0 (user, 2026-12-02): dependency updates on chore/dependency-update
 notes and tag. Last release v0.3.1 (2026-09-14).
  1 DONE Go: gofakeit 7.18.11, go-sql-driver/mysql 1.11.0, modernc sqlite 1.64.0 (unit +
    integration on all three databases pass).
+ 2 DONE web (minor/patch): react-query 5.108.4, xyflow 13.0.3, elkjs 0.12.2, lucide 1.84,
+   playwright 1.65.1, vitest 5.1.2, user-event 14.6.13, types; pnpm 12.25.1. Held back:
+   html-to-image 1.11.11 (exact), @types/node ^22, jest-dom 8 and eslint 10 (majors).
 Later (not yet agreed): open a file from the command line, e.g. `nexusql ./app.db`; it fits
 how developers work and handles relative paths without a dialog.
 
