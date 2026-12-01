@@ -7,6 +7,7 @@ import (
 	"compress/gzip"
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -206,5 +207,25 @@ func TestAFailedSwapLeavesTheFolderAsItWas(t *testing.T) {
 	}
 	if entries, _ := os.ReadDir(filepath.Dir(exe)); len(entries) != 0 {
 		t.Fatalf("left behind: %v", entries)
+	}
+}
+
+func TestUpdateSaysItNeedsAdminForAFolderItCannotWrite(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root can write anywhere")
+	}
+	r := &release{tag: "v0.5.0", archives: map[string][]byte{
+		"nexusql_0.5.0_linux_amd64.tar.gz": tarGz(t, "nexusql", "new binary"),
+	}}
+	u := r.serve(t)
+	exe := installed(t, "nexusql")
+	os.Chmod(filepath.Dir(exe), 0o555)
+	t.Cleanup(func() { os.Chmod(filepath.Dir(exe), 0o755) })
+
+	if _, err := u.Update(context.Background(), "0.4.0", exe); !errors.Is(err, selfupdate.ErrNeedsAdmin) {
+		t.Fatalf("err %v, want ErrNeedsAdmin", err)
+	}
+	if got := read(t, exe); got != "old binary" {
+		t.Fatalf("binary holds %q", got)
 	}
 }

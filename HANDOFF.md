@@ -1128,6 +1128,7 @@ UPDATE + UNINSTALL (user, 2026-12-02; branch feat/update-uninstall; ships as v0.
    INCIDENT: my second check ran the released 0.4.0 (no update command) without HOME
    isolation; it served :7080 on the user's real data for <3 min, read only. Every manual
    binary run now gets HOME=<scratch> and -keychain=false.
+   + test: an update into a folder it cannot write reports ErrNeedsAdmin, binary unchanged.
 Later (not yet agreed): open a file from the command line, e.g. `nexusql ./app.db`; it fits
 how developers work and handles relative paths without a dialog.
 
