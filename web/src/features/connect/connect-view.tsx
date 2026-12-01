@@ -1,15 +1,34 @@
 "use client";
 
-import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import Link from "next/link";
-import { ArrowRight, File as FileIcon, FolderOpen, Link2, Loader2 } from "lucide-react";
+import {
+  ArrowRight,
+  File as FileIcon,
+  FolderOpen,
+  Link2,
+  Loader2,
+} from "lucide-react";
 import { AppBar } from "@/components/app-bar";
 import { LocalNotes } from "@/components/local-notes";
 import { ApiError } from "@/shared/api/client";
 import { useProjects } from "@/shared/hooks/use-projects";
 import { studioSession } from "@/shared/lib/session-storage";
 import { formatRelativeTime } from "@/shared/lib/utils";
-import { asConnectionString, connectionTarget, shortPath, suggestedName, targetDetail, type ConnectionTarget } from "@/shared/lib/connection-target";
+import {
+  asConnectionString,
+  connectionTarget,
+  shortPath,
+  suggestedName,
+  targetDetail,
+  type ConnectionTarget,
+} from "@/shared/lib/connection-target";
 import type { Project } from "@/shared/types/project";
 import { PROVIDERS } from "@/shared/types/provider";
 import { Button } from "@/shared/ui/button";
@@ -19,12 +38,22 @@ import { ProviderMark } from "@/shared/ui/provider-mark";
 import { TooltipProvider } from "@/shared/ui/tooltip";
 import { SampleCard, SampleLink } from "./_components/sample-card";
 import { useConnect } from "./hooks/use-connect";
-import { explainConnectError, pathBeside, uniqueLines } from "./lib/connect-error";
+import {
+  explainConnectError,
+  pathBeside,
+  uniqueLines,
+} from "./lib/connect-error";
 import { copyPathHint } from "./lib/copy-path-hint";
-import { validateConnection, type ConnectionErrors } from "./lib/connection-form";
+import {
+  validateConnection,
+  type ConnectionErrors,
+} from "./lib/connection-form";
 
 const EXAMPLES = [
-  { label: "Postgres in Docker", uri: "postgres://postgres:postgres@localhost:5432/postgres" },
+  {
+    label: "Postgres in Docker",
+    uri: "postgres://postgres:postgres@localhost:5432/postgres",
+  },
   { label: "MySQL", uri: "mysql://root:password@127.0.0.1:3306/app" },
   { label: "SQLite file", uri: "sqlite:///absolute/path/to/app.db" },
 ];
@@ -33,23 +62,47 @@ const EXAMPLES = [
 function TargetLine({ target }: { target: ConnectionTarget }) {
   const label = PROVIDERS.find((p) => p.id === target.provider)!.label;
   const parts: ReactNode[] = [];
-  if (target.place === "memory") parts.push("in memory, gone when you disconnect");
+  if (target.place === "memory")
+    parts.push("in memory, gone when you disconnect");
   else if (target.path) {
     const cut = target.path.lastIndexOf("/");
     parts.push(
       <>
-        file <span className="font-mono text-fg">{target.path.slice(cut + 1)}</span> in <span className="font-mono break-all whitespace-normal">{shortPath(target.path.slice(0, cut) || "/")}</span>
+        file{" "}
+        <span className="font-mono text-fg">{target.path.slice(cut + 1)}</span>{" "}
+        in{" "}
+        <span className="font-mono break-all whitespace-normal">
+          {shortPath(target.path.slice(0, cut) || "/")}
+        </span>
       </>,
     );
   } else {
-    parts.push(<span className="font-mono">{target.host ? `${target.host}${target.port ? `:${target.port}` : ""}` : "local socket"}</span>);
-    if (target.database) parts.push(<>database <span className="font-mono text-fg">{target.database}</span></>);
-    if (target.user) parts.push(<>user <span className="font-mono">{target.user}</span></>);
+    parts.push(
+      <span className="font-mono">
+        {target.host
+          ? `${target.host}${target.port ? `:${target.port}` : ""}`
+          : "local socket"}
+      </span>,
+    );
+    if (target.database)
+      parts.push(
+        <>
+          database <span className="font-mono text-fg">{target.database}</span>
+        </>,
+      );
+    if (target.user)
+      parts.push(
+        <>
+          user <span className="font-mono">{target.user}</span>
+        </>,
+      );
   }
   return (
-    <p translate="no" className="flex items-start gap-2.5 rounded-control border border-line bg-sunk px-3 py-2 text-label text-fg-muted">
+    <p
+      translate="no"
+      className="flex items-start gap-2.5 rounded-control border border-line bg-sunk px-3 py-2 text-label text-fg-muted">
       <ProviderMark provider={target.provider} size={16} className="mt-px" />
-      <span className="min-w-0 break-words">
+      <span className="min-w-0 wrap-break-word">
         <span className="font-medium text-fg">{label}</span>
         {parts.map((part, i) => (
           <span key={i} className="whitespace-nowrap">
@@ -65,17 +118,30 @@ function TargetLine({ target }: { target: ConnectionTarget }) {
   );
 }
 
-
 // The newer field says Android where the older one says Linux; neither exists on the server.
-const platform = () => (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform || navigator.platform;
+const platform = () =>
+  (navigator as Navigator & { userAgentData?: { platform?: string } })
+    .userAgentData?.platform || navigator.platform;
 const noChanges = () => () => {};
 
-function ConnectFailure({ error, onPick }: { error: unknown; onPick: (file: string) => void }) {
-  const message = uniqueLines(error instanceof Error ? error.message : "Could not connect.");
-  const known = explainConnectError(error instanceof ApiError ? error.reason : undefined);
+function ConnectFailure({
+  error,
+  onPick,
+}: {
+  error: unknown;
+  onPick: (file: string) => void;
+}) {
+  const message = uniqueLines(
+    error instanceof Error ? error.message : "Could not connect.",
+  );
+  const known = explainConnectError(
+    error instanceof ApiError ? error.reason : undefined,
+  );
   const nearby = error instanceof ApiError ? error.nearby : [];
   return (
-    <div role="alert" className="rounded-control border border-danger/40 bg-danger-tint px-3 py-2 text-label text-fg">
+    <div
+      role="alert"
+      className="rounded-control border border-danger/40 bg-danger-tint px-3 py-2 text-label text-fg">
       {known ? (
         <>
           <p className="font-semibold text-danger">{known.title}</p>
@@ -85,7 +151,9 @@ function ConnectFailure({ error, onPick }: { error: unknown; onPick: (file: stri
               <p id="nearby-heading" className="text-fg-muted">
                 Database files in that folder
               </p>
-              <ul aria-labelledby="nearby-heading" className="mt-1 flex flex-wrap gap-1.5">
+              <ul
+                aria-labelledby="nearby-heading"
+                className="mt-1 flex flex-wrap gap-1.5">
                 {nearby.map((file) => (
                   <li key={file} className="min-w-0">
                     <button
@@ -102,14 +170,20 @@ function ConnectFailure({ error, onPick }: { error: unknown; onPick: (file: stri
             </div>
           )}
           <details className="mt-1.5 text-fg-muted">
-            <summary className="cursor-pointer rounded-sm hover:text-fg focus-visible:outline-2 focus-visible:outline-accent">What the driver said</summary>
-            <p translate="no" className="mt-1 font-mono text-caption break-words whitespace-pre-wrap">
+            <summary className="cursor-pointer rounded-sm hover:text-fg focus-visible:outline-2 focus-visible:outline-accent">
+              What the driver said
+            </summary>
+            <p
+              translate="no"
+              className="mt-1 font-mono text-caption wrap-break-word whitespace-pre-wrap">
               {message}
             </p>
           </details>
         </>
       ) : (
-        <p translate="no" className="break-words whitespace-pre-wrap text-danger">
+        <p
+          translate="no"
+          className="wrap-break-word whitespace-pre-wrap text-danger">
           {message}
         </p>
       )}
@@ -117,17 +191,32 @@ function ConnectFailure({ error, onPick }: { error: unknown; onPick: (file: stri
   );
 }
 
-function Field({ label, error, hint, children }: { label: string; error?: string; hint?: ReactNode; children: (ids: { id: string; describedBy?: string }) => ReactNode }) {
+function Field({
+  label,
+  error,
+  hint,
+  children,
+}: {
+  label: string;
+  error?: string;
+  hint?: ReactNode;
+  children: (ids: { id: string; describedBy?: string }) => ReactNode;
+}) {
   const id = useId();
   const note = `${id}-note`;
   return (
     <div>
-      <label htmlFor={id} className="mb-1.5 block text-label font-medium text-fg-muted">
+      <label
+        htmlFor={id}
+        className="mb-1.5 block text-label font-medium text-fg-muted">
         {label}
       </label>
       {children({ id, describedBy: error || hint ? note : undefined })}
       {error ? (
-        <p id={note} aria-live="polite" className="mt-1.5 text-label text-danger">
+        <p
+          id={note}
+          aria-live="polite"
+          className="mt-1.5 text-label text-danger">
           {error}
         </p>
       ) : (
@@ -142,7 +231,13 @@ function Field({ label, error, hint, children }: { label: string; error?: string
 }
 
 /** A saved project: what and where it opens, and when it was last used. */
-function RecentRow({ project, onOpen }: { project: Project; onOpen: () => void }) {
+function RecentRow({
+  project,
+  onOpen,
+}: {
+  project: Project;
+  onOpen: () => void;
+}) {
   const target = connectionTarget(project.displayUri);
   const detail = target ? targetDetail(target) : project.displayUri;
   return (
@@ -153,19 +248,25 @@ function RecentRow({ project, onOpen }: { project: Project; onOpen: () => void }
       <ProviderMark provider={project.provider} />
       <span className="min-w-0">
         <span className="block truncate text-title font-medium">
-          <span className="sr-only">{PROVIDERS.find((p) => p.id === project.provider)?.label} </span>
+          <span className="sr-only">
+            {PROVIDERS.find((p) => p.id === project.provider)?.label}{" "}
+          </span>
           {project.name}
         </span>
         <span className="mt-1 flex min-w-0 items-center gap-2">
           {target && <PlaceTag target={target} />}
           {detail && (
-            <span translate="no" className="min-w-0 truncate font-mono text-caption text-fg-subtle">
+            <span
+              translate="no"
+              className="min-w-0 truncate font-mono text-caption text-fg-subtle">
               {detail}
             </span>
           )}
         </span>
       </span>
-      <span className="self-start pt-0.5 text-label text-fg-subtle tabular-nums">{formatRelativeTime(project.lastOpenedAt)}</span>
+      <span className="self-start pt-0.5 text-label text-fg-subtle tabular-nums">
+        {formatRelativeTime(project.lastOpenedAt)}
+      </span>
     </button>
   );
 }
@@ -181,7 +282,9 @@ export default function ConnectView() {
   const connect = useConnect();
   const { data, isLoading } = useProjects();
   const projects = data?.projects ?? [];
-  const recent = [...projects].sort((a, b) => Date.parse(b.lastOpenedAt) - Date.parse(a.lastOpenedAt)).slice(0, 5);
+  const recent = [...projects]
+    .sort((a, b) => Date.parse(b.lastOpenedAt) - Date.parse(a.lastOpenedAt))
+    .slice(0, 5);
   const target = connectionTarget(asConnectionString(uri));
   const name = ownName ?? (target ? suggestedName(target) : "");
 
@@ -198,7 +301,12 @@ export default function ConnectView() {
     if (found.name || !target) return nameRef.current?.focus();
     studioSession.setProjectName(name.trim());
     const file = target.place === "file";
-    connect.mutate({ uri: asConnectionString(uri), provider: target.provider, name: name.trim(), ...(file && createNew && { create: true }) });
+    connect.mutate({
+      uri: asConnectionString(uri),
+      provider: target.provider,
+      name: name.trim(),
+      ...(file && createNew && { create: true }),
+    });
   }
 
   // A file listed beside a missing one: open it as if it had been pasted.
@@ -209,14 +317,22 @@ export default function ConnectView() {
     changeUri(next);
     const nextName = (ownName ?? suggestedName(nextTarget)).trim();
     studioSession.setProjectName(nextName);
-    connect.mutate({ uri: asConnectionString(next), provider: nextTarget.provider, name: nextName });
+    connect.mutate({
+      uri: asConnectionString(next),
+      provider: nextTarget.provider,
+      name: nextName,
+    });
   }
 
-  const pathHint = copyPathHint(useSyncExternalStore(noChanges, platform, () => null));
+  const pathHint = copyPathHint(
+    useSyncExternalStore(noChanges, platform, () => null),
+  );
   const returning = projects.length > 0;
   const examples = (
     <>
-      Often in your app&apos;s <code className="font-mono text-caption">.env</code> as <code className="font-mono text-caption">DATABASE_URL</code>.
+      Often in your app&apos;s{" "}
+      <code className="font-mono text-caption">.env</code> as{" "}
+      <code className="font-mono text-caption">DATABASE_URL</code>.
       <br />
       Examples:{" "}
       {EXAMPLES.map((ex, i) => (
@@ -259,7 +375,9 @@ export default function ConnectView() {
         {/* Saved projects decide the layout: wait for them rather than flash the first-visit one. */}
         {!isLoading && (
           <main id="main" className="mx-auto w-full max-w-232 px-4 pt-16 pb-16">
-            <h1 className="text-display font-semibold tracking-tight text-balance">{returning ? "Welcome back" : "Connect a database"}</h1>
+            <h1 className="text-display font-semibold tracking-tight text-balance">
+              {returning ? "Welcome back" : "Connect a database"}
+            </h1>
             <p className="mt-2 mb-8 max-w-110 text-title text-fg-muted">
               {returning
                 ? "Open a recent project, or connect another database."
@@ -270,7 +388,9 @@ export default function ConnectView() {
               {returning && (
                 <section aria-labelledby="recent-heading" className="min-w-0">
                   <div className="mb-2.5 flex items-baseline justify-between gap-3 px-0.5">
-                    <h2 id="recent-heading" className="text-title font-semibold">
+                    <h2
+                      id="recent-heading"
+                      className="text-title font-semibold">
                       Recent projects
                     </h2>
                     <Link
@@ -281,25 +401,43 @@ export default function ConnectView() {
                   </div>
                   <ul className="overflow-hidden rounded-panel border border-line bg-panel shadow-card">
                     {recent.map((p) => (
-                      <li key={p.id} className="border-t border-line first:border-t-0">
-                        <RecentRow project={p} onOpen={() => connect.mutate({ projectId: p.id, name: p.name })} />
+                      <li
+                        key={p.id}
+                        className="border-t border-line first:border-t-0">
+                        <RecentRow
+                          project={p}
+                          onOpen={() =>
+                            connect.mutate({ projectId: p.id, name: p.name })
+                          }
+                        />
                       </li>
                     ))}
                   </ul>
                 </section>
               )}
 
-              <section aria-labelledby={returning ? "new-heading" : undefined} className="min-w-0">
+              <section
+                aria-labelledby={returning ? "new-heading" : undefined}
+                className="min-w-0">
                 {returning && (
-                  <h2 id="new-heading" className="mb-2.5 px-0.5 text-title font-semibold">
+                  <h2
+                    id="new-heading"
+                    className="mb-2.5 px-0.5 text-title font-semibold">
                     New connection
                   </h2>
                 )}
 
-                <form noValidate onSubmit={submit} aria-label="New connection" className="grid grid-cols-1 gap-4 rounded-panel border border-line-strong bg-panel p-5 shadow-card">
+                <form
+                  noValidate
+                  onSubmit={submit}
+                  aria-label="New connection"
+                  className="grid grid-cols-1 gap-4 rounded-panel border border-line-strong bg-panel p-5 shadow-card">
                   <div className="grid grid-cols-1 gap-2.5">
                     {/* Once the string parses, what it points at takes the examples' place. */}
-                    <Field label="Connection string" error={errors.uri} hint={!target && examples}>
+                    <Field
+                      label="Connection string"
+                      error={errors.uri}
+                      hint={!target && examples}>
                       {({ id, describedBy }) => (
                         <Input
                           ref={uriRef}
@@ -318,7 +456,9 @@ export default function ConnectView() {
                         />
                       )}
                     </Field>
-                    <div aria-live="polite">{target && !errors.uri && <TargetLine target={target} />}</div>
+                    <div aria-live="polite">
+                      {target && !errors.uri && <TargetLine target={target} />}
+                    </div>
                   </div>
 
                   {target && (
@@ -345,18 +485,34 @@ export default function ConnectView() {
                   {target?.place === "file" && (
                     // Opening never creates a file, so a mistyped path cannot start an empty database.
                     <label className="flex cursor-pointer items-start gap-2.5 text-body">
-                      <input type="checkbox" checked={createNew} onChange={(e) => setCreateNew(e.target.checked)} className="mt-0.5 size-3.75 accent-(--nx-accent-fill)" />
+                      <input
+                        type="checkbox"
+                        checked={createNew}
+                        onChange={(e) => setCreateNew(e.target.checked)}
+                        className="mt-0.5 size-3.75 accent-(--nx-accent-fill)"
+                      />
                       <span>
                         Create a new database file
-                        <span className="block text-label text-fg-subtle">Off: the file must already exist, so a typo can&apos;t start an empty database.</span>
+                        <span className="block text-label text-fg-subtle">
+                          Off: the file must already exist, so a typo can&apos;t
+                          start an empty database.
+                        </span>
                       </span>
                     </label>
                   )}
 
-                  {connect.isError && <ConnectFailure error={connect.error} onPick={openBeside} />}
+                  {connect.isError && (
+                    <ConnectFailure error={connect.error} onPick={openBeside} />
+                  )}
 
-                  <Button type="submit" variant="primary" className="h-9 text-title" disabled={connect.isPending}>
-                    {connect.isPending ? <Loader2 aria-hidden className="animate-spin" /> : null}
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    className="h-9 text-title"
+                    disabled={connect.isPending}>
+                    {connect.isPending ? (
+                      <Loader2 aria-hidden className="animate-spin" />
+                    ) : null}
                     {connect.isPending ? "Connecting…" : "Connect"}
                     {!connect.isPending && <ArrowRight aria-hidden />}
                   </Button>
