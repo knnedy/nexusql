@@ -1095,6 +1095,8 @@ PINNED FOR LATER STAGES (user, 2026-12-01):
    in keychain Set (locked login keychain prompts) -> CI makes an unlocked ci.keychain.
    Keychain calls time out after 10s (projects.withTimeout); past it the run keeps passwords
    in the file and they move next start.
+   Windows: saving retries the rename for up to 1s on Access is denied (a reader holds
+   projects.json); verified only by CI's TestSavesNeverLeaveAHalfWrittenFile on windows-latest.
 TRIMMED web tests (user, 2026-12-01: "many are not needed"): 8 e2e cut where unit tests already
 cover the logic (unique-key edge, focus fade, copy-path hint, console types/misspelt, column fit,
 rows-per-page URL, projects db filter URL, ? shortcut list), password-note unit test, and the

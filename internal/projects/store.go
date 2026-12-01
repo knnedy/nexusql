@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"time"
 
@@ -336,10 +338,21 @@ func writeAtomic(path string, data []byte) error {
 		err = cerr
 	}
 	if err == nil {
-		err = os.Rename(tmp, path)
+		err = replace(tmp, path)
 	}
 	if err != nil {
 		os.Remove(tmp)
+	}
+	return err
+}
+
+// replace renames from over to. On Windows a reader holding to open denies the rename
+// for a moment, so it retries for up to a second.
+func replace(from, to string) error {
+	err := os.Rename(from, to)
+	for i := 0; i < 50 && err != nil && runtime.GOOS == "windows" && errors.Is(err, fs.ErrPermission); i++ {
+		time.Sleep(20 * time.Millisecond)
+		err = os.Rename(from, to)
 	}
 	return err
 }
