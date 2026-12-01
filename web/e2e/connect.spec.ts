@@ -116,15 +116,3 @@ test("a missing file lists the databases beside it, and one click opens the righ
   await expect(page).toHaveURL(/\/studio/);
   await expect(page.getByText("found_it", { exact: true }).first()).toBeVisible();
 });
-
-test("the empty field says how to copy a file's path on this OS", async ({ page }) => {
-  await page.addInitScript(() => {
-    Object.defineProperty(Navigator.prototype, "platform", { get: () => "MacIntel" });
-    Object.defineProperty(Navigator.prototype, "userAgentData", { get: () => ({ platform: "macOS" }) });
-  });
-  await page.goto("/");
-  const hint = page.getByText("Select it in Finder, press ⌥⌘C");
-  await expect(hint).toBeVisible();
-  await page.getByLabel("Connection string").fill("/Users/you/app.db");
-  await expect(hint).toHaveCount(0);
-});

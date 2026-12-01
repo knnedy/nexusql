@@ -177,19 +177,6 @@ test("a read-only connection makes the grid read-only", async ({ page }) => {
   await expect(page.getByRole("textbox")).toHaveCount(inputs);
 });
 
-test("rows per page lives in the URL and survives a reload", async ({ page }) => {
-  await connectSqlite(page, `CREATE TABLE big (id INTEGER PRIMARY KEY, label TEXT NOT NULL);
-    WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 60)
-    INSERT INTO big (label) SELECT 'row ' || i FROM n`);
-  await page.getByRole("tab", { name: "Data" }).click();
-  await page.getByRole("button", { name: /big/ }).click();
-  await page.getByRole("combobox", { name: "Rows per page" }).click();
-  await page.getByRole("option", { name: "25", exact: true }).click();
-  await expect(page).toHaveURL(/size=25/);
-  await page.reload();
-  await expect(page.getByText("1–25 of 60")).toBeVisible();
-});
-
 test("edits a cell from the keyboard alone", async ({ page }) => {
   await connectSqlite(page, SETUP);
   await openPets(page);
@@ -205,21 +192,4 @@ test("edits a cell from the keyboard alone", async ({ page }) => {
   await page.getByRole("button", { name: "Save changes" }).click();
   await page.reload();
   await expect(page.getByRole("grid").getByText("Tim", { exact: true })).toBeVisible();
-});
-
-test("columns fit what they hold, text takes the spare width, and a set width stays", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await connectSqlite(page, SETUP);
-  await openPets(page);
-  const width = async (col: string) => Number(await page.getByRole("separator", { name: `Resize ${col}` }).getAttribute("aria-valuenow"));
-  expect(await width("age")).toBeLessThan(120);
-  expect(await width("name")).toBeGreaterThan(300);
-  expect(await width("name")).toBe(await width("nick"));
-
-  await page.getByRole("separator", { name: "Resize name" }).focus();
-  await page.keyboard.press("Shift+ArrowLeft");
-  const set = await width("name");
-  await page.getByRole("button", { name: "Sort by age" }).click();
-  await expect(page).toHaveURL(/sort=age/);
-  expect(await width("name")).toBe(set);
 });

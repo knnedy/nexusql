@@ -1074,6 +1074,22 @@ SAFE PROJECT STORE (user agreed 2026-12-01, branch feat/safe-project-store): kee
    NEXUSQL_KEYCHAIN_TEST=1 (TestRealKeychain: real Credential Manager / Keychain round trip and
    the 2560-byte Windows cap; the mock test skips there). Never set that variable locally.
    First run pending: watch for Windows rename-over-open-file in TestSavesNeverLeave… .
+SAFE PROJECT STORE merged to main 6459237 and pushed 2026-12-01 (user: "continue later").
+PINNED FOR LATER STAGES (user, 2026-12-01):
+ a Check the first ci go-os run (Windows/macOS): TestRealKeychain, Windows paths through a real
+   connect, TestSavesNeverLeave… (Windows may refuse rename over an open file). Fix on a branch.
+ b Release notes for the next tag: passwords move to the keychain; older versions read ****.
+ c Open ideas, not agreed: `nexusql ./app.db` from the command line; NexusQL's own SQLite db
+   (~/.nexusql/nexusql.db) once SQL history/layouts move server-side.
+ d feat/safe-project-store is merged; delete it only when the user asks.
+ e First ci run on main 6459237: go, integration, e2e pass. web fails at typecheck (every run since
+   Nov 21): no next-env.d.ts in CI, so `*.png` imports are unknown; `next typegen` before tsc fixes
+   it (reproduced in a worktree). export (make export-check, since 8a47c51), Windows and macOS
+   (go test) fail; their logs need gh auth.
+TRIMMED web tests (user, 2026-12-01: "many are not needed"): 8 e2e cut where unit tests already
+cover the logic (unique-key edge, focus fade, copy-path hint, console types/misspelt, column fit,
+rows-per-page URL, projects db filter URL, ? shortcut list), password-note unit test, and the
+150-table layout variants (30 and 400 remain).
 Later (not yet agreed): open a file from the command line, e.g. `nexusql ./app.db`; it fits
 how developers work and handles relative paths without a dialog.
 

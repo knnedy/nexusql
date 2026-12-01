@@ -2,14 +2,6 @@ import { expect, test } from "@playwright/test";
 import { connectSqlite } from "./helpers";
 import { generateSchema } from "../src/test/schema-gen";
 
-test("draws a key that references a unique column", async ({ page }) => {
-  await connectSqlite(page, `CREATE TABLE skus (id INTEGER PRIMARY KEY, code TEXT UNIQUE);
-    CREATE TABLE lines (id INTEGER PRIMARY KEY, sku_code TEXT REFERENCES skus (code))`);
-  await page.reload();
-  await expect(page.locator(".react-flow__node-tableNode")).toHaveCount(2);
-  await expect(page.locator(".react-flow__edge")).toHaveCount(1);
-});
-
 // Six tables and six keys, with a shared parent: enough for ELK to bend some routes.
 const SHOP = `CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT);
   CREATE TABLE orders (id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES users (id), total REAL);
@@ -40,20 +32,6 @@ test("edges follow the layout's routes, and a dragged table falls back until re-
 
   await page.getByRole("button", { name: "Auto-layout" }).click();
   await expect(page.locator('[data-routed="true"]')).toHaveCount(6);
-});
-
-test("choosing a table lights the tables it links to and fades the rest", async ({ page }) => {
-  // Every table stays on screen around the chosen one at 100%.
-  await page.setViewportSize({ width: 2560, height: 1600 });
-  await connectSqlite(page, SHOP);
-  await page.reload();
-  const focus = (t: string) => page.locator(`.react-flow__node[data-id="${t}"] [data-focus]`);
-  await expect(focus("items")).toHaveAttribute("data-focus", "none");
-
-  await page.getByRole("complementary", { name: "Tables" }).getByRole("button", { name: /^items/ }).click();
-  await expect(focus("items")).toHaveAttribute("data-focus", "selected");
-  for (const t of ["orders", "products", "refunds"]) await expect(focus(t)).toHaveAttribute("data-focus", "linked");
-  for (const t of ["users", "reviews"]) await expect(focus(t)).toHaveAttribute("data-focus", "faded");
 });
 
 test("zoomed out, a card keeps only its keys; zoomed in, every column", async ({ page }) => {

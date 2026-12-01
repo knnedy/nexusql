@@ -28,17 +28,6 @@ test("a project can be renamed, opened at its data, and deleted after confirming
   await expect(list.getByText(`${name} renamed`)).toHaveCount(0);
 });
 
-test("the projects filter lives in the URL and survives a reload", async ({ page }) => {
-  await connectSqlite(page);
-  await page.goto("/projects");
-  await page.getByRole("button", { name: "Database: All databases" }).click();
-  await page.getByRole("menuitemradio", { name: /MySQL/ }).click();
-  await expect(page).toHaveURL(/db=mysql/);
-  await page.reload();
-  await expect(page.getByText(/No project matches among MySQL projects/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Database: MySQL" })).toBeVisible();
-});
-
 test("projects say where they connect and filter by it", async ({ page }) => {
   await connectSqlite(page);
   await page.goto("/projects");
