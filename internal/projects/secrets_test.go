@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/knnedy/nexusql/internal/db"
 	"github.com/knnedy/nexusql/internal/projects"
@@ -169,5 +170,66 @@ func TestALostKeychainEntryLeavesTheRedactedAddress(t *testing.T) {
 	got, err := open(t, home, k).Get(p.ID)
 	if err != nil || got.URI != "postgres://shop:****@db.local:5432/shop?sslmode=disable" {
 		t.Fatalf("got %q, %v", got.URI, err)
+	}
+}
+
+// stuckKeychain never answers, like a locked keychain waiting on an unlock prompt.
+// With reads set it answers reads and sticks on writes, as macOS did in CI.
+type stuckKeychain struct {
+	release chan struct{}
+	reads   bool
+}
+
+func (k stuckKeychain) Get(string) (string, error) {
+	if !k.reads {
+		<-k.release
+	}
+	return "", projects.ErrNoSecret
+}
+func (k stuckKeychain) Set(string, string) error { <-k.release; return nil }
+func (k stuckKeychain) Delete(string) error      { <-k.release; return nil }
+
+func TestAKeychainThatNeverAnswersCannotHangASave(t *testing.T) {
+	for _, reads := range []bool{false, true} {
+		t.Run(map[bool]string{false: "nothing answers", true: "only writes stick"}[reads], func(t *testing.T) {
+			stuckSave(t, stuckKeychain{release: make(chan struct{}), reads: reads})
+		})
+	}
+}
+
+func stuckSave(t *testing.T, stuck stuckKeychain) {
+	t.Cleanup(func() { close(stuck.release) })
+	done := make(chan projects.PasswordPlace, 1)
+	go func() {
+		s := open(t, t.TempDir(), projects.WithTimeout(stuck, 50*time.Millisecond))
+		if _, err := s.Create("shop", withPassword, db.ProviderKindPostgres); err != nil {
+			t.Error(err)
+		}
+		done <- s.PasswordsIn()
+	}()
+	select {
+	case place := <-done:
+		if place != projects.InFile {
+			t.Fatalf("passwords in %q, want the file", place)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("opening the store and saving waited on the keychain")
+	}
+}
+
+func TestATimedKeychainPassesAnswersThrough(t *testing.T) {
+	k := newKeychain()
+	timed := projects.WithTimeout(k, time.Second)
+	if err := timed.Set("p1", withPassword); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := timed.Get("p1"); err != nil || got != withPassword {
+		t.Fatalf("got %q, %v", got, err)
+	}
+	if _, err := timed.Get("nope"); !errors.Is(err, projects.ErrNoSecret) {
+		t.Fatalf("missing: %v", err)
+	}
+	if err := timed.Delete("p1"); err != nil || len(k.m) != 0 {
+		t.Fatalf("delete: %v", err)
 	}
 }
