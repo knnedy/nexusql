@@ -42,7 +42,15 @@ nexusql
 
 Open your browser at `http://localhost:7080` (or the URL printed in your terminal).
 
-> The install script and released binaries assume Linux/macOS. If you're on Windows, build from source (below) for now.
+The script is for Linux and macOS. On Windows, download `nexusql_<version>_windows_amd64.zip` from the [latest release](https://github.com/knnedy/nexusql/releases/latest), unzip it and run `nexusql.exe`.
+
+### Updating
+
+```bash
+nexusql update        # sudo nexusql update if it lives in /usr/local/bin
+```
+
+It downloads the latest release, checks it against the release's checksums and replaces the binary. NexusQL 0.4.0 and older have no `update` command: run the install script again instead.
 
 ---
 
@@ -115,13 +123,12 @@ One workspace per database: the tables down the left, four views across the top,
 
 If you prefer to install manually:
 
-```bash
-# amd64
-curl -L https://github.com/knnedy/nexusql/releases/latest/download/nexusql_linux_amd64.tar.gz | tar -xz
-sudo mv nexusql /usr/local/bin/
+Each [release](https://github.com/knnedy/nexusql/releases/latest) has an archive per platform, named `nexusql_<version>_<os>_<arch>`: `linux` or `darwin` (macOS) with `amd64` or `arm64` as `.tar.gz`, and `windows_amd64` as `.zip`.
 
-# arm64 (Apple Silicon, ARM servers)
-curl -L https://github.com/knnedy/nexusql/releases/latest/download/nexusql_linux_arm64.tar.gz | tar -xz
+```bash
+VERSION=0.4.1   # the latest release
+curl -LO https://github.com/knnedy/nexusql/releases/download/v$VERSION/nexusql_${VERSION}_linux_amd64.tar.gz
+tar -xzf nexusql_${VERSION}_linux_amd64.tar.gz nexusql
 sudo mv nexusql /usr/local/bin/
 ```
 
@@ -178,9 +185,11 @@ See [CONTRIBUTING.md](CONTRIBUTING.md#project-structure) for the project layout.
 ## Verifying Downloads
 
 ```bash
-curl -L https://github.com/knnedy/nexusql/releases/download/v0.1.0/checksums.txt -o checksums.txt
-sha256sum -c checksums.txt
+curl -LO https://github.com/knnedy/nexusql/releases/download/v$VERSION/checksums.txt
+sha256sum -c --ignore-missing checksums.txt
 ```
+
+The install script and `nexusql update` do this check for you.
 
 ---
 
@@ -189,9 +198,12 @@ Saved projects live in `~/.nexusql/projects.json`. Their passwords go to the OS 
 ## Uninstalling
 
 ```bash
-sudo rm /usr/local/bin/nexusql
-rm -r ~/.nexusql   # saved projects; remove the "NexusQL" entries from your keychain too
+nexusql uninstall
 ```
+
+It asks whether to delete your saved projects too; if you say yes, it removes their passwords from the keychain and then `~/.nexusql`. Run it without `sudo`, so it reaches your own projects; if the binary needs administrator rights to delete, it prints the one command to finish with.
+
+By hand: delete the binary and `~/.nexusql`, and the entries named "NexusQL" in your keychain.
 
 ---
 

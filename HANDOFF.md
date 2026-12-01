@@ -1135,6 +1135,8 @@ UPDATE + UNINSTALL (user, 2026-12-02; branch feat/update-uninstall; ships as v0.
    Refuses under sudo (HOME and keychain would be root's). Binary: os.Remove; Windows renames
    to .old and a detached cmd deletes it after exit (untested, no Windows here). No write
    access -> prints "sudo rm <path>" (Windows: del from an admin terminal). -h lists both.
+ 3 DONE README: Windows zip, Updating, manual install with versioned archive names (the old
+   latest/download links 404'd), checksum example, Uninstalling via the command; install.sh tip.
 Later (not yet agreed): open a file from the command line, e.g. `nexusql ./app.db`; it fits
 how developers work and handles relative paths without a dialog.
 

@@ -101,7 +101,7 @@ if [ -x "${INSTALL_DIR}/${BIN_NAME}" ]; then
 
   success "installed: ${INSTALLED_VERSION}"
   success "run ${TEAL}nexusql${RESET} to start"
-  printf "\n  ${DIM}to uninstall: sudo rm ${INSTALL_DIR}/${BIN_NAME}${RESET}\n\n"
+  printf "\n  ${DIM}to update: sudo nexusql update · to uninstall: nexusql uninstall${RESET}\n\n"
 
   case ":$PATH:" in
     *:"$INSTALL_DIR":*) ;;
