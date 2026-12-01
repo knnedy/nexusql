@@ -38,13 +38,23 @@ func TestKeychainFilesByProjectID(t *testing.T) {
 	}
 }
 
+// openRealHome opens a store in home, then gives HOME back: macOS looks for the login
+// keychain under $HOME, and an empty one leaves every save waiting.
+func openRealHome(t *testing.T, home string, k projects.Secrets) projects.Store {
+	t.Helper()
+	real := os.Getenv("HOME")
+	s := open(t, home, k)
+	os.Setenv("HOME", real)
+	return s
+}
+
 // The OS keychain itself (Credential Manager, macOS Keychain), through the store. CI only.
 func TestRealKeychain(t *testing.T) {
 	if !realKeychain {
 		t.Skip("set NEXUSQL_KEYCHAIN_TEST=1 to use this machine's real keychain")
 	}
 	home := t.TempDir()
-	s := open(t, home, projects.Keychain())
+	s := openRealHome(t, home, projects.Keychain())
 	if s.PasswordsIn() != projects.InKeychain {
 		t.Fatal("no keychain answered")
 	}
@@ -56,7 +66,7 @@ func TestRealKeychain(t *testing.T) {
 	if fileHas(t, home, "s3cr") {
 		t.Fatal("projects.json holds the password")
 	}
-	if got, _ := open(t, home, projects.Keychain()).Get(p.ID); got.URI != withPassword {
+	if got, _ := openRealHome(t, home, projects.Keychain()).Get(p.ID); got.URI != withPassword {
 		t.Fatalf("read back %q", got.URI)
 	}
 	if err := s.Delete(p.ID); err != nil {
@@ -73,7 +83,7 @@ func TestRealKeychain(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = projects.Keychain().Delete(big.ID) })
-	if got, _ := open(t, home, nil).Get(big.ID); got.URI != long && s.PasswordsIn() == projects.InFile {
+	if got, _ := openRealHome(t, home, nil).Get(big.ID); got.URI != long && s.PasswordsIn() == projects.InFile {
 		t.Fatal("a refused long URI was lost instead of kept in the file")
 	}
 	t.Logf("long URI: passwords in %s", s.PasswordsIn())
