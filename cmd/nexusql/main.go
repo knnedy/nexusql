@@ -16,6 +16,7 @@ import (
 	_ "github.com/knnedy/nexusql/internal/db/postgres"
 	_ "github.com/knnedy/nexusql/internal/db/sqlite"
 	"github.com/knnedy/nexusql/internal/projects"
+	"github.com/knnedy/nexusql/internal/selfupdate"
 	"github.com/knnedy/nexusql/internal/server"
 	"github.com/knnedy/nexusql/internal/session"
 	"github.com/knnedy/nexusql/internal/studio"
@@ -77,6 +78,13 @@ func printBanner(cfg config.Config) {
 }
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "update" {
+		os.Exit(runUpdate(context.Background(), os.Stdout, selfupdate.GitHub()))
+	}
+	if exe, err := executable(); err == nil {
+		selfupdate.Cleanup(exe)
+	}
+
 	host := flag.String("host", "", "network interface to bind (default 127.0.0.1)")
 	port := flag.String("port", "", "TCP port for the web server (default 7080)")
 	expose := flag.Bool("expose", false, "allow a non-loopback -host; requires an access token")
@@ -85,6 +93,11 @@ func main() {
 	useKeychain := flag.Bool("keychain", true, "keep saved passwords in the OS keychain; false keeps them in projects.json")
 	showVersion := flag.Bool("version", false, "print version and exit")
 	flag.Parse()
+	// A word the server does not know must not start it: `nexusql udpate` would otherwise run.
+	if flag.NArg() > 0 {
+		fmt.Fprintf(os.Stderr, "nexusql: unknown command %q (commands: update)\n", flag.Arg(0))
+		os.Exit(2)
+	}
 
 	if *showVersion {
 		fmt.Println("nexusql", Version)

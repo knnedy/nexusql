@@ -1114,7 +1114,20 @@ notes and tag. Last release v0.3.1 (2026-09-14).
    html-to-image 1.11.11 (exact), @types/node ^22, jest-dom 8 and eslint 10 (majors).
  3 DONE notes: docs/releases/v0.4.0.md (written for people; keychain move + downgrade first).
    release.yaml passes docs/releases/<tag>.md as goreleaser --release-header when it exists;
-   goreleaser's commit changelog stays below it. Next: merge, push, tag v0.4.0 (user's call).
+   goreleaser's commit changelog stays below it.
+RELEASED v0.4.0 2026-12-02 (tag on 5a8e9c2; CI green on main except macOS, never acquired by a
+runner; passed on PR #1). Linux archive checksum-verified and smoke-run. chore/dependency-updates
+merged; delete it only when asked.
+UPDATE + UNINSTALL (user, 2026-12-02; branch feat/update-uninstall; ships as v0.4.1):
+ 1 DONE `nexusql update`: internal/selfupdate (latest tag from the GitHub API, archive +
+   checksums.txt, verify, extract, move the running binary to .old, swap in, roll back on
+   failure; .old removed at once except on Windows, where the next start clears it).
+   ErrNeedsAdmin -> "sudo nexusql update" hint. Builds from source refuse. An unknown word
+   now exits 2 instead of starting the server (0.4.0 runs the server for `nexusql update`).
+   Checked against the real release: a 0.3.1 build updated itself to 0.4.0.
+   INCIDENT: my second check ran the released 0.4.0 (no update command) without HOME
+   isolation; it served :7080 on the user's real data for <3 min, read only. Every manual
+   binary run now gets HOME=<scratch> and -keychain=false.
 Later (not yet agreed): open a file from the command line, e.g. `nexusql ./app.db`; it fits
 how developers work and handles relative paths without a dialog.
 
