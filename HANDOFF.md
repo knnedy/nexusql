@@ -1105,6 +1105,10 @@ TRIMMED web tests (user, 2026-12-01: "many are not needed"): 8 e2e cut where uni
 cover the logic (unique-key edge, focus fade, copy-path hint, console types/misspelt, column fit,
 rows-per-page URL, projects db filter URL, ? shortcut list), password-note unit test, and the
 150-table layout variants (30 and 400 remain).
+RELEASE v0.4.0 (user, 2026-12-02): dependency updates on chore/dependency-updates, then release
+notes and tag. Last release v0.3.1 (2026-09-14).
+ 1 DONE Go: gofakeit 7.18.11, go-sql-driver/mysql 1.11.0, modernc sqlite 1.64.0 (unit +
+   integration on all three databases pass).
 Later (not yet agreed): open a file from the command line, e.g. `nexusql ./app.db`; it fits
 how developers work and handles relative paths without a dialog.
 
