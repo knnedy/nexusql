@@ -1090,6 +1090,11 @@ PINNED FOR LATER STAGES (user, 2026-12-01):
    writes next-env.d.ts).
    export -> MySQL TypeORM limit now drops Field.Range with the CHECKs (TypeORM makes no CHECKs on
    MySQL; Range, added for the seeder, is read from them). Reproduced and fixed locally.
+   Windows/macOS (gh now signed in; `gh run view <id> --log-failed`): golden files came out CRLF
+   (.gitattributes testdata eol=lf); deleted-open-file test skips on Windows; macOS hung 10 min
+   in keychain Set (locked login keychain prompts) -> CI makes an unlocked ci.keychain.
+   Still to do: Windows rename over a file another process reads (Access is denied) -> retry;
+   keychain calls need a timeout so a locked keychain cannot hang a save.
 TRIMMED web tests (user, 2026-12-01: "many are not needed"): 8 e2e cut where unit tests already
 cover the logic (unique-key edge, focus fade, copy-path hint, console types/misspelt, column fit,
 rows-per-page URL, projects db filter URL, ? shortcut list), password-note unit test, and the

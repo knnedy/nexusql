@@ -33,6 +33,13 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+      # The runner's login keychain is locked and would prompt; use an unlocked throwaway one.
+      - if: runner.os == 'macOS'
+        run: |
+          security create-keychain -p ci ci.keychain
+          security default-keychain -s ci.keychain
+          security unlock-keychain -p ci ci.keychain
+          security set-keychain-settings ci.keychain
       - run: go test ./internal/db/sqlite/ ./internal/projects/ ./internal/sample/
         env:
           NEXUSQL_KEYCHAIN_TEST: "1"

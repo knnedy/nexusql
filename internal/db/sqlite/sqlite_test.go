@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -393,6 +394,9 @@ func TestOpensOnlyExistingFilesUnlessAskedToCreate(t *testing.T) {
 }
 
 func TestReconnectingNeverRecreatesADeletedFile(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows does not let a file be deleted while it is open")
+	}
 	ctx := context.Background()
 	uri := dbtest.SQLiteFile(t, "gone.db")
 	path := strings.TrimPrefix(uri, "sqlite://")
