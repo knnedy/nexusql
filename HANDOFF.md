@@ -1137,6 +1137,7 @@ UPDATE + UNINSTALL (user, 2026-12-02; branch feat/update-uninstall; ships as v0.
    access -> prints "sudo rm <path>" (Windows: del from an admin terminal). -h lists both.
  3 DONE README: Windows zip, Updating, manual install with versioned archive names (the old
    latest/download links 404'd), checksum example, Uninstalling via the command; install.sh tip.
+ 4 DONE docs/releases/v0.4.1.md. Next: merge, push, CI, tag v0.4.1 (user's call).
 Later (not yet agreed): open a file from the command line, e.g. `nexusql ./app.db`; it fits
 how developers work and handles relative paths without a dialog.
 
