@@ -89,6 +89,7 @@ func TestConformance(t *testing.T) {
 					want.Tables[i].Checks = nil
 				}
 				dbtest.EachField(want, func(_ *db.Table, f *db.Field) {
+					f.Range = nil // read from the CHECKs TypeORM leaves out on MySQL
 					if f.NativeType == "tinyint(1)" {
 						f.NativeType, f.Type = "tinyint", db.FieldTypeSmallint
 					}

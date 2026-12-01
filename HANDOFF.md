@@ -1088,6 +1088,8 @@ PINNED FOR LATER STAGES (user, 2026-12-01):
    (go test) fail; their logs need gh auth.
    FIX on fix/ci: web -> `pnpm exec next typegen` step before typecheck (CI only; locally next dev
    writes next-env.d.ts).
+   export -> MySQL TypeORM limit now drops Field.Range with the CHECKs (TypeORM makes no CHECKs on
+   MySQL; Range, added for the seeder, is read from them). Reproduced and fixed locally.
 TRIMMED web tests (user, 2026-12-01: "many are not needed"): 8 e2e cut where unit tests already
 cover the logic (unique-key edge, focus fade, copy-path hint, console types/misspelt, column fit,
 rows-per-page URL, projects db filter URL, ? shortcut list), password-note unit test, and the
