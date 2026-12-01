@@ -37,9 +37,11 @@ jobs:
       - if: runner.os == 'macOS'
         run: |
           security create-keychain -p ci ci.keychain
+          security list-keychains -d user -s ci.keychain
           security default-keychain -s ci.keychain
+          security set-keychain-settings -t 3600 ci.keychain
           security unlock-keychain -p ci ci.keychain
-          security set-keychain-settings ci.keychain
+          security show-keychain-info ci.keychain
       - run: go test ./internal/db/sqlite/ ./internal/projects/ ./internal/sample/
         env:
           NEXUSQL_KEYCHAIN_TEST: "1"
