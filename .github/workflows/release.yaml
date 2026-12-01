@@ -25,11 +25,17 @@ jobs:
         uses: pnpm/action-setup@v6
         with:
           package_json_file: web/package.json
+      # docs/releases/<tag>.md, when there is one, goes above the generated changelog.
+      - name: release notes
+        id: notes
+        run: |
+          f="docs/releases/${GITHUB_REF_NAME}.md"
+          if [ -f "$f" ]; then echo "args=--release-header=$f" >> "$GITHUB_OUTPUT"; fi
       - name: run goreleaser
         uses: goreleaser/goreleaser-action@v7
         with:
           distribution: goreleaser
           version: "~> v2"
-          args: release --clean
+          args: release --clean ${{ steps.notes.outputs.args }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1112,6 +1112,9 @@ notes and tag. Last release v0.3.1 (2026-09-14).
  2 DONE web (minor/patch): react-query 5.108.4, xyflow 13.0.3, elkjs 0.12.2, lucide 1.84,
    playwright 1.65.1, vitest 5.1.2, user-event 14.6.13, types; pnpm 12.25.1. Held back:
    html-to-image 1.11.11 (exact), @types/node ^22, jest-dom 8 and eslint 10 (majors).
+ 3 DONE notes: docs/releases/v0.4.0.md (written for people; keychain move + downgrade first).
+   release.yaml passes docs/releases/<tag>.md as goreleaser --release-header when it exists;
+   goreleaser's commit changelog stays below it. Next: merge, push, tag v0.4.0 (user's call).
 Later (not yet agreed): open a file from the command line, e.g. `nexusql ./app.db`; it fits
 how developers work and handles relative paths without a dialog.
 
