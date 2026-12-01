@@ -45,6 +45,9 @@ func (k *fakeKeychain) Set(id, v string) error {
 }
 
 func (k *fakeKeychain) Delete(id string) error {
+	if k.down {
+		return errors.New("no secret service")
+	}
 	if _, ok := k.m[id]; !ok {
 		return projects.ErrNoSecret
 	}

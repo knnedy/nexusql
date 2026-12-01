@@ -78,8 +78,18 @@ func printBanner(cfg config.Config) {
 }
 
 func main() {
-	if len(os.Args) > 1 && os.Args[1] == "update" {
-		os.Exit(runUpdate(context.Background(), os.Stdout, selfupdate.GitHub()))
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "update":
+			os.Exit(runUpdate(context.Background(), os.Stdout, selfupdate.GitHub()))
+		case "uninstall":
+			exe, err := executable()
+			if err != nil {
+				log.Fatal(err)
+			}
+			os.Exit(runUninstall(uninstaller{in: os.Stdin, out: os.Stdout, exe: exe,
+				secrets: projects.Keychain(), removeExe: removeExe, underSudo: underSudo()}))
+		}
 	}
 	if exe, err := executable(); err == nil {
 		selfupdate.Cleanup(exe)
@@ -92,10 +102,16 @@ func main() {
 	queryTimeout := flag.Duration("query-timeout", studio.DefaultQueryTimeout, "longest a single database statement may run")
 	useKeychain := flag.Bool("keychain", true, "keep saved passwords in the OS keychain; false keeps them in projects.json")
 	showVersion := flag.Bool("version", false, "print version and exit")
+	flag.Usage = func() {
+		fmt.Fprint(flag.CommandLine.Output(), "Usage: nexusql [flags]   start the studio\n"+
+			"       nexusql update    replace this binary with the latest release\n"+
+			"       nexusql uninstall remove NexusQL, and your saved projects if you say so\n\nFlags:\n")
+		flag.PrintDefaults()
+	}
 	flag.Parse()
 	// A word the server does not know must not start it: `nexusql udpate` would otherwise run.
 	if flag.NArg() > 0 {
-		fmt.Fprintf(os.Stderr, "nexusql: unknown command %q (commands: update)\n", flag.Arg(0))
+		fmt.Fprintf(os.Stderr, "nexusql: unknown command %q (commands: update, uninstall)\n", flag.Arg(0))
 		os.Exit(2)
 	}
 

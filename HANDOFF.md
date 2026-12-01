@@ -1129,6 +1129,12 @@ UPDATE + UNINSTALL (user, 2026-12-02; branch feat/update-uninstall; ships as v0.
    isolation; it served :7080 on the user's real data for <3 min, read only. Every manual
    binary run now gets HOME=<scratch> and -keychain=false.
    + test: an update into a folder it cannot write reports ErrNeedsAdmin, binary unchanged.
+ 2 DONE `nexusql uninstall` (cmd/nexusql/uninstall.go): asks before deleting data (default
+   keep); projects.RemoveAll deletes each project's keychain entry, then ~/.nexusql; a
+   refusing keychain stops it and keeps folder + binary (IDs needed to find the entries).
+   Refuses under sudo (HOME and keychain would be root's). Binary: os.Remove; Windows renames
+   to .old and a detached cmd deletes it after exit (untested, no Windows here). No write
+   access -> prints "sudo rm <path>" (Windows: del from an admin terminal). -h lists both.
 Later (not yet agreed): open a file from the command line, e.g. `nexusql ./app.db`; it fits
 how developers work and handles relative paths without a dialog.
 
