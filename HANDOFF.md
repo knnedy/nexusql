@@ -1137,7 +1137,14 @@ UPDATE + UNINSTALL (user, 2026-12-02; branch feat/update-uninstall; ships as v0.
    access -> prints "sudo rm <path>" (Windows: del from an admin terminal). -h lists both.
  3 DONE README: Windows zip, Updating, manual install with versioned archive names (the old
    latest/download links 404'd), checksum example, Uninstalling via the command; install.sh tip.
- 4 DONE docs/releases/v0.4.1.md. Next: merge, push, CI, tag v0.4.1 (user's call).
+ 4 DONE docs/releases/v0.4.1.md.
+RELEASED v0.4.1 2026-12-02 (tag on 04f36db; first fully green CI on main, macOS included).
+Released linux_amd64 verified in a scratch HOME: checksum OK, update says latest, unknown word
+exits 2, uninstall (keep data) removes the binary. Merged branches left: chore/dependency-updates,
+feat/update-uninstall (delete only when asked).
+User installed 0.4.1 with install.sh: fine, but "run \033[…mnexusql\033[0m to start" printed raw
+codes (old bug: info/success used %s). Fixed with %b on fix/install-colors; install.sh is fetched
+from main, so it reaches users on push, no release needed.
 Later (not yet agreed): open a file from the command line, e.g. `nexusql ./app.db`; it fits
 how developers work and handles relative paths without a dialog.
 

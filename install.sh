@@ -11,9 +11,10 @@ CORAL='\033[38;2;216;90;48m'
 DIM='\033[2m'
 RESET='\033[0m'
 
-info()    { printf "${TEAL}  ➜${RESET}  %s\n" "$1"; }
-success() { printf "${TEAL}  ✓${RESET}  %s\n" "$1"; }
-error()   { printf "${CORAL}  ✗${RESET}  %s\n" "$1"; exit 1; }
+# %b, not %s: messages may carry the colors above.
+info()    { printf "${TEAL}  ➜${RESET}  %b\n" "$1"; }
+success() { printf "${TEAL}  ✓${RESET}  %b\n" "$1"; }
+error()   { printf "${CORAL}  ✗${RESET}  %b\n" "$1"; exit 1; }
 
 printf "\n  ${TEAL}NexusQL${RESET} installer\n\n"
 
