@@ -15,7 +15,7 @@ export const audit_log = mysqlTable('audit_log', {
 export const categories = mysqlTable('categories', {
   id: int('id').autoincrement().primaryKey(),
   parent_id: int('parent_id').references((): AnyMySqlColumn => categories.id),
-  slug: varchar('slug', { length: 40 }).notNull(),
+  slug: varchar('slug', { length: 40 }).notNull(), // COLLATE utf8mb4_bin in the database
 }, (t) => [
   unique().on(t.parent_id, t.slug),
 ]);

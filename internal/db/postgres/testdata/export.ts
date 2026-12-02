@@ -14,7 +14,7 @@ export const audit_log = pgTable('audit_log', {
 export const categories = pgTable('categories', {
   id: serial('id').primaryKey(),
   parent_id: integer('parent_id').references((): AnyPgColumn => categories.id),
-  slug: varchar('slug', { length: 40 }).notNull(),
+  slug: varchar('slug', { length: 40 }).notNull(), // COLLATE "C" in the database
 }, (t) => [
   unique().on(t.parent_id, t.slug),
 ]);

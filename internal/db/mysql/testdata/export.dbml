@@ -14,7 +14,7 @@ Table audit_log {
 Table categories {
   id int [pk, increment]
   parent_id int
-  slug varchar(40) [not null]
+  slug varchar(40) [not null, note: 'COLLATE utf8mb4_bin']
 
   Indexes {
     (parent_id, slug) [unique]

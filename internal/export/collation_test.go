@@ -32,3 +32,24 @@ func TestCollationNamesAreQuotedOnlyWhenNeeded(t *testing.T) {
 		}
 	}
 }
+
+// Formats without collations keep one as a comment on the column.
+func TestFormatsWithoutCollationsNoteThem(t *testing.T) {
+	ex, err := db.ExporterFor(db.ProviderKindMySQL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := export.Build(&db.Schema{Tables: []db.Table{{Name: "sorted", Fields: []db.Field{
+		{Name: "id", Type: db.FieldTypeInteger, NativeType: "int", IsPrimaryKey: true},
+		{Name: "code", Type: db.FieldTypeVarchar, NativeType: "varchar(20)", Nullable: true, Collation: "utf8mb4_bin"},
+	}}}}, ex)
+	for _, c := range []struct{ format, got, suffix string }{
+		{"Prisma", line(export.Prisma(m), "code "), " // COLLATE utf8mb4_bin in the database"},
+		{"Drizzle", line(export.Drizzle(m), "code:"), ", // COLLATE utf8mb4_bin in the database"},
+		{"DBML", line(export.DBML(m), "code "), "[note: 'COLLATE utf8mb4_bin']"},
+	} {
+		if !strings.HasSuffix(c.got, c.suffix) {
+			t.Errorf("%s: %q, want it to end %q", c.format, c.got, c.suffix)
+		}
+	}
+}

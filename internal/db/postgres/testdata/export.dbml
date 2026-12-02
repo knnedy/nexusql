@@ -14,7 +14,7 @@ Table audit_log {
 Table categories {
   id integer [pk, increment]
   parent_id integer
-  slug "character varying(40)" [not null]
+  slug "character varying(40)" [not null, note: 'COLLATE "C"']
 
   Indexes {
     (parent_id, slug) [unique]

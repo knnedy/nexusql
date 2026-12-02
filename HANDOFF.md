@@ -1325,7 +1325,8 @@ DDL FIDELITY (user chose it 2026-12-02, branch feat/ddl-fidelity). Plan: 1 gener
  4g TypeORM collation: (done). SQLAlchemy: collation= inside the type call (done).
  GORM: COLLATE in the type: tag (done); uncollated() removed.
  sqlWriter.collation: bare when ^[a-z_][a-z0-9_]*$ (MySQL's form), else quoted (PG "C").
- NEXT: Prisma/Drizzle trailing // comment, DBML note, Structure.
+ Prisma/Drizzle: trailing // COLLATE x in the database; DBML: note line (export.collation(m, name)
+ gives the SQL form). Kysely: nothing. NEXT: Structure shows the collation.
 
 ## Stage 2 backlog (found during Stage 1, not yet fixed)
 

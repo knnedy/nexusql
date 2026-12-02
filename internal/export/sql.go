@@ -161,6 +161,11 @@ func (w sqlWriter) collation(name string) string {
 	return w.q(name)
 }
 
+// collation is how m's dialect writes a collation name.
+func collation(m *Model, name string) string {
+	return sqlWriter{m: m, d: m.Dialect.SQL()}.collation(name)
+}
+
 var bareCollation = regexp.MustCompile(`^[a-z_][a-z0-9_]*$`)
 
 // str quotes s as a string literal of the dialect.

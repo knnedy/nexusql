@@ -126,6 +126,9 @@ func dbmlSettings(m *Model, t *Table, f *Field) string {
 	if f.OnUpdate != "" {
 		note = append(note, "ON UPDATE "+oneLine(f.OnUpdate))
 	}
+	if f.Collation != "" {
+		note = append(note, "COLLATE "+collation(m, f.Collation))
+	}
 	if len(note) > 0 {
 		s = append(s, "note: "+dbmlString(strings.Join(note, "\n")))
 	}

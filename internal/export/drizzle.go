@@ -221,13 +221,20 @@ func (z *drizzle) table(b *strings.Builder, t *Table, calls map[*Field]string) {
 			}
 			col += ")"
 		}
-		var note string // Drizzle has ON UPDATE only as a timestamp's onUpdateNow()
+		var notes []string // Drizzle has ON UPDATE only as a timestamp's onUpdateNow(), and no collations
 		switch {
 		case f.OnUpdate == "":
 		case strings.HasPrefix(calls[f], "timestamp(") && strings.HasPrefix(strings.ToUpper(f.OnUpdate), "CURRENT_TIMESTAMP"):
 			col += ".onUpdateNow()"
 		default:
-			note = " // the database sets it to " + oneLine(f.OnUpdate) + " on every update"
+			notes = append(notes, "the database sets it to "+oneLine(f.OnUpdate)+" on every update")
+		}
+		if f.Collation != "" {
+			notes = append(notes, "COLLATE "+collation(z.m, f.Collation)+" in the database")
+		}
+		note := ""
+		if len(notes) > 0 {
+			note = " // " + strings.Join(notes, "; ")
 		}
 		if r := single[f]; r != nil {
 			z.imports[z.d.AnyColumn] = true

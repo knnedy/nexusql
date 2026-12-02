@@ -125,6 +125,9 @@ func prismaField(m *Model, t *Table, f *Field) []string {
 	if native != "" {
 		attrs = append(attrs, native)
 	}
+	if f.Collation != "" { // Prisma has no column collations
+		attrs = append(attrs, "// COLLATE "+collation(m, f.Collation)+" in the database")
+	}
 	// Prisma keys are required; SQLite lets non-rowid key columns hold NULL.
 	return []string{f.Ident, scalar + optional(f.Nullable && !f.IsPrimaryKey), strings.Join(attrs, " ")}
 }
