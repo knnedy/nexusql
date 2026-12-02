@@ -188,6 +188,9 @@ func (g *gormWriter) tag(t *Table, f *Field) string {
 		typ += " "
 	}
 	// AutoMigrate writes the type as given; -> keeps GORM from writing the column.
+	if f.Collation != "" {
+		typ = strings.TrimSpace(typ) + " COLLATE " + sqlWriter{m: g.m, d: g.m.Dialect.SQL()}.q(f.Collation)
+	}
 	if gen := f.Generated; gen != nil {
 		typ = strings.TrimSpace(typ) + " " + generatedClause(gen)
 	}

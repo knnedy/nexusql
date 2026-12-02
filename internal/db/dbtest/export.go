@@ -59,12 +59,6 @@ func declared(s *db.Schema, keep func(db.Index) bool) *db.Schema {
 	return s
 }
 
-// uncollated drops s's column collations, for a format that cannot declare them.
-func uncollated(s *db.Schema) *db.Schema {
-	EachField(s, func(_ *db.Table, f *db.Field) { f.Collation = "" })
-	return s
-}
-
 // ClearCheckNames blanks CHECK names in each schema, for tools that make them up.
 func ClearCheckNames(schemas ...*db.Schema) {
 	for _, s := range schemas {
@@ -214,7 +208,7 @@ func testExport(t *testing.T, h Harness) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want, got := uncollated(declared(comparable(schema, dialect), gormIndexes)), comparable(again, dialect)
+		want, got := declared(comparable(schema, dialect), gormIndexes), comparable(again, dialect)
 		// GORM names foreign keys itself (fk_<owner>_<field>), with no tag to set them,
 		// and reads a CHECK name other than [\w-]+ as expression: it becomes chk_<table>_<field>.
 		for _, s := range []*db.Schema{want, got} {
