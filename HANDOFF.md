@@ -1147,6 +1147,16 @@ codes (old bug: info/success used %s). Fixed with %b on fix/install-colors; inst
 from main, so it reaches users on push, no release needed.
 README: release badge (shields.io, reads the latest GitHub release, never goes stale) and CI badge
 at the top (user asked for the version number in the README, 2026-12-02).
+OPEN A FILE (user chose it 2026-12-02, branch feat/open-file): `nexusql ./app.db [flags]`.
+ studio.OpenFile: abs path -> sample.URI; reuses the file's project, else saves one named after
+ the file ("app", "app 2" when taken); missing file is an error, never created. server.OpenFile
+ wraps it; main: isFileArg (separator, .db/.sqlite/.sqlite3/.db3, or an existing file; else
+ "unknown command"), flags after the file reparsed, one file only, openError words a missing
+ file + "beside it:" names. Link /?open=<id> (studioLink keeps ?token first); openBrowser waits
+ for the port, then xdg-open/open/rundll32; -browser=false turns it off (tests use it).
+ Web: useOpenFromLink(id, projects, connect.mutate) in ConnectView (errors use ConnectFailure);
+ app/page.tsx wraps the view in Suspense. e2e "a link naming a saved project opens it".
+ Verified with the built binary + headless Chromium. Not tested: auto-open on a real desktop.
 Later (not yet agreed): open a file from the command line, e.g. `nexusql ./app.db`; it fits
 how developers work and handles relative paths without a dialog.
 

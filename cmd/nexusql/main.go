@@ -34,7 +34,7 @@ const wordmark = `
 ██║ ╚████║███████╗██╔╝ ██╗╚██████╔╝███████║╚██████╔╝███████╗
 ╚═╝  ╚═══╝╚══════╝╚═╝  ╚═╝ ╚═════╝ ╚══════╝ ╚══▀▀═╝ ╚══════╝`
 
-func printBanner(cfg config.Config) {
+func printBanner(cfg config.Config, link string) {
 	teal := lipgloss.Color("#5DCAA5")
 	coral := lipgloss.Color("#D85A30")
 	textPrimary := lipgloss.Color("#F0EFEA")
@@ -48,10 +48,6 @@ func printBanner(cfg config.Config) {
 	tagline := lipgloss.NewStyle().Foreground(textSecondary).
 		Render("local-first SQL data studio")
 
-	link := "http://" + cfg.Addr() + "/"
-	if cfg.Token != "" {
-		link += "?token=" + cfg.Token
-	}
 	url := lipgloss.NewStyle().Bold(true).Foreground(textPrimary).Render(link)
 
 	mode := "production"
@@ -101,18 +97,29 @@ func main() {
 	sqliteDir := flag.String("sqlite-dir", "", "only open SQLite files in this directory (needed for SQLite when exposed)")
 	queryTimeout := flag.Duration("query-timeout", studio.DefaultQueryTimeout, "longest a single database statement may run")
 	useKeychain := flag.Bool("keychain", true, "keep saved passwords in the OS keychain; false keeps them in projects.json")
+	browser := flag.Bool("browser", true, "open the browser on the file given to open")
 	showVersion := flag.Bool("version", false, "print version and exit")
 	flag.Usage = func() {
 		fmt.Fprint(flag.CommandLine.Output(), "Usage: nexusql [flags]   start the studio\n"+
+			"       nexusql ./app.db  start it on a SQLite file (flags may follow the file)\n"+
 			"       nexusql update    replace this binary with the latest release\n"+
 			"       nexusql uninstall remove NexusQL, and your saved projects if you say so\n\nFlags:\n")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
 	// A word the server does not know must not start it: `nexusql udpate` would otherwise run.
+	var file string
 	if flag.NArg() > 0 {
-		fmt.Fprintf(os.Stderr, "nexusql: unknown command %q (commands: update, uninstall)\n", flag.Arg(0))
-		os.Exit(2)
+		if !isFileArg(flag.Arg(0)) {
+			fmt.Fprintf(os.Stderr, "nexusql: unknown command %q (commands: update, uninstall, or a SQLite file to open)\n", flag.Arg(0))
+			os.Exit(2)
+		}
+		file = flag.Arg(0)
+		_ = flag.CommandLine.Parse(flag.Args()[1:]) // flags after the file; bad ones exit
+		if flag.NArg() > 0 {
+			fmt.Fprintln(os.Stderr, "nexusql: open one file at a time")
+			os.Exit(2)
+		}
 	}
 
 	if *showVersion {
@@ -149,7 +156,18 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	printBanner(cfg)
+	var open string
+	if file != "" {
+		if open, err = srv.OpenFile(ctx, file); err != nil {
+			fmt.Fprintln(os.Stderr, "nexusql:", openError(file, err))
+			os.Exit(1)
+		}
+	}
+	link := studioLink(cfg.Addr(), cfg.Token, open)
+	printBanner(cfg, link)
+	if file != "" && *browser {
+		go openBrowser(cfg.Addr(), link)
+	}
 	if err := server.Run(ctx, srv); err != nil {
 		log.Fatalf("server error: %v", err)
 	}

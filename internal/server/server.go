@@ -36,13 +36,21 @@ type Options struct {
 type Server struct {
 	*http.Server
 	session *session.Store
+	studio  *studio.Service
+}
+
+// OpenFile connects to the SQLite file at path before serving and returns its project's ID.
+func (s *Server) OpenFile(ctx context.Context, path string) (string, error) {
+	res, err := s.studio.OpenFile(ctx, path)
+	return res.ProjectID, err
 }
 
 // New builds the server: the JSON API under /api, the embedded UI everywhere else.
 func New(o Options) *Server {
 	r := chi.NewRouter()
 	r.Use(guard(o))
-	r.Mount("/api", api.Router(studio.New(o.Session, o.Projects, studio.Config{QueryTimeout: o.QueryTimeout, Files: o.Files, SampleDir: o.SampleDir}), api.Config{IsDev: o.IsDev, Version: o.Version}))
+	svc := studio.New(o.Session, o.Projects, studio.Config{QueryTimeout: o.QueryTimeout, Files: o.Files, SampleDir: o.SampleDir})
+	r.Mount("/api", api.Router(svc, api.Config{IsDev: o.IsDev, Version: o.Version}))
 	r.Handle("/*", ui.Handler())
 
 	queryTimeout := o.QueryTimeout
@@ -57,7 +65,7 @@ func New(o Options) *Server {
 		WriteTimeout: queryTimeout + 15*time.Second,
 		IdleTimeout:  60 * time.Second,
 	}
-	return &Server{Server: srv, session: o.Session}
+	return &Server{Server: srv, session: o.Session, studio: svc}
 }
 
 // Run serves until ctx is cancelled, then shuts down gracefully.

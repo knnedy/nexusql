@@ -60,7 +60,14 @@ It downloads the latest release, checks it against the release's checksums and r
 ## Usage
 
 ```
-Usage of nexusql:
+Usage: nexusql [flags]   start the studio
+       nexusql ./app.db  start it on a SQLite file (flags may follow the file)
+       nexusql update    replace this binary with the latest release
+       nexusql uninstall remove NexusQL, and your saved projects if you say so
+
+Flags:
+  -browser
+    	open the browser on the file given to open (default true)
   -expose
     	allow a non-loopback -host; requires an access token
   -host string
@@ -82,6 +89,9 @@ Usage of nexusql:
 ```bash
 # run with defaults
 nexusql
+
+# open a SQLite file: saves it as a project and opens the browser on it
+nexusql ./app.db
 
 # run on a custom port
 nexusql -port 9090

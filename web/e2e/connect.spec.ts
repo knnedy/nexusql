@@ -116,3 +116,15 @@ test("a missing file lists the databases beside it, and one click opens the righ
   await expect(page).toHaveURL(/\/studio/);
   await expect(page.getByText("found_it", { exact: true }).first()).toBeVisible();
 });
+
+test("a link naming a saved project opens it, as `nexusql ./app.db` prints", async ({ page, browser }) => {
+  await connectSqlite(page, "CREATE TABLE pets (id INTEGER PRIMARY KEY)");
+  const { projects } = await (await page.request.get("/api/projects")).json();
+  const newest = projects.sort((a: { createdAt: string }, b: { createdAt: string }) => b.createdAt.localeCompare(a.createdAt))[0];
+
+  const fresh = await browser.newPage(); // its own tab: no session yet
+  await fresh.goto(`/?open=${newest.id}`);
+  await expect(fresh).toHaveURL(/\/studio/);
+  await expect(fresh.getByRole("complementary", { name: "Tables" }).getByRole("button", { name: /^pets/ })).toBeVisible();
+  await fresh.close();
+});

@@ -1,0 +1,86 @@
+package main
+
+import (
+	"errors"
+	"net"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"time"
+
+	"github.com/knnedy/nexusql/internal/db"
+)
+
+// isFileArg reports whether a word after nexusql names a SQLite file rather than a command.
+func isFileArg(arg string) bool {
+	if arg == "" {
+		return false
+	}
+	if strings.ContainsAny(arg, `/\`) {
+		return true
+	}
+	switch strings.ToLower(filepath.Ext(arg)) {
+	case ".db", ".sqlite", ".sqlite3", ".db3":
+		return true
+	}
+	info, err := os.Stat(arg)
+	return err == nil && !info.IsDir()
+}
+
+// studioLink is the address to open, with the access token and the project to open, if any.
+func studioLink(addr, token, open string) string {
+	var q []string
+	if token != "" {
+		q = append(q, "token="+url.QueryEscape(token))
+	}
+	if open != "" {
+		q = append(q, "open="+url.QueryEscape(open))
+	}
+	link := "http://" + addr + "/"
+	if len(q) > 0 {
+		link += "?" + strings.Join(q, "&")
+	}
+	return link
+}
+
+// openBrowser opens link once addr accepts connections; it gives up quietly.
+func openBrowser(addr, link string) {
+	for range 50 {
+		if c, err := net.DialTimeout("tcp", addr, 100*time.Millisecond); err == nil {
+			c.Close()
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	var cmd *exec.Cmd
+	switch runtime.GOOS {
+	case "darwin":
+		cmd = exec.Command("open", link)
+	case "windows":
+		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", link)
+	default:
+		cmd = exec.Command("xdg-open", link)
+	}
+	_ = cmd.Start()
+}
+
+// openError words a failure to open the file given on the command line; a missing file
+// names the databases beside it, as the connect page does.
+func openError(file string, err error) string {
+	var ce *db.ConnectError
+	if !errors.As(err, &ce) || ce.Reason != db.ReasonNoFile {
+		return err.Error()
+	}
+	abs, aerr := filepath.Abs(file)
+	if aerr != nil {
+		abs = file
+	}
+	msg := "no SQLite database at " + abs
+	if len(ce.Nearby) > 0 {
+		msg += "\n  beside it: " + strings.Join(ce.Nearby, ", ")
+	}
+	return msg
+}

@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   ArrowRight,
   File as FileIcon,
@@ -38,6 +39,7 @@ import { ProviderMark } from "@/shared/ui/provider-mark";
 import { TooltipProvider } from "@/shared/ui/tooltip";
 import { SampleCard, SampleLink } from "./_components/sample-card";
 import { useConnect } from "./hooks/use-connect";
+import { useOpenFromLink } from "./hooks/use-open-from-link";
 import {
   explainConnectError,
   pathBeside,
@@ -281,6 +283,8 @@ export default function ConnectView() {
   const uriRef = useRef<HTMLInputElement>(null);
   const connect = useConnect();
   const { data, isLoading } = useProjects();
+  // `nexusql ./app.db` opens the browser on /?open=<project id>.
+  useOpenFromLink(useSearchParams().get("open"), data?.projects, connect.mutate);
   const projects = data?.projects ?? [];
   const recent = [...projects]
     .sort((a, b) => Date.parse(b.lastOpenedAt) - Date.parse(a.lastOpenedAt))
