@@ -8,8 +8,8 @@ import (
 	"github.com/knnedy/nexusql/internal/export"
 )
 
-// @dbml/core reads a backslash in '...' as itself but in '''...''' as an escape, and only the
-// latter holds a newline; checked against @dbml/core 11.1.0.
+// @dbml/core reads a backslash in single quotes as itself but in triple quotes as an escape,
+// and only triple quotes hold a newline; checked against @dbml/core 11.1.0.
 func TestDBMLStringsKeepBackslashes(t *testing.T) {
 	ex, err := db.ExporterFor(db.ProviderKindSQLite)
 	if err != nil {

@@ -1297,6 +1297,7 @@ DDL FIDELITY (user chose it 2026-12-02, branch feat/ddl-fidelity). Plan: 1 gener
  DBML: comment in the column note, then the generated clause (one note per column).
  Drizzle + Kysely: JSDoc above the column (jsDoc in kysely.go, */ escaped; Drizzle has no
  comment API). Mermaid left as is. NEXT 3d: Structure shows the comment under the column name.
+ NOTE gofmt turns '' in a doc comment into a curly quote: write "triple quotes", not the quotes.
 
 ## Stage 2 backlog (found during Stage 1, not yet fixed)
 
