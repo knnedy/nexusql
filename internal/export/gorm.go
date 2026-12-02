@@ -106,7 +106,8 @@ func (g *gormWriter) name() {
 }
 
 func (g *gormWriter) table(b *strings.Builder, t *Table) {
-	fmt.Fprintf(b, "\ntype %s struct {\n", g.structs[t])
+	b.WriteString("\n" + indexNote(g.m, t, "//", "GORM", Index.Plain))
+	fmt.Fprintf(b, "type %s struct {\n", g.structs[t])
 	for _, f := range t.Fields {
 		fmt.Fprintf(b, "\t%s %s %s\n", g.fields[f], g.goType(f), gormTag(g.tag(t, f)))
 	}
@@ -197,7 +198,7 @@ func (g *gormWriter) tag(t *Table, f *Field) string {
 		}
 	}
 	for _, ix := range t.Indexes {
-		if i := slices.Index(ix.Fields, f); i >= 0 {
+		if i := slices.Index(ix.Fields, f); i >= 0 && ix.Plain() {
 			parts = append(parts, fmt.Sprintf("index:%s,priority:%d", gormEscape(ix.Name), i+1))
 		}
 	}

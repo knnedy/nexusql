@@ -80,7 +80,10 @@ CREATE TABLE "users" (
 );
 
 CREATE INDEX "by_author" ON "posts" ("author_id", "published_on");
+CREATE UNIQUE INDEX "posts_live_title" ON "posts" ("title") WHERE published_on IS NOT NULL;
+CREATE INDEX "posts_recent" ON "posts" ("published_on" DESC, "id");
 CREATE INDEX "posts_title_idx" ON "posts" ("title");
+CREATE UNIQUE INDEX "posts_title_lower" ON "posts" ((lower(title::text)));
 ALTER TABLE "categories" ADD CONSTRAINT "categories_parent_id_fkey" FOREIGN KEY ("parent_id") REFERENCES "categories" ("id");
 ALTER TABLE "invites" ADD CONSTRAINT "invites_email_fkey" FOREIGN KEY ("email") REFERENCES "users" ("email") ON DELETE SET NULL;
 ALTER TABLE "offices" ADD CONSTRAINT "offices_country_code_fkey" FOREIGN KEY ("country", "code") REFERENCES "regions" ("country", "code") ON DELETE CASCADE ON UPDATE CASCADE;

@@ -49,6 +49,9 @@ export const post_tags = mysqlTable('post_tags', {
   index('tag_code').on(t.tag_code),
 ]);
 
+// Drizzle cannot declare these indexes; add them in a migration:
+// CREATE INDEX `posts_recent` ON `posts` (`published_on` DESC, `id`);
+// CREATE UNIQUE INDEX `posts_title_lower` ON `posts` ((lower(`title`)));
 export const posts = mysqlTable('posts', {
   id: bigint('id', { mode: 'bigint' }).autoincrement().primaryKey(),
   author_id: int('author_id').notNull().references((): AnyMySqlColumn => users.id),

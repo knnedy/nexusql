@@ -1173,7 +1173,16 @@ INDEX SHAPES (user chose it 2026-12-02, branch feat/index-shapes; unsupported sh
  ("(created_at DESC, id)", "(lower(email))", "(email) WHERE …"; isCall leaves one function call
  unwrapped), kind UNIQUE for unique ones; columnRules marks "indexed" by parts[0].column.
  Checked on a built binary (Structure view, scratch accounts.db).
- NEXT: step 3 exports (SQL DDL native per dialect, ORMs where they can, else a comment with the SQL).
+ Step 3a exports: export.Index gains Parts/Unique/Where (+ Plain; Unique implies WHERE or an
+ expression, so Plain ignores it). SQL DDL writes every shape (expression keys in parens);
+ IndexSQL + indexNote: every other format writes a non-plain index as "<format> cannot declare
+ this index; add it in a migration:" + the SQL, above the table. Export fixtures (all 3 dialects)
+ gained posts_recent (DESC), posts_title_lower (unique lower(title)), posts_live_title (partial,
+ not MySQL). dbtest typeormIndexes/sqlalchemyIndexes/gormIndexes = what each ORM declares;
+ declared() drops the rest from the round trip's want (deepTables now clones Indexes).
+ make export-check green. NEXT: native forms where the tool has one (Prisma sort: Desc;
+ Drizzle .desc()/sql``/.where/uniqueIndex; SQLAlchemy text()/desc()/<dialect>_where; GORM
+ sort:desc/where/unique; TypeORM unique+where; DBML expressions in backticks), one commit each.
 Later (not yet agreed): open a file from the command line, e.g. `nexusql ./app.db`; it fits
 how developers work and handles relative paths without a dialog.
 

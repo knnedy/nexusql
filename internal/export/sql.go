@@ -120,9 +120,36 @@ func (w sqlWriter) create(t *Table) string {
 func (w sqlWriter) indexes(t *Table) []string {
 	var out []string
 	for _, ix := range t.Indexes {
-		out = append(out, fmt.Sprintf("CREATE INDEX %s ON %s (%s);", w.q(ix.Name), w.q(t.Name), w.cols(ix.Fields)))
+		out = append(out, w.index(t, ix))
 	}
 	return out
+}
+
+// IndexSQL is the CREATE INDEX for ix on t, for formats that cannot declare its shape.
+func IndexSQL(m *Model, t *Table, ix Index) string {
+	return sqlWriter{m: m, d: m.Dialect.SQL()}.index(t, ix)
+}
+
+func (w sqlWriter) index(t *Table, ix Index) string {
+	keys := make([]string, len(ix.Parts))
+	for i, p := range ix.Parts {
+		keys[i] = "(" + p.Expr + ")" // an expression key needs its own parentheses
+		if p.Field != nil {
+			keys[i] = w.q(p.Field.Name)
+		}
+		if p.Desc {
+			keys[i] += " DESC"
+		}
+	}
+	create := "CREATE INDEX"
+	if ix.Unique {
+		create = "CREATE UNIQUE INDEX"
+	}
+	s := fmt.Sprintf("%s %s ON %s (%s)", create, w.q(ix.Name), w.q(t.Name), strings.Join(keys, ", "))
+	if ix.Where != "" {
+		s += " WHERE " + ix.Where
+	}
+	return s + ";"
 }
 
 // foreignKeys are the ALTER TABLE statements adding t's foreign keys, where
@@ -151,3 +178,21 @@ func (w sqlWriter) fk(r *Relation) string {
 
 // sqlString quotes s as a standard SQL string literal.
 func sqlString(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
+
+// indexNote is a comment, in the format's syntax, holding the SQL for t's indexes the format
+// cannot declare (keep reports those it can), so a migration can add them; "" when none.
+func indexNote(m *Model, t *Table, comment, format string, keep func(Index) bool) string {
+	var lines []string
+	for _, ix := range t.Indexes {
+		if !keep(ix) {
+			lines = append(lines, comment+" "+IndexSQL(m, t, ix))
+		}
+	}
+	switch len(lines) {
+	case 0:
+		return ""
+	case 1:
+		return fmt.Sprintf("%s %s cannot declare this index; add it in a migration:\n%s\n", comment, format, lines[0])
+	}
+	return fmt.Sprintf("%s %s cannot declare these indexes; add them in a migration:\n%s\n", comment, format, strings.Join(lines, "\n"))
+}

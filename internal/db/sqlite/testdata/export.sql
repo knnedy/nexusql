@@ -81,4 +81,7 @@ CREATE TABLE "users" (
 );
 
 CREATE INDEX "by_author" ON "posts" ("author_id", "stamp");
+CREATE UNIQUE INDEX "posts_live_title" ON "posts" ("title") WHERE stamp IS NOT NULL;
+CREATE INDEX "posts_recent" ON "posts" ("stamp" DESC, "id");
 CREATE INDEX "posts_title_idx" ON "posts" ("title");
+CREATE UNIQUE INDEX "posts_title_lower" ON "posts" ((lower(title)));

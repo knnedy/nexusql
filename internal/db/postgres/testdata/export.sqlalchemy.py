@@ -112,6 +112,10 @@ class PostTags(Base):
     tags: Mapped[Tags] = relationship('Tags', foreign_keys=[tag_code], back_populates='post_tags')
 
 
+# SQLAlchemy cannot declare these indexes; add them in a migration:
+# CREATE UNIQUE INDEX "posts_live_title" ON "posts" ("title") WHERE published_on IS NOT NULL;
+# CREATE INDEX "posts_recent" ON "posts" ("published_on" DESC, "id");
+# CREATE UNIQUE INDEX "posts_title_lower" ON "posts" ((lower(title::text)));
 class Posts(Base):
     __tablename__ = 'posts'
     __table_args__ = (

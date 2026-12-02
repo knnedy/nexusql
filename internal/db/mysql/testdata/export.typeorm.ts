@@ -94,6 +94,9 @@ export class PostTags {
   tags!: Relation<Tags>;
 }
 
+// TypeORM cannot declare these indexes; add them in a migration:
+// CREATE INDEX `posts_recent` ON `posts` (`published_on` DESC, `id`);
+// CREATE UNIQUE INDEX `posts_title_lower` ON `posts` ((lower(`title`)));
 @Entity({ name: 'posts' })
 @Index('by_author', ['author_id', 'published_on'])
 @Index('editor_id', ['editor_id'])

@@ -268,6 +268,9 @@ func (s *saWriter) tableArgs(t *Table) []string {
 		out = append(out, fk+")")
 	}
 	for _, ix := range t.Indexes {
+		if !ix.Plain() {
+			continue
+		}
 		s.sa["Index"] = true
 		out = append(out, "Index("+pyString(ix.Name)+", "+pyNames(ix.Fields)+")")
 	}
@@ -285,7 +288,8 @@ func (s *saWriter) tableArgs(t *Table) []string {
 
 func (s *saWriter) table(b *strings.Builder, t *Table) {
 	s.sa["Table"], s.sa["Column"] = true, true
-	fmt.Fprintf(b, "\n\n%s = Table(\n    %s,\n    Base.metadata,\n", s.classes[t], pyString(t.Name))
+	b.WriteString("\n\n" + indexNote(s.m, t, "#", "SQLAlchemy", Index.Plain))
+	fmt.Fprintf(b, "%s = Table(\n    %s,\n    Base.metadata,\n", s.classes[t], pyString(t.Name))
 	for _, f := range t.Fields {
 		args := append([]string{pyString(f.Name), s.colType(f)}, s.columnArgs(t, f, true)...)
 		fmt.Fprintf(b, "    Column(%s),\n", strings.Join(args, ", "))
@@ -297,7 +301,8 @@ func (s *saWriter) table(b *strings.Builder, t *Table) {
 }
 
 func (s *saWriter) class(b *strings.Builder, t *Table) {
-	fmt.Fprintf(b, "\n\nclass %s(Base):\n    __tablename__ = %s\n", s.classes[t], pyString(t.Name))
+	b.WriteString("\n\n" + indexNote(s.m, t, "#", "SQLAlchemy", Index.Plain))
+	fmt.Fprintf(b, "class %s(Base):\n    __tablename__ = %s\n", s.classes[t], pyString(t.Name))
 	args := s.tableArgs(t)
 	if t.PK[0].Monotonic {
 		args = append(args, "{'sqlite_autoincrement': True}")

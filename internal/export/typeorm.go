@@ -76,13 +76,17 @@ func (w *typeormTable) use(name string) string {
 
 func (w *typeormTable) write() {
 	t := w.t
-	fmt.Fprintf(w.b, "\n@%s({ name: %s })\n", w.use("Entity"), db.JSString(t.Name))
+	w.b.WriteString("\n" + indexNote(w.m, t, "//", "TypeORM", Index.Plain))
+	fmt.Fprintf(w.b, "@%s({ name: %s })\n", w.use("Entity"), db.JSString(t.Name))
 	for _, u := range t.DeclaredUnique {
 		if len(u) > 1 {
 			fmt.Fprintf(w.b, "@%s([%s])\n", w.use("Unique"), typeormProps(u))
 		}
 	}
 	for _, ix := range t.Indexes {
+		if !ix.Plain() {
+			continue
+		}
 		fmt.Fprintf(w.b, "@%s(%s, [%s])\n", w.use("Index"), db.JSString(ix.Name), typeormProps(ix.Fields))
 	}
 	for _, c := range t.Checks {

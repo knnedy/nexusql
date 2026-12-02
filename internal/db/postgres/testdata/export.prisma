@@ -62,6 +62,10 @@ model post_tags {
   @@id([post_id, tag_code])
 }
 
+// Prisma cannot declare these indexes; add them in a migration:
+// CREATE UNIQUE INDEX "posts_live_title" ON "posts" ("title") WHERE published_on IS NOT NULL;
+// CREATE INDEX "posts_recent" ON "posts" ("published_on" DESC, "id");
+// CREATE UNIQUE INDEX "posts_title_lower" ON "posts" ((lower(title::text)));
 model posts {
   id           BigInt                   @id @default(autoincrement())
   author_id    Int

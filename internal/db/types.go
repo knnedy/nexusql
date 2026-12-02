@@ -163,7 +163,7 @@ func (ix Index) Plain() bool {
 			return false
 		}
 	}
-	return ix.Where == "" && !ix.Unique
+	return ix.Where == "" // a Unique index always has a WHERE or an expression
 }
 
 // IsComposite reports whether the foreign key spans several columns.

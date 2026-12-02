@@ -158,10 +158,16 @@ func (z *drizzle) table(b *strings.Builder, t *Table, calls map[*Field]string) {
 		}
 	}
 	for _, ix := range t.Indexes {
+		if !ix.Plain() {
+			continue
+		}
 		z.imports["index"] = true
 		extra = append(extra, fmt.Sprintf("index(%s).on(%s)", db.JSString(ix.Name), z.refs("t", ix.Fields)))
 	}
 
+	if note := indexNote(z.m, t, "//", "Drizzle", Index.Plain); note != "" {
+		b.WriteString("\n" + strings.TrimSuffix(note, "\n"))
+	}
 	fmt.Fprintf(b, "\nexport const %s = %s(%s, {\n", z.tables[t], z.d.Table, db.JSString(t.Name))
 	for _, f := range t.Fields {
 		col := z.resolve(calls[f], f)

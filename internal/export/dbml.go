@@ -32,7 +32,8 @@ func DBML(m *Model) string {
 		b.WriteString("}\n")
 	}
 	for _, t := range m.Tables {
-		fmt.Fprintf(&b, "\nTable %s {\n", dbmlName(t.Name))
+		b.WriteString("\n" + indexNote(m, t, "//", "DBML", Index.Plain))
+		fmt.Fprintf(&b, "Table %s {\n", dbmlName(t.Name))
 		for _, f := range t.Fields {
 			fmt.Fprintf(&b, "  %s %s%s\n", dbmlName(f.Name), dbmlType(f), dbmlSettings(m, t, f))
 		}
@@ -46,6 +47,9 @@ func DBML(m *Model) string {
 			}
 		}
 		for _, ix := range t.Indexes {
+			if !ix.Plain() {
+				continue
+			}
 			idx = append(idx, fmt.Sprintf("%s [name: %s]", dbmlCols(ix.Fields), dbmlString(ix.Name)))
 		}
 		if len(idx) > 0 {

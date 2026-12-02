@@ -110,15 +110,8 @@ func Build(schema *db.Schema, dialect db.Exporter) *Model {
 		}
 		tb.Checks = t.Checks
 		for _, ix := range t.Indexes {
-			if ix.Where != "" || ix.Unique || len(ix.Columns) != len(ix.Parts) {
-				continue // TODO(index shapes): exports learn partial and expression indexes next
-			}
-			var fs []*Field
-			for _, c := range ix.Columns {
-				fs = append(fs, tb.field(c))
-			}
-			if !slices.Contains(fs, nil) {
-				tb.Indexes = append(tb.Indexes, Index{Name: ix.Name, Fields: fs})
+			if x, ok := tb.index(ix); ok {
+				tb.Indexes = append(tb.Indexes, x)
 			}
 		}
 		tables[t.Name] = tb
@@ -198,7 +191,43 @@ func nameRelations(m *Model) {
 // Index is a plain index, with its database name.
 type Index struct {
 	Name   string
-	Fields []*Field
+	Fields []*Field // the column parts, in order
+	Parts  []IndexPart
+	Unique bool   // only on a partial or expression index; plain unique sets are Table.Unique
+	Where  string // a partial index's predicate, in the dialect's SQL
+}
+
+// IndexPart is one key: a column (Field) or an expression in the dialect's SQL.
+type IndexPart struct {
+	Field *Field
+	Expr  string
+	Desc  bool
+}
+
+// Plain reports an index on columns alone, ascending, over every row: what every format writes.
+func (ix Index) Plain() bool {
+	for _, p := range ix.Parts {
+		if p.Field == nil || p.Desc {
+			return false
+		}
+	}
+	return ix.Where == "" // a Unique index always has a WHERE or an expression
+}
+
+// index maps an introspected index onto t's fields; false when a column is unknown.
+func (t *Table) index(ix db.Index) (Index, bool) {
+	x := Index{Name: ix.Name, Unique: ix.Unique, Where: ix.Where}
+	for _, p := range ix.Parts {
+		part := IndexPart{Expr: p.Expr, Desc: p.Desc}
+		if p.Column != "" {
+			if part.Field = t.field(p.Column); part.Field == nil {
+				return Index{}, false
+			}
+			x.Fields = append(x.Fields, part.Field)
+		}
+		x.Parts = append(x.Parts, part)
+	}
+	return x, len(x.Parts) > 0
 }
 
 func (t *Table) hasUnique(set []*Field) bool {

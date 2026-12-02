@@ -41,6 +41,10 @@ export const post_tags = sqliteTable('post_tags', {
   primaryKey({ columns: [t.post_id, t.tag_code] }),
 ]);
 
+// Drizzle cannot declare these indexes; add them in a migration:
+// CREATE UNIQUE INDEX "posts_live_title" ON "posts" ("title") WHERE stamp IS NOT NULL;
+// CREATE INDEX "posts_recent" ON "posts" ("stamp" DESC, "id");
+// CREATE UNIQUE INDEX "posts_title_lower" ON "posts" ((lower(title)));
 export const posts = sqliteTable('posts', {
   id: integer('id').primaryKey(),
   author_id: integer('author_id').notNull().references((): AnySQLiteColumn => users.id),

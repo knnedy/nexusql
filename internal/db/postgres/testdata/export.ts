@@ -47,6 +47,10 @@ export const post_tags = pgTable('post_tags', {
   primaryKey({ columns: [t.post_id, t.tag_code] }),
 ]);
 
+// Drizzle cannot declare these indexes; add them in a migration:
+// CREATE UNIQUE INDEX "posts_live_title" ON "posts" ("title") WHERE published_on IS NOT NULL;
+// CREATE INDEX "posts_recent" ON "posts" ("published_on" DESC, "id");
+// CREATE UNIQUE INDEX "posts_title_lower" ON "posts" ((lower(title::text)));
 export const posts = pgTable('posts', {
   id: bigint('id', { mode: 'bigint' }).generatedAlwaysAsIdentity().primaryKey(),
   author_id: integer('author_id').notNull().references((): AnyPgColumn => users.id),

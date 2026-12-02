@@ -42,6 +42,21 @@ type Export struct {
 	SQLAlchemyLimits func(want, got *db.Schema)
 }
 
+// Indexes each ORM declares; the export leaves the rest as a comment with their SQL.
+var (
+	typeormIndexes    = db.Index.Plain
+	sqlalchemyIndexes = db.Index.Plain
+	gormIndexes       = db.Index.Plain
+)
+
+// declared drops from s the indexes a format leaves as a comment (keep is false).
+func declared(s *db.Schema, keep func(db.Index) bool) *db.Schema {
+	for i := range s.Tables {
+		s.Tables[i].Indexes = slices.DeleteFunc(s.Tables[i].Indexes, func(ix db.Index) bool { return !keep(ix) })
+	}
+	return s
+}
+
 // ClearCheckNames blanks CHECK names in each schema, for tools that make them up.
 func ClearCheckNames(schemas ...*db.Schema) {
 	for _, s := range schemas {
@@ -120,7 +135,7 @@ func testExport(t *testing.T, h Harness) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want, got := comparable(keyed(schema), dialect), comparable(again, dialect)
+		want, got := declared(comparable(keyed(schema), dialect), typeormIndexes), comparable(again, dialect)
 		if h.Export.TypeORMLimits != nil {
 			h.Export.TypeORMLimits(want, got)
 		}
@@ -145,7 +160,7 @@ func testExport(t *testing.T, h Harness) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want, got := comparable(schema, dialect), comparable(again, dialect)
+		want, got := declared(comparable(schema, dialect), sqlalchemyIndexes), comparable(again, dialect)
 		if h.Export.SQLAlchemyLimits != nil {
 			h.Export.SQLAlchemyLimits(want, got)
 		}
@@ -187,7 +202,7 @@ func testExport(t *testing.T, h Harness) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want, got := comparable(schema, dialect), comparable(again, dialect)
+		want, got := declared(comparable(schema, dialect), gormIndexes), comparable(again, dialect)
 		// GORM names foreign keys itself (fk_<owner>_<field>), with no tag to set them,
 		// and reads a CHECK name other than [\w-]+ as expression: it becomes chk_<table>_<field>.
 		for _, s := range []*db.Schema{want, got} {
@@ -258,6 +273,7 @@ func deepTables(ts []db.Table) []db.Table {
 	for i := range out {
 		out[i].Fields = slices.Clone(out[i].Fields)
 		out[i].Checks = slices.Clone(out[i].Checks)
+		out[i].Indexes = slices.Clone(out[i].Indexes)
 	}
 	return out
 }

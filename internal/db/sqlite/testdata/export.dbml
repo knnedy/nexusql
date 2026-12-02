@@ -46,6 +46,10 @@ Table post_tags {
   }
 }
 
+// DBML cannot declare these indexes; add them in a migration:
+// CREATE UNIQUE INDEX "posts_live_title" ON "posts" ("title") WHERE stamp IS NOT NULL;
+// CREATE INDEX "posts_recent" ON "posts" ("stamp" DESC, "id");
+// CREATE UNIQUE INDEX "posts_title_lower" ON "posts" ((lower(title)));
 Table posts {
   id INTEGER [pk, increment]
   author_id INTEGER [not null]

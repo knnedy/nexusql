@@ -68,6 +68,10 @@ type PostTags struct {
 
 func (PostTags) TableName() string { return "post_tags" }
 
+// GORM cannot declare these indexes; add them in a migration:
+// CREATE UNIQUE INDEX "posts_live_title" ON "posts" ("title") WHERE published_on IS NOT NULL;
+// CREATE INDEX "posts_recent" ON "posts" ("published_on" DESC, "id");
+// CREATE UNIQUE INDEX "posts_title_lower" ON "posts" ((lower(title::text)));
 type Posts struct {
 	ID          int64      `gorm:"column:id;type:bigint;primaryKey;autoIncrement;not null;generated:identity always"`
 	AuthorID    int32      `gorm:"column:author_id;type:integer;not null;index:by_author,priority:1"`

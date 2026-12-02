@@ -58,6 +58,9 @@ func Prisma(m *Model) string {
 			}
 		}
 		for _, ix := range t.Indexes {
+			if !ix.Plain() {
+				continue
+			}
 			block = append(block, fmt.Sprintf("@@index([%s]%s)", idents(ix.Fields), indexMap(t, ix)))
 		}
 		if t.Ident != t.Name {
@@ -66,6 +69,9 @@ func Prisma(m *Model) string {
 		if ignored {
 			b.WriteString("\n/// The table has no primary key or unique column, so Prisma Client cannot use it.")
 			block = append(block, "@@ignore")
+		}
+		if note := indexNote(m, t, "//", "Prisma", Index.Plain); note != "" {
+			b.WriteString("\n" + strings.TrimSuffix(note, "\n"))
 		}
 		fmt.Fprintf(&b, "\nmodel %s {\n%s", t.Ident, align(rows))
 		if len(block) > 0 {
