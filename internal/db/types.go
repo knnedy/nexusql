@@ -75,7 +75,8 @@ type Field struct {
 	NativeType string `json:"nativeType"`
 	// Allowed lists the only values a CHECK (column IN (...)) constraint accepts.
 	Allowed []string `json:"allowed,omitempty"`
-	// Range bounds the numbers single-column CHECK constraints accept.
+	// Range bounds the numbers single-column CHECK constraints accept; on a date or
+	// timestamp column the bounds are Unix seconds (UTC).
 	Range *Range `json:"range,omitempty"`
 	// Length bounds the text length CHECK (length(col) ...) constraints accept.
 	Length *Range `json:"length,omitempty"`

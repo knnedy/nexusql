@@ -3,6 +3,7 @@ package db
 import (
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/knnedy/nexusql/internal/sqlscan"
 )
@@ -168,13 +169,20 @@ func LengthOf(t []Token) (string, Range, bool) {
 	return RangeOf(out) // with no length() call, a column was refused above or none is bounded
 }
 
-// literal reads a signed numeric literal, which the tokenizer splits at '.'.
-// Postgres quotes negatives ('-100'::integer); MySQL prints -(100).
+// literal reads a signed numeric literal, which the tokenizer splits at '.', or a quoted date
+// or timestamp as Unix seconds (UTC). Postgres quotes negatives ('-100'::integer); MySQL prints -(100).
 func literal(t []Token) (float64, bool) {
 	t = unwrap(t)
 	if len(t) == 1 && t[0].Kind == 's' {
-		n, err := strconv.ParseFloat(t[0].Text, 64)
-		return n, err == nil
+		if n, err := strconv.ParseFloat(t[0].Text, 64); err == nil {
+			return n, true
+		}
+		for _, layout := range []string{"2006-01-02", "2006-01-02 15:04:05"} {
+			if at, err := time.Parse(layout, t[0].Text); err == nil {
+				return float64(at.Unix()), true
+			}
+		}
+		return 0, false
 	}
 	if len(t) > 1 && (t[0].Kind == '-' || t[0].Kind == '+') && t[1].Kind == '(' {
 		n, ok := literal(t[1:])

@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/knnedy/nexusql/internal/seed"
 )
@@ -87,6 +88,26 @@ func testChecks(t *testing.T, h Harness) {
 		res, err := seed.Run(context.Background(), p, sch, seed.Options{RowsPerTable: 30, Tables: map[string]int{"lens": 30}})
 		if err != nil || res.RowsInserted["lens"] != 30 {
 			t.Fatalf("seeded %d of 30 rows (err %v, problem %q)", res.RowsInserted["lens"], err, res.Problems["lens"])
+		}
+	})
+
+	t.Run("date bounds are read, and seeded rows keep to them", func(t *testing.T) {
+		mustExec(t, p, `CREATE TABLE dts (id INTEGER PRIMARY KEY,
+			born DATE CHECK (born < '2000-01-01'),
+			due DATE NOT NULL CHECK (due >= '2030-01-01'),
+			at TIMESTAMP NOT NULL CHECK (at > '2031-06-01 12:00:00'))`)
+		sch, err := p.IntrospectSchema(context.Background(), p.DefaultSchema())
+		if err != nil {
+			t.Fatal(err)
+		}
+		tbl, _ := sch.Table("dts")
+		due := float64(time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC).Unix())
+		if r := fieldOf(t, tbl, "due").Range; r == nil || r.Min == nil || *r.Min != due || r.MinExclusive {
+			t.Errorf("due: Range = %+v, want >= 2030-01-01 as Unix seconds", r)
+		}
+		res, err := seed.Run(context.Background(), p, sch, seed.Options{RowsPerTable: 30, NullChance: 0.1, Tables: map[string]int{"dts": 30}})
+		if err != nil || res.RowsInserted["dts"] != 30 {
+			t.Fatalf("seeded %d of 30 rows (err %v, problem %q)", res.RowsInserted["dts"], err, res.Problems["dts"])
 		}
 	})
 

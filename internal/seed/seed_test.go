@@ -10,7 +10,7 @@ import (
 func TestSeededDatesLookCurrent(t *testing.T) {
 	now := time.Now()
 	parse := func(f db.Field, v string) time.Time {
-		for _, layout := range []string{"2006-01-02 15:04:05-07", "2006-01-02 15:04:05", "2006-01-02"} {
+		for _, layout := range []string{"2006-01-02 15:04:05-07:00", "2006-01-02 15:04:05", "2006-01-02"} {
 			if d, err := time.Parse(layout, v); err == nil {
 				return d
 			}

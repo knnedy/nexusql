@@ -1209,6 +1209,10 @@ SEED VS CHECKS (user chose it 2026-12-02, branch feat/seed-checks). Probe (50 ro
  character_length(col) with RangeOf's shapes, refusing a bare column beside them; Field.Length;
  seed fitLength cuts or pads text into it (not Allowed/enum values). PG unwrap keeps a call's
  own parentheses (isKeyword lists words that are not calls). Conformance "text lengths".
+ Step 3 dates: literal() reads a quoted 'YYYY-MM-DD[ HH:MM:SS]' as Unix seconds (UTC), so Range
+ bounds date/timestamp columns; seed whenWithin moves when()'s window inside it via within()
+ (step a day for DATE), in UTC. Timestamptz values now end +00:00: MySQL rejected +00 (bug was
+ hidden because fixture TIMESTAMP columns were nullable or defaulted). Conformance "date bounds".
 
 ## Stage 2 backlog (found during Stage 1, not yet fixed)
 

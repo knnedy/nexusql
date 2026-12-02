@@ -446,13 +446,13 @@ func fakeValue(f db.Field, enums map[string]db.EnumType) string {
 	case db.FieldTypeUUID:
 		return gofakeit.UUID()
 	case db.FieldTypeDate:
-		return when(f).Format("2006-01-02")
+		return whenWithin(f, 86400).Format("2006-01-02")
 	case db.FieldTypeTime:
 		return gofakeit.Date().Format("15:04:05")
 	case db.FieldTypeTimestamp:
-		return when(f).Format("2006-01-02 15:04:05")
+		return whenWithin(f, 1).Format("2006-01-02 15:04:05")
 	case db.FieldTypeTimestamptz:
-		return when(f).Format("2006-01-02 15:04:05-07")
+		return whenWithin(f, 1).Format("2006-01-02 15:04:05-07:00") // MySQL needs the colon
 	case db.FieldTypeInterval:
 		return fmt.Sprintf("%d days", gofakeit.Number(1, 30))
 	case db.FieldTypeJSON, db.FieldTypeJSONB:
@@ -549,13 +549,30 @@ func within(r db.Range, lo, hi, step float64) (float64, float64) {
 	return lo, max(lo, hi)
 }
 
-// when picks a moment for a date column: a birth date 18 to 80 years back, else
-// within the last three years, so seeded rows look like current data.
-func when(f db.Field) time.Time {
+// whenWithin is when(f), moved inside the column's CHECK bounds (Unix seconds, step apart from
+// an exclusive end); a bounded moment is in UTC, as the bounds are.
+func whenWithin(f db.Field, step float64) time.Time {
+	at := when(f)
+	if f.Range == nil {
+		return at
+	}
+	from, to := window(f)
+	lo, hi := within(*f.Range, float64(from.Unix()), float64(to.Unix()), step)
+	return gofakeit.DateRange(time.Unix(int64(lo), 0), time.Unix(int64(hi), 0)).UTC()
+}
+
+// window is the span when draws a column's moments from.
+func window(f db.Field) (time.Time, time.Time) {
 	now := time.Now()
 	name := strings.ToLower(f.Name)
 	if name == "dob" || strings.Contains(name, "birth") || strings.Contains(name, "born") {
-		return gofakeit.DateRange(now.AddDate(-80, 0, 0), now.AddDate(-18, 0, 0))
+		return now.AddDate(-80, 0, 0), now.AddDate(-18, 0, 0)
 	}
-	return gofakeit.DateRange(now.AddDate(-3, 0, 0), now)
+	return now.AddDate(-3, 0, 0), now
+}
+
+// when picks a moment for a date column: a birth date 18 to 80 years back, else
+// within the last three years, so seeded rows look like current data.
+func when(f db.Field) time.Time {
+	return gofakeit.DateRange(window(f))
 }
