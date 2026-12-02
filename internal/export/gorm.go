@@ -170,7 +170,14 @@ func (g *gormWriter) tag(t *Table, f *Field) string {
 	if slices.Contains(gormDataTypes, strings.ToLower(typ)) {
 		typ += " "
 	}
+	// AutoMigrate writes the type as given; -> keeps GORM from writing the column.
+	if gen := f.Generated; gen != nil {
+		typ = strings.TrimSpace(typ) + " " + generatedClause(gen)
+	}
 	parts := []string{"column:" + f.Name, "type:" + gormEscape(typ)}
+	if f.Generated != nil {
+		parts = append(parts, "->")
+	}
 	if slices.Contains(t.PK, f) {
 		parts = append(parts, "primaryKey")
 	}

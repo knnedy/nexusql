@@ -1234,6 +1234,9 @@ DDL FIDELITY (user chose it 2026-12-02, branch feat/ddl-fidelity). Plan: 1 gener
  round-trips wrap want in uncomputed() until each ORM declares them; remove it per ORM.
  1c-sqlalchemy: Computed(expr, persisted=stored), expr through escapeBinds (SQLite fixture
  label is ':x' || qty for that).
+ 1c-gorm: type tag "<type> GENERATED ALWAYS AS (...) STORED|VIRTUAL" plus "->" (checked by hand:
+ without it GORM's Create fails "cannot INSERT into generated column"); generatedClause shared
+ with the SQL DDL.
  NEXT 1c exports (SQL native; SQLAlchemy Computed; Drizzle generatedAlwaysAs; TypeORM asExpression;
  GORM/Prisma/DBML comment or native where possible).
 

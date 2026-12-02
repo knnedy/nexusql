@@ -210,7 +210,7 @@ func testExport(t *testing.T, h Harness) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want, got := uncomputed(declared(comparable(schema, dialect), gormIndexes)), comparable(again, dialect)
+		want, got := declared(comparable(schema, dialect), gormIndexes), comparable(again, dialect)
 		// GORM names foreign keys itself (fk_<owner>_<field>), with no tag to set them,
 		// and reads a CHECK name other than [\w-]+ as expression: it becomes chk_<table>_<field>.
 		for _, s := range []*db.Schema{want, got} {
