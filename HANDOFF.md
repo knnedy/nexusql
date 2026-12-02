@@ -1406,3 +1406,8 @@ MATERIALIZED VIEWS (user OK'd 2026-12-03, branch feat/materialized-views; Postgr
    built binary: REFRESH in the console turns the empty state into rows (schema refetch on write).
    Shots: scratchpad/matviews/*.png. MATERIALIZED VIEWS COMPLETE on feat/materialized-views
    (unmerged, unpushed). NEXT: show shots, offer merge + push.
+feat/materialized-views fast-forwarded into main and pushed 2026-12-03 (3b3f7db). Branch kept.
+RELEASE v0.5.0 (user OK'd tagging 2026-12-03; batch since v0.4.3: seed checks, DDL fidelity,
+ PK order, console rows, materialized views). Notes docs/releases/v0.5.0.md written, awaiting the
+ user's OK; then tag v0.5.0 on main, push main + tag, check CI/release, then verify a released
+ 0.4.3 `nexusql update` -> 0.5.0 in a scratch HOME (-keychain=false).
