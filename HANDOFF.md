@@ -1326,7 +1326,11 @@ DDL FIDELITY (user chose it 2026-12-02, branch feat/ddl-fidelity). Plan: 1 gener
  GORM: COLLATE in the type: tag (done); uncollated() removed.
  sqlWriter.collation: bare when ^[a-z_][a-z0-9_]*$ (MySQL's form), else quoted (PG "C").
  Prisma/Drizzle: trailing // COLLATE x in the database; DBML: note line (export.collation(m, name)
- gives the SQL form). Kysely: nothing. NEXT: Structure shows the collation.
+ gives the SQL form). Kysely: nothing. Structure: COLLATE x under the type (tables and views).
+ STEP 4 COMPLETE: Fuller SQL DDL (generated, views, comments, ON UPDATE, collations) DONE on
+ feat/ddl-fidelity, not merged or pushed. Left out: SQLite COLLATE (in table SQL only), PG
+ materialized views, PG 18 virtual generated (untested), MySQL table-level charset. NEXT: offer
+ merge + push (no tag: batch releases).
 
 ## Stage 2 backlog (found during Stage 1, not yet fixed)
 

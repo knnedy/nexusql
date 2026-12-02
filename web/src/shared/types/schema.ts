@@ -62,6 +62,8 @@ export interface Field {
   comment?: string;
   /** What the database sets the column to on every update of its row (MySQL ON UPDATE). */
   onUpdate?: string;
+  /** The column's collation when not the default (Postgres, MySQL). */
+  collation?: string;
 }
 
 export interface Table {

@@ -52,3 +52,19 @@ it("shows a column's comment under its name, line breaks kept", () => {
   expect(isbn).toHaveTextContent("isbnThirteen digits. No dashes.".replace(" No", "\nNo"), { normalizeWhitespace: false });
   expect(screen.getByRole("rowheader", { name: "id" })).toHaveTextContent(/^id$/);
 });
+
+it("shows a column's own collation under its type", () => {
+  const client = new QueryClient();
+  client.setQueryData(tableDdlQueryOptions("tags", true).queryKey, "CREATE TABLE tags ();\n");
+  const tags: Table = { name: "tags", schema: "", fields: [{ ...field("code", "varchar(20)"), collation: "utf8mb4_bin" }, field("label", "text")] };
+  render(
+    <QueryClientProvider client={client}>
+      <ToastProvider>
+        <StructureView table="tags" tables={[tags]} relations={[]} onSelectTable={() => {}} onOpenData={() => {}} hrefFor={(t) => `?table=${t}`} />
+      </ToastProvider>
+    </QueryClientProvider>,
+  );
+  const row = (name: string) => screen.getByRole("rowheader", { name }).closest("tr")!;
+  expect(within(row("code")).getByText("varchar(20)").parentElement).toHaveTextContent("varchar(20)COLLATE utf8mb4_bin");
+  expect(row("label")).not.toHaveTextContent("COLLATE");
+});

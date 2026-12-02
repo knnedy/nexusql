@@ -86,6 +86,12 @@ function Comment({ text }: { text?: string }) {
   );
 }
 
+/** A column's own collation, as its DDL writes it, under its type. */
+function Collation({ name }: { name?: string }) {
+  if (!name) return null;
+  return <span className="block text-fg-subtle">COLLATE {name}</span>;
+}
+
 const Box = ({ className, ...rest }: React.ComponentProps<"div">) => (
   <div className={cx("overflow-hidden rounded-card border border-line-strong bg-panel", className)} {...rest} />
 );
@@ -288,7 +294,8 @@ function TableStructure({ table, relations, onSelectTable, onOpenData, hrefFor }
                     <Comment text={f.comment} />
                   </th>
                   <td translate="no" className={cx(TD, "font-mono text-label leading-5 whitespace-nowrap text-fg-muted")}>
-                    {f.nativeType || f.type}
+                    <span>{f.nativeType || f.type}</span>
+                    <Collation name={f.collation} />
                   </td>
                   <td className={cx(TD, "text-label leading-5 whitespace-nowrap", f.nullable ? "text-fg-subtle" : "text-fg-muted")}>
                     {f.nullable ? "nullable" : "required"}
@@ -420,7 +427,10 @@ function ViewStructure({ view, tables, views, onSelectTable, onOpenData, hrefFor
                     {f.name}
                     <Comment text={f.comment} />
                   </th>
-                  <td translate="no" className={cx(TD, "w-1/2 font-mono text-label leading-5 text-fg-muted")}>{f.nativeType || f.type}</td>
+                  <td translate="no" className={cx(TD, "w-1/2 font-mono text-label leading-5 text-fg-muted")}>
+                    <span>{f.nativeType || f.type}</span>
+                    <Collation name={f.collation} />
+                  </td>
                 </tr>
               ))}
             </tbody>
