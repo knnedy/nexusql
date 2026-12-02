@@ -11,7 +11,7 @@ import (
 // Unique indexes cover unique constraints too. Each key part comes with its text, its column
 // (none for an expression) and its sort order; INCLUDE columns are left out.
 const queryIndexes = `
-SELECT t.relname, ic.relname, i.indisunique,
+SELECT t.relname, ic.relname, i.indisunique, i.indisprimary,
   array_agg(coalesce(a.attname::text, '') ORDER BY k.ord),
   array_agg(pg_get_indexdef(i.indexrelid, k.ord::int, true) ORDER BY k.ord),
   array_agg((i.indoption[k.ord - 1] & 1) = 1 ORDER BY k.ord),
@@ -22,12 +22,12 @@ JOIN pg_class ic ON ic.oid = i.indexrelid
 JOIN pg_namespace n ON n.oid = t.relnamespace
 CROSS JOIN LATERAL unnest(i.indkey::int2[]) WITH ORDINALITY AS k(attnum, ord)
 LEFT JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = k.attnum AND k.attnum > 0
-WHERE n.nspname = $1 AND NOT i.indisprimary AND k.ord <= i.indnkeyatts
-GROUP BY t.relname, ic.relname, i.indisunique, i.indexrelid, i.indpred, i.indrelid
+WHERE n.nspname = $1 AND k.ord <= i.indnkeyatts
+GROUP BY t.relname, ic.relname, i.indisunique, i.indisprimary, i.indexrelid, i.indpred, i.indrelid
 ORDER BY t.relname, i.indexrelid
 `
 
-// introspectIndexes fills each table's plain unique column sets and its other indexes.
+// introspectIndexes fills each table's primary key, plain unique column sets and other indexes.
 func (p *provider) introspectIndexes(ctx context.Context, schema string, tables []db.Table) error {
 	rows, err := p.pool.Query(ctx, queryIndexes, schema)
 	if err != nil {
@@ -40,10 +40,10 @@ func (p *provider) introspectIndexes(ctx context.Context, schema string, tables 
 	}
 	for rows.Next() {
 		var table, index, where string
-		var unique bool
+		var unique, primary bool
 		var cols, defs []string
 		var descs []bool
-		if err := rows.Scan(&table, &index, &unique, &cols, &defs, &descs, &where); err != nil {
+		if err := rows.Scan(&table, &index, &unique, &primary, &cols, &defs, &descs, &where); err != nil {
 			return err
 		}
 		t := byName[table]
@@ -59,6 +59,10 @@ func (p *provider) introspectIndexes(ctx context.Context, schema string, tables 
 				ix.Columns = append(ix.Columns, col)
 			}
 			ix.Parts = append(ix.Parts, part)
+		}
+		if primary {
+			t.PrimaryKey = ix.Columns
+			continue
 		}
 		if unique && where == "" && len(ix.Columns) == len(ix.Parts) {
 			t.Unique = append(t.Unique, ix.Columns)

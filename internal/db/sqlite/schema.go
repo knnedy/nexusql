@@ -33,7 +33,7 @@ func (p *provider) IntrospectSchema(ctx context.Context, schema string) (*db.Sch
 			return nil, fmt.Errorf("introspect foreign keys for %s: %w", name, err)
 		}
 
-		fields, tableChecks, err := p.introspectColumns(ctx, name, fkRows)
+		fields, pk, tableChecks, err := p.introspectColumns(ctx, name, fkRows)
 		if err != nil {
 			return nil, fmt.Errorf("introspect columns for %s: %w", name, err)
 		}
@@ -41,7 +41,7 @@ func (p *provider) IntrospectSchema(ctx context.Context, schema string) (*db.Sch
 		if err != nil {
 			return nil, fmt.Errorf("introspect indexes for %s: %w", name, err)
 		}
-		t := db.Table{Name: name, Schema: "", Fields: fields, Unique: unique, Indexes: indexes, Checks: tableChecks}
+		t := db.Table{Name: name, Schema: "", Fields: fields, PrimaryKey: pk, Unique: unique, Indexes: indexes, Checks: tableChecks}
 		t.ApplyChecks(sqlscan.SQLite, nil)
 		tables = append(tables, t)
 
@@ -128,11 +128,11 @@ func (p *provider) foreignKeyRows(ctx context.Context, tableName string) ([]fkRo
 	return out, rows.Err()
 }
 
-// introspectColumns returns the table's columns and its CHECK constraints.
-func (p *provider) introspectColumns(ctx context.Context, tableName string, fkRows []fkRow) ([]db.Field, []db.Check, error) {
+// introspectColumns returns the table's columns, its primary key in key order and its CHECKs.
+func (p *provider) introspectColumns(ctx context.Context, tableName string, fkRows []fkRow) ([]db.Field, []string, []db.Check, error) {
 	cols, err := p.tableInfo(ctx, tableName)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	fkCols := map[string]bool{}
 	for _, fk := range fkRows {
@@ -142,7 +142,7 @@ func (p *provider) introspectColumns(ctx context.Context, tableName string, fkRo
 	var createSQL sql.NullString
 	if err := p.conn.QueryRowContext(ctx,
 		"SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?", tableName).Scan(&createSQL); err != nil {
-		return nil, nil, fmt.Errorf("read table definition: %w", err)
+		return nil, nil, nil, fmt.Errorf("read table definition: %w", err)
 	}
 	tableChecks := checks(createSQL.String)
 	exprs := generatedExprs(createSQL.String)
@@ -154,6 +154,12 @@ func (p *provider) introspectColumns(ctx context.Context, tableName string, fkRo
 	for _, c := range cols {
 		if c.pk > 0 {
 			pkCount++
+		}
+	}
+	pk := make([]string, pkCount)
+	for _, c := range cols {
+		if c.pk > 0 && c.pk <= pkCount {
+			pk[c.pk-1] = c.name
 		}
 	}
 
@@ -184,7 +190,7 @@ func (p *provider) introspectColumns(ctx context.Context, tableName string, fkRo
 			NativeType:    c.declType,
 		})
 	}
-	return fields, tableChecks, nil
+	return fields, pk, tableChecks, nil
 }
 
 // column is one row of PRAGMA table_xinfo.

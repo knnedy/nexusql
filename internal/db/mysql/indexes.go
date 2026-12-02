@@ -10,12 +10,12 @@ import (
 const queryIndexes = `
 SELECT TABLE_NAME, INDEX_NAME, NON_UNIQUE, COLUMN_NAME, EXPRESSION, COALESCE(COLLATION, 'A')
 FROM information_schema.STATISTICS
-WHERE TABLE_SCHEMA = ? AND INDEX_NAME <> 'PRIMARY'
+WHERE TABLE_SCHEMA = ?
 ORDER BY TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX
 `
 
-// introspectIndexes fills each table's plain unique column sets and its other indexes, in
-// index name order. MySQL has no partial indexes, so Where stays empty.
+// introspectIndexes fills each table's primary key, plain unique column sets and other indexes,
+// in index name order. MySQL has no partial indexes, so Where stays empty.
 func (p *provider) introspectIndexes(ctx context.Context, schema string, tables []db.Table) error {
 	rows, err := p.conn.QueryContext(ctx, queryIndexes, schema)
 	if err != nil {
@@ -59,6 +59,8 @@ func (p *provider) introspectIndexes(ctx context.Context, schema string, tables 
 		t, ix := byName[k.table], found[k]
 		switch {
 		case t == nil:
+		case k.index == "PRIMARY":
+			t.PrimaryKey = ix.Columns
 		case ix.Unique && len(ix.Columns) == len(ix.Parts):
 			t.Unique = append(t.Unique, ix.Columns)
 		default:

@@ -62,6 +62,21 @@ func testKeys(t *testing.T, h Harness) {
 		}
 	})
 
+	t.Run("a primary key keeps its key order", func(t *testing.T) {
+		mustExec(t, p, `CREATE TABLE pk_order (a INTEGER NOT NULL, b INTEGER NOT NULL, c INTEGER, PRIMARY KEY (b, a))`)
+		s, err := p.IntrospectSchema(context.Background(), p.DefaultSchema())
+		if err != nil {
+			t.Fatal(err)
+		}
+		tbl, _ := s.Table("pk_order")
+		if want := []string{"b", "a"}; !slices.Equal(tbl.PrimaryKey, want) {
+			t.Fatalf("primary key = %v, want %v (key order, not column order)", tbl.PrimaryKey, want)
+		}
+		if one, _ := s.Table("uniq"); !slices.Equal(one.PrimaryKey, []string{"id"}) {
+			t.Fatalf("uniq primary key = %v, want [id]", one.PrimaryKey)
+		}
+	})
+
 	t.Run("plain indexes are listed by name", func(t *testing.T) {
 		for _, stmt := range []string{
 			`CREATE TABLE idx (id INTEGER PRIMARY KEY, a INTEGER, b INTEGER, c INTEGER)`,

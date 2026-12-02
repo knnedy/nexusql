@@ -1347,3 +1347,9 @@ DDL FIDELITY (user chose it 2026-12-02, branch feat/ddl-fidelity). Plan: 1 gener
 - CHECK constraints other than single-column string lists (ranges, multi-column,
   `IN (...) OR x IS NULL`) only reach `Table.Checks`, not `Field.Allowed`: the seeder
   retries then skips rows they reject.
+feat/ddl-fidelity fast-forwarded into main and pushed 2026-12-02 (c83df33; no tag). Branch kept.
+PK ORDER (branch fix/pk-order, backlog "composite primary keys follow column order"): a key
+ PRIMARY KEY (b, a) was exported and shown as (a, b), a different index.
+ 1 db.Table.PrimaryKey []string in key order: PG/MySQL index passes now keep the primary index
+   (indisprimary / INDEX_NAME 'PRIMARY'); SQLite table_xinfo pk position. Conformance "a primary
+   key keeps its key order". NEXT: 2 export model PK from it, 3 web table-keys from it.
