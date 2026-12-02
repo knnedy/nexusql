@@ -1269,9 +1269,12 @@ DDL FIDELITY (user chose it 2026-12-02, branch feat/ddl-fidelity). Plan: 1 gener
  2b-gorm: CreateViews(db) runs the CREATE VIEWs in order, after AutoMigrate; gormcheck.Main
  takes it (nil without views). viewless() removed: every ORM round-trip checks views.
  2b-notes: Prisma and DBML end with a // comment holding each CREATE VIEW (viewNote).
- Mermaid unchanged. 2b COMPLETE. NEXT 2c views in the UI (comp first: sidebar section, read-only
- Data, Structure shows the SELECT).
- GORM/Prisma/DBML comment or native where possible).
+ Mermaid unchanged. 2b COMPLETE.
+ 2c comp .impeccable/mocks/workspace-views.html APPROVED 2026-12-02 ("Build it as shown"): sidebar
+ Views group (eye icon, no row bar), Structure for a view (view tag, name+type columns, Reads
+ from links, CREATE VIEW box, no Copy as), Data read-only notice, Diagram tables only, Ctrl+K
+ finds views. 2c-server: studio readable() serves rows/count/DDL of a view; table() (edits,
+ seed sample) says "<name> is a view; views are read-only". NEXT 2c-web.
 
 ## Stage 2 backlog (found during Stage 1, not yet fixed)
 

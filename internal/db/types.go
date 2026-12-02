@@ -221,6 +221,16 @@ func (s *Schema) Table(name string) (Table, bool) {
 	return Table{}, false
 }
 
+// View returns the introspected view with this exact name.
+func (s *Schema) View(name string) (View, bool) {
+	for _, v := range s.Views {
+		if v.Name == name {
+			return v, true
+		}
+	}
+	return View{}, false
+}
+
 // Field returns the column with this exact name.
 func (t Table) Field(name string) (Field, bool) {
 	for _, f := range t.Fields {

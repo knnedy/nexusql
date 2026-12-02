@@ -46,12 +46,17 @@ func SQL(m *Model) string {
 	return strings.TrimRight(b.String(), "\n") + "\n"
 }
 
-// TableSQL renders one table's CREATE TABLE, indexes and foreign keys.
+// TableSQL renders one table's CREATE TABLE, indexes and foreign keys, or a view's CREATE VIEW.
 func TableSQL(m *Model, name string) (string, bool) {
 	w := sqlWriter{m: m, d: m.Dialect.SQL()}
 	for _, t := range m.Tables {
 		if t.Name == name {
 			return strings.Join(append([]string{w.create(t)}, append(w.indexes(t), w.foreignKeys(t)...)...), "\n") + "\n", true
+		}
+	}
+	for _, v := range m.Views {
+		if v.Name == name {
+			return ViewSQL(m, v) + "\n", true
 		}
 	}
 	return "", false

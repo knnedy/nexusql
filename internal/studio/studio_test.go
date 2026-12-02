@@ -603,3 +603,27 @@ func TestAGeneratedColumnCannotBeEdited(t *testing.T) {
 		t.Fatalf("err = %v, want ErrInvalid saying twice is generated", err)
 	}
 }
+
+func TestAViewIsReadOnly(t *testing.T) {
+	ctx := context.Background()
+	s := connected(t)
+	if _, err := s.Query(ctx, "CREATE VIEW named_users AS SELECT id, email FROM users WHERE email LIKE '%@%'", true); err != nil {
+		t.Fatal(err)
+	}
+	page, err := s.Rows(ctx, studio.RowsQuery{Table: "named_users", Limit: 10})
+	if err != nil || len(page.Rows) != 2 {
+		t.Fatalf("Rows on a view: %d rows, err %v; want 2", len(page.Rows), err)
+	}
+	if n, err := s.Count(ctx, studio.CountQuery{Table: "named_users"}); err != nil || n != 2 {
+		t.Fatalf("Count on a view = %d, err %v; want 2", n, err)
+	}
+	v := "z@x.io"
+	err = s.UpdateRow(ctx, studio.RowUpdate{Table: "named_users", Key: map[string]string{"id": "1"}, Column: "email", Value: &v})
+	if !errors.Is(err, studio.ErrInvalid) || !strings.Contains(err.Error(), "named_users is a view") {
+		t.Fatalf("UpdateRow on a view: err = %v, want ErrInvalid saying it is a view", err)
+	}
+	ddl, err := s.TableDDL(ctx, "named_users")
+	if err != nil || !strings.HasPrefix(ddl, `CREATE VIEW "named_users" AS`) {
+		t.Fatalf("TableDDL on a view = %q, err %v", ddl, err)
+	}
+}

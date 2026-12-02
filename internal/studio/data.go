@@ -53,7 +53,7 @@ type CountQuery struct {
 
 // rowsRequest resolves client names against the schema into a provider request.
 func (s *Service) rowsRequest(ctx context.Context, conn *db.Connection, table, search string, in []RowFilter) (db.RowsRequest, error) {
-	t, err := s.table(ctx, conn, table)
+	t, err := s.readable(ctx, conn, table)
 	if err != nil {
 		return db.RowsRequest{}, err
 	}
@@ -340,7 +340,7 @@ func (s *Service) TableDDL(ctx context.Context, table string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	t, err := s.table(ctx, conn, table)
+	t, err := s.readable(ctx, conn, table)
 	if err != nil {
 		return "", err
 	}

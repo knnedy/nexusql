@@ -64,16 +64,37 @@ func (c *schemaCache) invalidate() {
 // table resolves a client-supplied table name, re-introspecting once on a miss
 // so tables created outside NexusQL are found.
 func (s *Service) table(ctx context.Context, conn *db.Connection, name string) (db.Table, error) {
+	t, v, err := s.lookup(ctx, conn, name)
+	if v != nil {
+		return db.Table{}, invalid(fmt.Errorf("%s is a view; views are read-only", v.Name))
+	}
+	return t, err
+}
+
+// readable is the table or view to read rows from; a view reads as a table without keys.
+func (s *Service) readable(ctx context.Context, conn *db.Connection, name string) (db.Table, error) {
+	t, v, err := s.lookup(ctx, conn, name)
+	if v != nil {
+		return db.Table{Name: v.Name, Schema: v.Schema, Fields: v.Fields}, nil
+	}
+	return t, err
+}
+
+// lookup finds name among the tables, else the views, reloading the schema once if missing.
+func (s *Service) lookup(ctx context.Context, conn *db.Connection, name string) (db.Table, *db.View, error) {
 	for _, force := range []bool{false, true} {
 		sch, err := s.schemas.get(ctx, conn, force)
 		if err != nil {
-			return db.Table{}, err
+			return db.Table{}, nil, err
 		}
 		if t, ok := sch.Table(name); ok {
-			return t, nil
+			return t, nil, nil
+		}
+		if v, ok := sch.View(name); ok {
+			return db.Table{}, &v, nil
 		}
 	}
-	return db.Table{}, invalid(fmt.Errorf("unknown table %q", name))
+	return db.Table{}, nil, invalid(fmt.Errorf("unknown table %q", name))
 }
 
 // field resolves a client-supplied column name of t.
