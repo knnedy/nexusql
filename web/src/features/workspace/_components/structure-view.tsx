@@ -76,6 +76,16 @@ function Heading({ title, count, children }: { title: string; count?: number; ch
   );
 }
 
+/** A column's comment under its name: prose, so it wraps and may be translated. */
+function Comment({ text }: { text?: string }) {
+  if (!text) return null;
+  return (
+    <span translate="yes" className="mt-0.5 block max-w-72 font-sans text-label font-normal break-words whitespace-pre-line text-fg-subtle">
+      {text}
+    </span>
+  );
+}
+
 const Box = ({ className, ...rest }: React.ComponentProps<"div">) => (
   <div className={cx("overflow-hidden rounded-card border border-line-strong bg-panel", className)} {...rest} />
 );
@@ -265,6 +275,7 @@ function TableStructure({ table, relations, onSelectTable, onOpenData, hrefFor }
                   </td>
                   <th scope="row" translate="no" className={cx(TD, "text-left font-mono leading-5 font-medium whitespace-nowrap text-fg")}>
                     {f.name}
+                    <Comment text={f.comment} />
                   </th>
                   <td translate="no" className={cx(TD, "font-mono text-label leading-5 whitespace-nowrap text-fg-muted")}>
                     {f.nativeType || f.type}
@@ -395,7 +406,10 @@ function ViewStructure({ view, tables, views, onSelectTable, onOpenData, hrefFor
             <tbody>
               {view.fields.map((f) => (
                 <tr key={f.name} className="hover:bg-sunk">
-                  <th scope="row" translate="no" className={cx(TD, "text-left font-mono leading-5 font-medium whitespace-nowrap text-fg")}>{f.name}</th>
+                  <th scope="row" translate="no" className={cx(TD, "text-left font-mono leading-5 font-medium whitespace-nowrap text-fg")}>
+                    {f.name}
+                    <Comment text={f.comment} />
+                  </th>
                   <td translate="no" className={cx(TD, "w-1/2 font-mono text-label leading-5 text-fg-muted")}>{f.nativeType || f.type}</td>
                 </tr>
               ))}

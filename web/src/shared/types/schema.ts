@@ -58,6 +58,8 @@ export interface Field {
   monotonic?: boolean;
   /** A column the database computes (GENERATED ALWAYS AS); nothing writes it. */
   generated?: { expr: string; stored?: boolean };
+  /** The column's comment in the database; Postgres and MySQL only. */
+  comment?: string;
 }
 
 export interface Table {

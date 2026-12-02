@@ -1298,6 +1298,9 @@ DDL FIDELITY (user chose it 2026-12-02, branch feat/ddl-fidelity). Plan: 1 gener
  Drizzle + Kysely: JSDoc above the column (jsDoc in kysely.go, */ escaped; Drizzle has no
  comment API). Mermaid left as is. NEXT 3d: Structure shows the comment under the column name.
  NOTE gofmt turns '' in a doc comment into a curly quote: write "triple quotes", not the quotes.
+ 3d Structure: Comment under the column name (tables and views), wraps at max-w-72, keeps line
+ breaks; screenshot from a scratch postgres:17-alpine container. STEP 3 (comments) COMPLETE.
+ NEXT: step 4 MySQL ON UPDATE CURRENT_TIMESTAMP and charset/collation.
 
 ## Stage 2 backlog (found during Stage 1, not yet fixed)
 

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, it, vi } from "vitest";
 import { tableDdlQueryOptions } from "@/shared/hooks/use-export";
+import { ToastProvider } from "@/shared/ui/toast";
 import type { Field, Table, View } from "@/shared/types/schema";
 import { StructureView } from "./structure-view";
 
@@ -34,4 +35,20 @@ it("shows a view's columns, the tables it reads and its CREATE VIEW, read-only",
   expect(onSelectTable).toHaveBeenCalledWith("books");
   await user.click(screen.getByRole("button", { name: "Open data" }));
   expect(onOpenData).toHaveBeenCalledWith("in_stock");
+});
+
+it("shows a column's comment under its name, line breaks kept", () => {
+  const client = new QueryClient();
+  client.setQueryData(tableDdlQueryOptions("books", true).queryKey, "CREATE TABLE books ();\n");
+  const books: Table = { name: "books", schema: "", fields: [field("id", "INTEGER"), { ...field("isbn", "TEXT"), comment: "Thirteen digits.\nNo dashes." }] };
+  render(
+    <QueryClientProvider client={client}>
+      <ToastProvider>
+        <StructureView table="books" tables={[books]} relations={[]} onSelectTable={() => {}} onOpenData={() => {}} hrefFor={(t) => `?table=${t}`} />
+      </ToastProvider>
+    </QueryClientProvider>,
+  );
+  const isbn = screen.getByRole("rowheader", { name: /^isbn/ });
+  expect(isbn).toHaveTextContent("isbnThirteen digits. No dashes.".replace(" No", "\nNo"), { normalizeWhitespace: false });
+  expect(screen.getByRole("rowheader", { name: "id" })).toHaveTextContent(/^id$/);
 });
