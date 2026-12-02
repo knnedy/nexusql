@@ -1191,10 +1191,11 @@ INDEX SHAPES (user chose it 2026-12-02, branch feat/index-shapes; unsupported sh
  column (typeormDeclares); DESC and expressions stay a comment (TypeORM has neither).
  Step 3e Prisma: @@index([field(sort: Desc), …]) for column-only, full indexes (prismaDeclares);
  expression and partial ones stay a comment (no stable Prisma form). prisma validate green.
- NEXT: native forms where the tool has one ( Drizzle needs drizzle-kit to verify, else leave as comment; DBML
- expressions in backticks), one commit each.
-Later (not yet agreed): open a file from the command line, e.g. `nexusql ./app.db`; it fits
-how developers work and handles relative paths without a dialog.
+ Step 3f DBML: expression keys in backticks, [unique, name: …] (dbmlDeclares); DESC, WHERE and
+ expressions holding a backtick (all of MySQL's) stay a comment. @dbml/core parses all three.
+ OPEN: Drizzle can state every shape (.desc(), sql``, .where(), uniqueIndex) but the checker
+ only type-checks it; verifying needs drizzle-kit (new dev dependency), user's call. Until
+ then Drizzle keeps non-plain indexes as a comment.
 
 ## Stage 2 backlog (found during Stage 1, not yet fixed)
 

@@ -3,6 +3,7 @@ package export
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/knnedy/nexusql/internal/db"
@@ -32,7 +33,7 @@ func DBML(m *Model) string {
 		b.WriteString("}\n")
 	}
 	for _, t := range m.Tables {
-		b.WriteString("\n" + indexNote(m, t, "//", "DBML", Index.Plain))
+		b.WriteString("\n" + indexNote(m, t, "//", "DBML", dbmlDeclares))
 		fmt.Fprintf(&b, "Table %s {\n", dbmlName(t.Name))
 		for _, f := range t.Fields {
 			fmt.Fprintf(&b, "  %s %s%s\n", dbmlName(f.Name), dbmlType(f), dbmlSettings(m, t, f))
@@ -47,10 +48,14 @@ func DBML(m *Model) string {
 			}
 		}
 		for _, ix := range t.Indexes {
-			if !ix.Plain() {
+			if !dbmlDeclares(ix) {
 				continue
 			}
-			idx = append(idx, fmt.Sprintf("%s [name: %s]", dbmlCols(ix.Fields), dbmlString(ix.Name)))
+			settings := "name: " + dbmlString(ix.Name)
+			if ix.Unique {
+				settings = "unique, " + settings
+			}
+			idx = append(idx, fmt.Sprintf("%s [%s]", dbmlKeys(ix), settings))
 		}
 		if len(idx) > 0 {
 			b.WriteString("\n  Indexes {\n")
@@ -188,6 +193,29 @@ func dbmlCols(fs []*Field) string {
 		return names[0]
 	}
 	return "(" + strings.Join(names, ", ") + ")"
+}
+
+// dbmlDeclares reports whether DBML can state ix: it has no sort order or WHERE, and an
+// expression goes in backticks, so it cannot hold one.
+func dbmlDeclares(ix Index) bool {
+	return ix.Where == "" && !slices.ContainsFunc(ix.Parts, func(p IndexPart) bool {
+		return p.Desc || strings.Contains(p.Expr, "`")
+	})
+}
+
+// dbmlKeys lists ix's keys, an expression in backticks; one key needs no parentheses.
+func dbmlKeys(ix Index) string {
+	keys := make([]string, len(ix.Parts))
+	for i, p := range ix.Parts {
+		keys[i] = "`" + p.Expr + "`"
+		if p.Field != nil {
+			keys[i] = dbmlName(p.Field.Name)
+		}
+	}
+	if len(keys) == 1 {
+		return keys[0]
+	}
+	return "(" + strings.Join(keys, ", ") + ")"
 }
 
 func dbmlName(s string) string {
