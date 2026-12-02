@@ -11,7 +11,8 @@ import (
 
 // typeormDecorators are the names the file imports; classes avoid them.
 var typeormDecorators = []string{"Check", "Column", "Entity", "Generated", "Index", "JoinColumn",
-	"ManyToOne", "OneToMany", "OneToOne", "PrimaryColumn", "PrimaryGeneratedColumn", "Relation", "Unique"}
+	"ManyToOne", "OneToMany", "OneToOne", "PrimaryColumn", "PrimaryGeneratedColumn", "Relation", "Unique",
+	"ViewColumn", "ViewEntity"}
 
 // TypeORM renders m as TypeORM entity classes, one per table, with columns,
 // keys, indexes, checks and both sides of every relation.
@@ -27,6 +28,10 @@ func TypeORM(m *Model) string {
 	classes := map[*Table]string{}
 	for _, t := range m.Tables {
 		classes[t] = unique(pascal(t.Ident), used)
+	}
+	viewClasses := map[*View]string{}
+	for _, v := range m.Views {
+		viewClasses[v] = unique(pascal(v.Ident), used)
 	}
 
 	imports := map[string]bool{"Entity": true}
@@ -45,6 +50,9 @@ func TypeORM(m *Model) string {
 		}
 		w := &typeormTable{m: m, t: t, classes: classes, enums: enums, imports: imports, b: &body}
 		w.write()
+	}
+	for _, v := range m.Views {
+		typeormView(m, v, viewClasses[v], enums, imports, &body)
 	}
 
 	list := make([]string, 0, len(imports))
@@ -241,6 +249,39 @@ func (w *typeormTable) field(f *Field) {
 		ts += " | null"
 	}
 	fmt.Fprintf(w.b, "  %s!: %s;\n", f.Ident, ts)
+}
+
+// typeormView writes v as a view entity, which synchronize creates from its query.
+func typeormView(m *Model, v *View, class string, enums map[*Enum]string, imports map[string]bool, b *strings.Builder) {
+	imports["ViewEntity"], imports["ViewColumn"] = true, true
+	opts := []string{"name: " + db.JSString(v.Name), "expression: " + db.JSString(v.Definition)}
+	if len(v.Reads) > 0 {
+		deps := make([]string, len(v.Reads))
+		for i, r := range v.Reads {
+			deps[i] = db.JSString(r)
+		}
+		opts = append(opts, "dependsOn: ["+strings.Join(deps, ", ")+"]")
+	}
+	fmt.Fprintf(b, "\n@ViewEntity({ %s })\nexport class %s {\n", strings.Join(opts, ", "), class)
+	for _, f := range v.Fields {
+		if f.Name != f.Ident {
+			fmt.Fprintf(b, "  @ViewColumn({ name: %s })\n", db.JSString(f.Name))
+		} else {
+			b.WriteString("  @ViewColumn()\n")
+		}
+		ts := m.Dialect.TypeORM(f.Field).TS
+		switch {
+		case f.Enum != nil:
+			ts = enums[f.Enum]
+		case ts == "":
+			ts = "unknown"
+		}
+		if f.Nullable && ts != "unknown" {
+			ts += " | null"
+		}
+		fmt.Fprintf(b, "  %s!: %s;\n", f.Ident, ts)
+	}
+	b.WriteString("}\n")
 }
 
 // typeormType splits a native type into TypeORM's type, its arguments and

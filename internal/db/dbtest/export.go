@@ -143,7 +143,7 @@ func testExport(t *testing.T, h Harness) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want, got := viewless(declared(comparable(keyed(schema), dialect), typeormIndexes)), comparable(again, dialect)
+		want, got := declared(comparable(keyed(schema), dialect), typeormIndexes), comparable(again, dialect)
 		if h.Export.TypeORMLimits != nil {
 			h.Export.TypeORMLimits(want, got)
 		}
@@ -267,6 +267,7 @@ func comparable(s *db.Schema, dialect db.Exporter) *db.Schema {
 	c.Views = slices.Clone(s.Views)
 	for i := range c.Views {
 		c.Views[i].Schema = ""
+		c.Views[i].Fields = slices.Clone(c.Views[i].Fields)
 	}
 	c.Relations = slices.Clone(s.Relations)
 	if dialect.SQL().InlineForeignKeys {

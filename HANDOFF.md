@@ -1259,7 +1259,9 @@ DDL FIDELITY (user chose it 2026-12-02, branch feat/ddl-fidelity). Plan: 1 gener
  match; cycle keeps name order); SQL writes CREATE VIEW after the FKs. Fixtures: b_open_posts,
  a_open_titles (reads b_). MySQL view enum columns become text + Allowed (no stray enum type).
  ORM round-trips wrap want in viewless() until each declares views; remove it per ORM.
- NEXT 2b other formats: TypeORM @ViewEntity, Drizzle pgView().as, Kysely types; SQLAlchemy/
+ 2b-typeorm: @ViewEntity({ name, expression, dependsOn: View.Reads }) + @ViewColumn; synchronize
+ recreates the views exactly on all 3. Fixture views alias title AS "post title".
+ NEXT 2b other formats: Drizzle pgView().as, Kysely types; SQLAlchemy/
  GORM/Prisma/DBML a note with the CREATE VIEW. Then 2c UI (comp first). (SQL native; SQLAlchemy Computed; Drizzle generatedAlwaysAs; TypeORM asExpression;
  GORM/Prisma/DBML comment or native where possible).
 

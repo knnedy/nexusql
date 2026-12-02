@@ -95,11 +95,11 @@ ALTER TABLE "posts" ADD CONSTRAINT "posts_editor_id_fkey" FOREIGN KEY ("editor_i
 
 CREATE VIEW "b_open_posts" AS
 SELECT id,
-    title,
+    title AS "post title",
     status
    FROM posts
   WHERE status <> 'done'::task_status;
 
 CREATE VIEW "a_open_titles" AS
-SELECT title
+SELECT "post title"
    FROM b_open_posts;

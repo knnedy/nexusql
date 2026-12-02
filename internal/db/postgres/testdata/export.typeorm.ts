@@ -1,4 +1,4 @@
-import { Check, Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, PrimaryColumn, PrimaryGeneratedColumn, type Relation, Unique } from 'typeorm';
+import { Check, Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, PrimaryColumn, PrimaryGeneratedColumn, type Relation, Unique, ViewColumn, ViewEntity } from 'typeorm';
 
 export type TaskStatus = 'todo' | 'in progress' | 'done';
 
@@ -205,4 +205,20 @@ export class Users {
 
   @OneToMany(() => Posts, (t) => t.editor)
   posts_editor!: Posts[];
+}
+
+@ViewEntity({ name: 'b_open_posts', expression: 'SELECT id,\n    title AS "post title",\n    status\n   FROM posts\n  WHERE status <> \'done\'::task_status' })
+export class BOpenPosts {
+  @ViewColumn()
+  id!: string | null;
+  @ViewColumn({ name: 'post title' })
+  post_title!: string | null;
+  @ViewColumn()
+  status!: TaskStatus | null;
+}
+
+@ViewEntity({ name: 'a_open_titles', expression: 'SELECT "post title"\n   FROM b_open_posts', dependsOn: ['b_open_posts'] })
+export class AOpenTitles {
+  @ViewColumn({ name: 'post title' })
+  post_title!: string | null;
 }

@@ -1,4 +1,4 @@
-import { Check, Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, PrimaryColumn, PrimaryGeneratedColumn, type Relation, Unique } from 'typeorm';
+import { Check, Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, PrimaryColumn, PrimaryGeneratedColumn, type Relation, Unique, ViewColumn, ViewEntity } from 'typeorm';
 
 // audit_log has no primary key, which every TypeORM entity needs.
 
@@ -196,4 +196,20 @@ export class Users {
 
   @OneToMany(() => Posts, (t) => t.author)
   posts_author!: Posts[];
+}
+
+@ViewEntity({ name: 'b_open_posts', expression: 'SELECT id, title AS "post title", status FROM posts WHERE status <> \'done\'' })
+export class BOpenPosts {
+  @ViewColumn()
+  id!: number | null;
+  @ViewColumn({ name: 'post title' })
+  post_title!: string | null;
+  @ViewColumn()
+  status!: string | null;
+}
+
+@ViewEntity({ name: 'a_open_titles', expression: 'SELECT "post title" FROM b_open_posts', dependsOn: ['b_open_posts'] })
+export class AOpenTitles {
+  @ViewColumn({ name: 'post title' })
+  post_title!: string | null;
 }

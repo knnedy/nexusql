@@ -121,8 +121,8 @@ func TestConformance(t *testing.T) {
 					FOREIGN KEY (email) REFERENCES users (email) ON DELETE SET NULL)`,
 				"CREATE TABLE `order items` (id INT AUTO_INCREMENT PRIMARY KEY, `unit price` FLOAT, qty INT NOT NULL CHECK (qty > 0), note VARCHAR(20), tag VARCHAR(20) DEFAULT 'at :noon', `line total` FLOAT GENERATED ALWAYS AS (`unit price` * qty) STORED, label VARCHAR(30) GENERATED ALWAYS AS (concat('x', qty)) VIRTUAL, CONSTRAINT note_set CHECK (note <> 'it''s'), CONSTRAINT tag_set CHECK (tag <> ':x'))",
 				`CREATE TABLE audit_log (at DATETIME, msg TEXT)`,
-				`CREATE VIEW b_open_posts AS SELECT id, title, status FROM posts WHERE status <> 'done'`,
-				`CREATE VIEW a_open_titles AS SELECT title FROM b_open_posts`,
+				"CREATE VIEW b_open_posts AS SELECT id, title AS `post title`, status FROM posts WHERE status <> 'done'",
+				"CREATE VIEW a_open_titles AS SELECT `post title` FROM b_open_posts",
 			},
 		},
 		Columns: dbtest.Columns{

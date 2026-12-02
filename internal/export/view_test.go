@@ -16,11 +16,15 @@ func TestViewOrder(t *testing.T) {
 		{Name: "x", Definition: "SELECT * FROM y"}, // a cycle keeps name order
 		{Name: "b_v", Definition: "SELECT id FROM t"},
 	}
+	order, reads := viewOrder(views)
 	var got []string
-	for _, v := range viewOrder(views) {
+	for _, v := range order {
 		got = append(got, v.Name)
 	}
 	if want := []string{"b_v", "a_v", "b", "a_w", "x", "y"}; !slices.Equal(got, want) {
 		t.Fatalf("viewOrder = %v, want %v", got, want)
+	}
+	if got := reads["a_v"]; !slices.Equal(got, []string{"b_v"}) {
+		t.Errorf("a_v reads %v, want [b_v]", got)
 	}
 }

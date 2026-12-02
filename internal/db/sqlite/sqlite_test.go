@@ -88,6 +88,11 @@ func TestConformance(t *testing.T) {
 					}
 				})
 				dbtest.EachField(got, func(_ *db.Table, f *db.Field) { f.NativeType = strings.ToLower(f.NativeType) })
+				for _, v := range append(want.Views, got.Views...) { // a view's columns take their tables' types
+					for i := range v.Fields {
+						v.Fields[i].NativeType = strings.ToLower(v.Fields[i].NativeType)
+					}
+				}
 				dbtest.ClearCheckNames(want, got)
 			},
 			Setup: []string{
@@ -116,8 +121,8 @@ func TestConformance(t *testing.T) {
 					"line total" REAL GENERATED ALWAYS AS ("unit price" * qty) STORED, label TEXT GENERATED ALWAYS AS (':x' ||
 						qty) VIRTUAL, CONSTRAINT tag_set CHECK (tag <> ':x'))`,
 				`CREATE TABLE audit_log (at TEXT, msg TEXT)`,
-				`CREATE VIEW b_open_posts AS SELECT id, title, status FROM posts WHERE status <> 'done'`,
-				`CREATE VIEW a_open_titles AS SELECT title FROM b_open_posts`,
+				`CREATE VIEW b_open_posts AS SELECT id, title AS "post title", status FROM posts WHERE status <> 'done'`,
+				`CREATE VIEW a_open_titles AS SELECT "post title" FROM b_open_posts`,
 			},
 		},
 		Columns: dbtest.Columns{
