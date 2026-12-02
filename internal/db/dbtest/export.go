@@ -44,7 +44,9 @@ type Export struct {
 
 // Indexes each ORM declares; the export leaves the rest as a comment with their SQL.
 var (
-	typeormIndexes    = db.Index.Plain
+	typeormIndexes = func(ix db.Index) bool { // no sort order or expressions
+		return !slices.ContainsFunc(ix.Parts, func(p db.IndexPart) bool { return p.Column == "" || p.Desc })
+	}
 	sqlalchemyIndexes = func(db.Index) bool { return true }
 	gormIndexes       = func(db.Index) bool { return true }
 )

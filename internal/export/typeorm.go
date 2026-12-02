@@ -76,7 +76,7 @@ func (w *typeormTable) use(name string) string {
 
 func (w *typeormTable) write() {
 	t := w.t
-	w.b.WriteString("\n" + indexNote(w.m, t, "//", "TypeORM", Index.Plain))
+	w.b.WriteString("\n" + indexNote(w.m, t, "//", "TypeORM", typeormDeclares))
 	fmt.Fprintf(w.b, "@%s({ name: %s })\n", w.use("Entity"), db.JSString(t.Name))
 	for _, u := range t.DeclaredUnique {
 		if len(u) > 1 {
@@ -84,10 +84,21 @@ func (w *typeormTable) write() {
 		}
 	}
 	for _, ix := range t.Indexes {
-		if !ix.Plain() {
+		if !typeormDeclares(ix) {
 			continue
 		}
-		fmt.Fprintf(w.b, "@%s(%s, [%s])\n", w.use("Index"), db.JSString(ix.Name), typeormProps(ix.Fields))
+		var opts []string
+		if ix.Unique {
+			opts = append(opts, "unique: true")
+		}
+		if ix.Where != "" {
+			opts = append(opts, "where: "+db.JSString(ix.Where))
+		}
+		args := []string{db.JSString(ix.Name), "[" + typeormProps(ix.Fields) + "]"}
+		if len(opts) > 0 {
+			args = append(args, "{ "+strings.Join(opts, ", ")+" }")
+		}
+		fmt.Fprintf(w.b, "@%s(%s)\n", w.use("Index"), strings.Join(args, ", "))
 	}
 	for _, c := range t.Checks {
 		if c.Name != "" {
@@ -315,4 +326,9 @@ func typeormProps(fs []*Field) string {
 		names[i] = db.JSString(f.Ident)
 	}
 	return strings.Join(names, ", ")
+}
+
+// typeormDeclares reports whether @Index can state ix: TypeORM has no sort order or expressions.
+func typeormDeclares(ix Index) bool {
+	return !slices.ContainsFunc(ix.Parts, func(p IndexPart) bool { return p.Field == nil || p.Desc })
 }

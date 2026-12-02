@@ -92,11 +92,11 @@ export class PostTags {
 }
 
 // TypeORM cannot declare these indexes; add them in a migration:
-// CREATE UNIQUE INDEX "posts_live_title" ON "posts" ("title") WHERE published_on IS NOT NULL;
 // CREATE INDEX "posts_recent" ON "posts" ("published_on" DESC, "id");
 // CREATE UNIQUE INDEX "posts_title_lower" ON "posts" ((lower(title::text)));
 @Entity({ name: 'posts' })
 @Index('by_author', ['author_id', 'published_on'])
+@Index('posts_live_title', ['title'], { unique: true, where: 'published_on IS NOT NULL' })
 @Index('posts_title_idx', ['title'])
 export class Posts {
   @PrimaryGeneratedColumn('identity', { type: 'bigint', generatedIdentity: 'ALWAYS' })
