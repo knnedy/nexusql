@@ -60,6 +60,8 @@ export interface Field {
   generated?: { expr: string; stored?: boolean };
   /** The column's comment in the database; Postgres and MySQL only. */
   comment?: string;
+  /** What the database sets the column to on every update of its row (MySQL ON UPDATE). */
+  onUpdate?: string;
 }
 
 export interface Table {

@@ -179,6 +179,16 @@ function RuleTag({ rule, onSelectTable, hrefFor }: { rule: Rule; onSelectTable: 
           {!rule.stored && " · virtual"}
         </span>
       );
+    case "onUpdate":
+      return (
+        <span className={cx(tag, "h-auto min-h-5.5 border-dashed py-0.5 whitespace-normal")}>
+          set to{" "}
+          <code translate="no" className="font-mono break-words text-fg">
+            {rule.expr}
+          </code>{" "}
+          on every update
+        </span>
+      );
     case "unique":
       return <span className={tag}>unique</span>;
     case "indexed":

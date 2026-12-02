@@ -1314,6 +1314,9 @@ DDL FIDELITY (user chose it 2026-12-02, branch feat/ddl-fidelity). Plan: 1 gener
  migrations write no ON UPDATE: the user's trade-off to know) (done).
  DBML: note = comment, generated clause, ON UPDATE x, one per line (done). Kysely: nothing (the
  column stays writable). NEXT 4d: Structure rule "set to X on every update".
+ 4d Structure: onUpdate rule "set to X on every update" (dashed tag, like computed); screenshot
+ from a scratch mysql:8.4 container. ON UPDATE COMPLETE. NEXT 4e: charset/collation (decide scope:
+ MySQL column CHARACTER SET/COLLATE and PG column COLLATE when they differ from the default).
 
 ## Stage 2 backlog (found during Stage 1, not yet fixed)
 
