@@ -1292,6 +1292,8 @@ DDL FIDELITY (user chose it 2026-12-02, branch feat/ddl-fidelity). Plan: 1 gener
  MySQL backslashes doubled: GORM's driver writes it via Explain, which doubles only quotes).
  Prisma: /// lines above the field (one-cell rows in align). uncommented() removed: every
  round-tripping format keeps comments. internal/export/comment_test.go covers doc-comment formats.
+ fix: dbmlString: @dbml/core 11.1.0 reads \ in '...' as itself (only \' escapes) but in '''...'''
+ as an escape; text with \ or a newline now goes in ''' (string defaults with \ were doubled).
 
 ## Stage 2 backlog (found during Stage 1, not yet fixed)
 

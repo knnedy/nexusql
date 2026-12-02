@@ -228,8 +228,13 @@ func dbmlName(s string) string {
 	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(s) + `"`
 }
 
+// dbmlString quotes s for DBML: '...' takes a backslash as itself, so text with one or with a
+// newline goes in ”'...”', where a backslash escapes.
 func dbmlString(s string) string {
-	return "'" + strings.NewReplacer(`\`, `\\`, `'`, `\'`).Replace(s) + "'"
+	if strings.ContainsAny(s, "\\\n") {
+		return "'''" + strings.NewReplacer(`\`, `\\`, "'''", `\'''`).Replace(s) + "'''"
+	}
+	return "'" + strings.ReplaceAll(s, "'", `\'`) + "'"
 }
 
 // dbmlExpr writes a SQL expression as a DBML backtick literal, which has no
