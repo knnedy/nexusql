@@ -101,6 +101,15 @@ func TestClassify(t *testing.T) {
 		{sqlscan.Postgres, "COMMIT", false, false},
 		{sqlscan.Postgres, "ROLLBACK", false, false},
 		{sqlscan.Postgres, "frobnicate the database", true, false},
+		{sqlscan.Postgres, "(SELECT 1) UNION (SELECT 2)", false, true},
+		// MySQL's table maintenance statements report a row per table
+		{sqlscan.MySQL, "CHECK TABLE t", false, true},
+		{sqlscan.MySQL, "CHECKSUM TABLE t, u", false, true},
+		{sqlscan.MySQL, "ANALYZE TABLE t", true, true},
+		{sqlscan.MySQL, "OPTIMIZE NO_WRITE_TO_BINLOG TABLE t", true, true},
+		{sqlscan.MySQL, "REPAIR TABLE t", true, true},
+		{sqlscan.MySQL, "HELP 'contents'", false, true},
+		{sqlscan.Postgres, "ANALYZE t", true, false},
 		// may write, and may return rows: OUT parameters, a cursor, a prepared SELECT
 		{sqlscan.Postgres, "CALL double_it(21)", true, true},
 		{sqlscan.MySQL, "CALL emails()", true, true},

@@ -39,6 +39,8 @@ type Harness struct {
 	// OnUpdate creates table stamped (id, made, changed, precise), where changed and precise are
 	// set to the current time on every update; none when the dialect cannot.
 	OnUpdate []string
+	// RowStatements are statements on users that return rows though they do not start with SELECT.
+	RowStatements []string
 	// Collation exercises a column collation other than the default; none when not read.
 	Collation Collation
 	// URI names a fresh, empty database for outside tools; Connect opens one.

@@ -20,6 +20,7 @@ import (
 func TestConformance(t *testing.T) {
 	dbtest.Run(t, dbtest.Harness{
 		NoVirtualGenerated: true,
+		RowStatements:      []string{"(SELECT email FROM users) UNION (SELECT 'x')"},
 		Collation: dbtest.Collation{Want: "C", Setup: []string{`CREATE TABLE sorted (id INTEGER PRIMARY KEY,
 			code VARCHAR(20) COLLATE "C", plain VARCHAR(20))`}},
 		Comments: []string{

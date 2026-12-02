@@ -1368,3 +1368,13 @@ PK ORDER (branch fix/pk-order, backlog "composite primary keys follow column ord
    order. Row editing keys stay flag-based (order does not matter there).
  PK ORDER COMPLETE on fix/pk-order (unmerged, unpushed). NEXT: offer merge + push; then the user
  picks the next major change.
+fix/pk-order fast-forwarded into main and pushed 2026-12-03 (84931e3; no tag). Branch kept.
+(Corrected 2026-12-03: I recommended the canvas rework as next; it was already done in group C
+step 8 + large-schema work. Next real items: console rows bug, Drizzle via drizzle-kit, PG matviews.)
+CONSOLE ROWS (branch fix/console-rows, backlog "unrecognised row statements run as writes"):
+ MySQL CHECK/CHECKSUM/ANALYZE/OPTIMIZE/REPAIR TABLE and HELP returned rows the console dropped
+ (run via Exec as writes; CHECK TABLE even asked for confirmation). sqlscan classifies them:
+ ... TABLE forms have Rows; CHECK/CHECKSUM/HELP do not write. PG ANALYZE (no TABLE) unchanged.
+ Conformance "statements that report rows show them" from Harness.RowStatements (MySQL four,
+ PG a parenthesised UNION). Still open from that backlog line: a MySQL CALL shows only its
+ first result set (ADR 0010).

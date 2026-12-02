@@ -23,6 +23,21 @@ func testQuery(t *testing.T, h Harness) {
 		}
 	})
 
+	t.Run("statements that report rows show them", func(t *testing.T) {
+		if len(h.RowStatements) == 0 {
+			t.Skip("harness lists none")
+		}
+		for _, sql := range h.RowStatements {
+			res, err := Script(ctx, p, sql, 0)
+			if err != nil {
+				t.Fatalf("%s: %v", sql, err)
+			}
+			if len(res.Columns) == 0 || len(res.Rows) == 0 {
+				t.Errorf("%s: got %+v, want its result rows", sql, res)
+			}
+		}
+	})
+
 	t.Run("keeps every column when two share a name", func(t *testing.T) {
 		res, err := Script(ctx, p, "SELECT 'a' AS v, 'b' AS v", 0)
 		if err != nil {

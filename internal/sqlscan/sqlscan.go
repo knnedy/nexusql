@@ -215,6 +215,12 @@ func classify(text string, words []string) Statement {
 		// What they run is unseen, so it may write; OUT parameters, cursors and
 		// prepared SELECTs come back as a result set.
 		s.Write, s.Rows = true, true
+	case "CHECK", "CHECKSUM", "ANALYZE", "OPTIMIZE", "REPAIR":
+		// MySQL's ... TABLE forms report a row per table; Postgres's ANALYZE returns none.
+		s.Rows = has("TABLE")
+		s.Write = !s.Rows || words[0] != "CHECK" && words[0] != "CHECKSUM"
+	case "HELP":
+		s.Rows = true
 	case "BEGIN", "START", "COMMIT", "END", "ROLLBACK", "SAVEPOINT", "RELEASE":
 		// transaction control changes nothing by itself
 	default:

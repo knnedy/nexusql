@@ -18,6 +18,7 @@ import (
 
 func TestConformance(t *testing.T) {
 	dbtest.Run(t, dbtest.Harness{
+		RowStatements: []string{"CHECK TABLE users", "CHECKSUM TABLE users", "ANALYZE TABLE users", "OPTIMIZE TABLE users"},
 		Collation: dbtest.Collation{Want: "utf8mb4_bin", Setup: []string{`CREATE TABLE sorted (id INT PRIMARY KEY,
 			code VARCHAR(20) COLLATE utf8mb4_bin, plain VARCHAR(20)) DEFAULT CHARSET utf8mb4 COLLATE utf8mb4_0900_ai_ci`}},
 		OnUpdate: []string{`CREATE TABLE stamped (id INT PRIMARY KEY, made TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
