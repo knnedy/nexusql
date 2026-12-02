@@ -330,7 +330,7 @@ func goName(ident string) string {
 // struct tag value.
 func gormEscape(s string) string {
 	s = strings.ReplaceAll(s, ";", `\;`)
-	return strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(s)
+	return strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`, "\r", `\r`).Replace(s)
 }
 
 // gormTag is the struct tag literal: raw, or interpreted when it holds a backtick.

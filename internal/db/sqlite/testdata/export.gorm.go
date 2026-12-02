@@ -44,7 +44,7 @@ type OrderItems struct {
 	Qty       int32    `gorm:"column:qty;type:INTEGER;not null"`
 	Tag       *string  `gorm:"column:tag;type:VARCHAR(20);default:('at :noon')"`
 	LineTotal *float32 `gorm:"column:line total;type:REAL GENERATED ALWAYS AS (\"unit price\" * qty) STORED;->"`
-	Label     *string  `gorm:"column:label;type:TEXT GENERATED ALWAYS AS (':x' || qty) VIRTUAL;->"`
+	Label     *string  `gorm:"column:label;type:TEXT GENERATED ALWAYS AS (':x' ||\n						qty) VIRTUAL;->"`
 }
 
 func (OrderItems) TableName() string { return "order items" }

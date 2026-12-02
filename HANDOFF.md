@@ -1245,7 +1245,10 @@ DDL FIDELITY (user chose it 2026-12-02, branch feat/ddl-fidelity). Plan: 1 gener
  1c-kysely: GeneratedAlways<T> (as identity ALWAYS).
  1c-notes: Prisma gets a comment above the model with each generated column's SQL
  (generatedNote); DBML a column note: 'GENERATED ALWAYS AS (...) STORED'. Mermaid unchanged.
- NEXT: multi-line expressions (GORM tags drop them; notes break), then the merge. (SQL native; SQLAlchemy Computed; Drizzle generatedAlwaysAs; TypeORM asExpression;
+ Multi-line SQL: gormEscape escapes \n \r (a raw newline made reflect drop the whole tag, so
+ AutoMigrate made a plain column: also hit multi-line CHECKs/defaults); oneLine for the Prisma
+ and DBML notes. SQLite fixture label expression spans two lines.
+ STEP 1 (generated columns) COMPLETE. NEXT: step 2 views (comp first). (SQL native; SQLAlchemy Computed; Drizzle generatedAlwaysAs; TypeORM asExpression;
  GORM/Prisma/DBML comment or native where possible).
 
 ## Stage 2 backlog (found during Stage 1, not yet fixed)

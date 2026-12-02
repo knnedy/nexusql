@@ -100,7 +100,7 @@ class OrderItems(Base):
     qty: Mapped[int] = mapped_column(INTEGER())
     tag: Mapped[Optional[str]] = mapped_column(VARCHAR(20), server_default=text('\'at \\:noon\''))
     line_total: Mapped[Optional[float]] = mapped_column('line total', REAL(), Computed('"unit price" * qty', persisted=True))
-    label: Mapped[Optional[str]] = mapped_column(TEXT(), Computed('\'\\:x\' || qty', persisted=False))
+    label: Mapped[Optional[str]] = mapped_column(TEXT(), Computed('\'\\:x\' ||\n						qty', persisted=False))
 
 
 class PostTags(Base):

@@ -201,7 +201,7 @@ func generatedNote(m *Model, t *Table) string {
 	for _, f := range t.Fields {
 		if f.Generated != nil {
 			typ, _ := m.Dialect.SQLColumnType(f.Field)
-			lines = append(lines, "// "+strings.TrimSpace(w.q(f.Name)+" "+typ)+" "+generatedClause(f.Generated))
+			lines = append(lines, "// "+oneLine(strings.TrimSpace(w.q(f.Name)+" "+typ)+" "+generatedClause(f.Generated)))
 		}
 	}
 	switch len(lines) {
@@ -212,6 +212,9 @@ func generatedNote(m *Model, t *Table) string {
 	}
 	return "// Prisma cannot declare these generated columns; create them in a migration as below, and never write to them:\n" + strings.Join(lines, "\n")
 }
+
+// oneLine puts SQL on one line, for a line comment or a one-line string.
+func oneLine(s string) string { return strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ").Replace(s) }
 
 func sqlString(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
 

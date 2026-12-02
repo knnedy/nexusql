@@ -33,7 +33,8 @@ export const order_items = sqliteTable('order items', {
   qty: integer('qty').notNull(),
   tag: text('tag').default('at :noon'),
   line_total: real('line total').generatedAlwaysAs(sql`"unit price" * qty`, { mode: 'stored' }),
-  label: text('label').generatedAlwaysAs(sql`':x' || qty`, { mode: 'virtual' }),
+  label: text('label').generatedAlwaysAs(sql`':x' ||
+						qty`, { mode: 'virtual' }),
 });
 
 export const post_tags = sqliteTable('post_tags', {

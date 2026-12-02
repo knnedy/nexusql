@@ -39,7 +39,7 @@ model offices {
 
 // Prisma cannot declare these generated columns; create them in a migration as below, and never write to them:
 // "line total" REAL GENERATED ALWAYS AS ("unit price" * qty) STORED
-// "label" TEXT GENERATED ALWAYS AS (':x' || qty) VIRTUAL
+// "label" TEXT GENERATED ALWAYS AS (':x' || 						qty) VIRTUAL
 model order_items {
   id         Int     @id @default(autoincrement())
   unit_price Float?  @map("unit price")

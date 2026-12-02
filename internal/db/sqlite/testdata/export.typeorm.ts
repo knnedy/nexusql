@@ -69,7 +69,7 @@ export class OrderItems {
   @Column({ name: 'line total', type: 'real', nullable: true, generatedType: 'STORED', asExpression: '"unit price" * qty' })
   line_total!: number | null;
 
-  @Column({ type: 'text', nullable: true, generatedType: 'VIRTUAL', asExpression: '\':x\' || qty' })
+  @Column({ type: 'text', nullable: true, generatedType: 'VIRTUAL', asExpression: '\':x\' ||\n						qty' })
   label!: string | null;
 }
 

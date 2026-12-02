@@ -116,7 +116,7 @@ func dbmlSettings(m *Model, t *Table, f *Field) string {
 		s = append(s, "default: "+d)
 	}
 	if f.Generated != nil { // DBML has no generated columns; a note shows it in the diagram
-		s = append(s, "note: "+dbmlString(generatedClause(f.Generated)))
+		s = append(s, "note: "+dbmlString(oneLine(generatedClause(f.Generated))))
 	}
 	if len(s) == 0 {
 		return ""
