@@ -222,6 +222,8 @@ type View struct {
 	// Materialized views store their rows until refreshed (Postgres) and may have indexes.
 	Materialized bool    `json:"materialized,omitempty"`
 	Indexes      []Index `json:"indexes,omitempty"`
+	// Unpopulated: a materialized view never refreshed; reading it fails until it is.
+	Unpopulated bool `json:"unpopulated,omitempty"`
 }
 
 // Table returns the introspected table with this exact name.

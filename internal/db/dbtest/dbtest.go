@@ -40,7 +40,8 @@ type Harness struct {
 	// set to the current time on every update; none when the dialect cannot.
 	OnUpdate []string
 	// Materialized creates materialized view top_books (id, title) over books (id, title, price),
-	// with unique index top_books_id on id; none when the dialect has none.
+	// with unique index top_books_id on id, and empty_books, never populated; none when the
+	// dialect has none.
 	Materialized []string
 	// RowStatements are statements on users that return rows though they do not start with SELECT.
 	RowStatements []string

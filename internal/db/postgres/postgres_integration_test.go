@@ -24,6 +24,7 @@ func TestConformance(t *testing.T) {
 			`CREATE TABLE books (id INTEGER PRIMARY KEY, title VARCHAR(80) NOT NULL, price INTEGER NOT NULL)`,
 			`CREATE MATERIALIZED VIEW top_books AS SELECT id, title FROM books WHERE price > 20`,
 			`CREATE UNIQUE INDEX top_books_id ON top_books (id)`,
+			`CREATE MATERIALIZED VIEW empty_books AS SELECT id FROM books WITH NO DATA`,
 		},
 		RowStatements: []string{"(SELECT email FROM users) UNION (SELECT 'x')"},
 		Collation: dbtest.Collation{Want: "C", Setup: []string{`CREATE TABLE sorted (id INTEGER PRIMARY KEY,

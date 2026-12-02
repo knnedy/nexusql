@@ -1396,3 +1396,5 @@ MATERIALIZED VIEWS (user OK'd 2026-12-03, branch feat/materialized-views; Postgr
    PG export fixture: c_open_counts (count by status over b_open_posts) + unique index.
    make export-check green; 5 mutants each fail a round trip. NEXT 3: UI (Structure tag
    "materialized", its indexes; Data reads rows; unpopulated WITH NO DATA case).
+ 3a db: View.Unpopulated (relispopulated false, i.e. WITH NO DATA): reading one fails until a
+   REFRESH. Conformance: empty_books in Harness.Materialized.

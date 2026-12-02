@@ -71,6 +71,12 @@ func testMaterialized(t *testing.T, h Harness) {
 	if def := strings.ToLower(v.Definition); !strings.HasPrefix(strings.TrimSpace(def), "select") || !strings.Contains(def, "price") {
 		t.Errorf("definition = %q, want the SELECT", v.Definition)
 	}
+	if v.Unpopulated {
+		t.Errorf("top_books is marked unpopulated")
+	}
+	if e := slices.IndexFunc(sch.Views, func(v db.View) bool { return v.Name == "empty_books" }); e < 0 || !sch.Views[e].Unpopulated {
+		t.Errorf("empty_books, created WITH NO DATA, is not marked unpopulated: %+v", sch.Views)
+	}
 	want := []db.Index{{Name: "top_books_id", Columns: []string{"id"}, Parts: []db.IndexPart{{Column: "id"}}, Unique: true}}
 	if !slices.EqualFunc(v.Indexes, want, func(a, b db.Index) bool {
 		return a.Name == b.Name && a.Unique == b.Unique && slices.Equal(a.Columns, b.Columns) && slices.Equal(a.Parts, b.Parts)
