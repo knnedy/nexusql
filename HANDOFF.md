@@ -1157,6 +1157,7 @@ OPEN A FILE (user chose it 2026-12-02, branch feat/open-file): `nexusql ./app.db
  Web: useOpenFromLink(id, projects, connect.mutate) in ConnectView (errors use ConnectFailure);
  app/page.tsx wraps the view in Suspense. e2e "a link naming a saved project opens it".
  Verified with the built binary + headless Chromium. Not tested: auto-open on a real desktop.
+ Notes docs/releases/v0.4.2.md. Next: merge, push, CI, tag v0.4.2 (user's call).
 Later (not yet agreed): open a file from the command line, e.g. `nexusql ./app.db`; it fits
 how developers work and handles relative paths without a dialog.
 
