@@ -143,7 +143,7 @@ func testExport(t *testing.T, h Harness) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want, got := uncollated(declared(comparable(keyed(schema), dialect), typeormIndexes)), comparable(again, dialect)
+		want, got := declared(comparable(keyed(schema), dialect), typeormIndexes), comparable(again, dialect)
 		if h.Export.TypeORMLimits != nil {
 			h.Export.TypeORMLimits(want, got)
 		}
