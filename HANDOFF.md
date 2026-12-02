@@ -1237,6 +1237,9 @@ DDL FIDELITY (user chose it 2026-12-02, branch feat/ddl-fidelity). Plan: 1 gener
  1c-gorm: type tag "<type> GENERATED ALWAYS AS (...) STORED|VIRTUAL" plus "->" (checked by hand:
  without it GORM's Create fails "cannot INSERT into generated column"); generatedClause shared
  with the SQL DDL.
+ 1c-typeorm: generatedType + asExpression (works on all 3 with typeorm 1.1.2); TypeORM then
+ creates typeorm_metadata, now a tool table (IsUserTable), and dbtest comparable drops tool
+ tables. uncomputed() removed: every ORM round-trip checks generated columns.
  NEXT 1c exports (SQL native; SQLAlchemy Computed; Drizzle generatedAlwaysAs; TypeORM asExpression;
  GORM/Prisma/DBML comment or native where possible).
 

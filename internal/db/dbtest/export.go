@@ -59,12 +59,6 @@ func declared(s *db.Schema, keep func(db.Index) bool) *db.Schema {
 	return s
 }
 
-// uncomputed makes s's generated columns plain, for a format that writes them as such.
-func uncomputed(s *db.Schema) *db.Schema {
-	EachField(s, func(_ *db.Table, f *db.Field) { f.Generated = nil })
-	return s
-}
-
 // ClearCheckNames blanks CHECK names in each schema, for tools that make them up.
 func ClearCheckNames(schemas ...*db.Schema) {
 	for _, s := range schemas {
@@ -143,7 +137,7 @@ func testExport(t *testing.T, h Harness) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want, got := uncomputed(declared(comparable(keyed(schema), dialect), typeormIndexes)), comparable(again, dialect)
+		want, got := declared(comparable(keyed(schema), dialect), typeormIndexes), comparable(again, dialect)
 		if h.Export.TypeORMLimits != nil {
 			h.Export.TypeORMLimits(want, got)
 		}
@@ -259,7 +253,8 @@ func keyed(s *db.Schema) *db.Schema {
 // database it is in, and SQLite's foreign key names, made up from position.
 func comparable(s *db.Schema, dialect db.Exporter) *db.Schema {
 	c := *s
-	c.Tables = deepTables(s.Tables)
+	// The export leaves out tool tables, such as the one TypeORM records generated columns in.
+	c.Tables = slices.DeleteFunc(deepTables(s.Tables), func(t db.Table) bool { return !db.IsUserTable(t.Name) })
 	for i := range c.Tables {
 		c.Tables[i].Schema = ""
 	}

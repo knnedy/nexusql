@@ -8,6 +8,7 @@ var migrationTables = map[string]bool{
 	"flyway_schema_history": true,
 	"_prisma_migrations":    true,
 	"_sqlx_migrations":      true,
+	"typeorm_metadata":      true,
 }
 
 // IsUserTable reports whether a table is application data rather than a

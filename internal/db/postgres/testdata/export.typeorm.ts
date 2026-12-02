@@ -73,7 +73,7 @@ export class OrderItems {
   @Column({ type: 'character varying', length: 20, nullable: true, default: 'at :noon' })
   tag!: string | null;
 
-  @Column({ name: 'line total', type: 'real', nullable: true })
+  @Column({ name: 'line total', type: 'real', nullable: true, generatedType: 'STORED', asExpression: '("unit price" * (qty)::double precision)' })
   line_total!: number | null;
 }
 

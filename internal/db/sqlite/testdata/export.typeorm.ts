@@ -66,10 +66,10 @@ export class OrderItems {
   @Column({ type: 'varchar', length: 20, nullable: true, default: 'at :noon' })
   tag!: string | null;
 
-  @Column({ name: 'line total', type: 'real', nullable: true })
+  @Column({ name: 'line total', type: 'real', nullable: true, generatedType: 'STORED', asExpression: '"unit price" * qty' })
   line_total!: number | null;
 
-  @Column({ type: 'text', nullable: true })
+  @Column({ type: 'text', nullable: true, generatedType: 'VIRTUAL', asExpression: '\':x\' || qty' })
   label!: string | null;
 }
 
