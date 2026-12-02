@@ -1232,6 +1232,8 @@ DDL FIDELITY (user chose it 2026-12-02, branch feat/ddl-fidelity). Plan: 1 gener
  1c-sql: SQL DDL writes GENERATED ALWAYS AS (expr) STORED|VIRTUAL (same on all 3 dialects);
  fixtures' "order items" gained "line total" (stored) and label (virtual, not on PG). The ORM
  round-trips wrap want in uncomputed() until each ORM declares them; remove it per ORM.
+ 1c-sqlalchemy: Computed(expr, persisted=stored), expr through escapeBinds (SQLite fixture
+ label is ':x' || qty for that).
  NEXT 1c exports (SQL native; SQLAlchemy Computed; Drizzle generatedAlwaysAs; TypeORM asExpression;
  GORM/Prisma/DBML comment or native where possible).
 

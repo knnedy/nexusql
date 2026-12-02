@@ -10,6 +10,7 @@ from sqlalchemy import (
     CHAR,
     CheckConstraint,
     Column,
+    Computed,
     DATETIME,
     ForeignKeyConstraint,
     Index,
@@ -98,8 +99,8 @@ class OrderItems(Base):
     unit_price: Mapped[Optional[float]] = mapped_column('unit price', REAL())
     qty: Mapped[int] = mapped_column(INTEGER())
     tag: Mapped[Optional[str]] = mapped_column(VARCHAR(20), server_default=text('\'at \\:noon\''))
-    line_total: Mapped[Optional[float]] = mapped_column('line total', REAL())
-    label: Mapped[Optional[str]] = mapped_column(TEXT())
+    line_total: Mapped[Optional[float]] = mapped_column('line total', REAL(), Computed('"unit price" * qty', persisted=True))
+    label: Mapped[Optional[str]] = mapped_column(TEXT(), Computed('\'\\:x\' || qty', persisted=False))
 
 
 class PostTags(Base):

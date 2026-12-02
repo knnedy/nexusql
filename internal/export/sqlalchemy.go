@@ -215,6 +215,10 @@ func (s *saWriter) columnArgs(t *Table, f *Field, core bool) []string {
 		s.sa["Identity"] = true
 		args = append(args, "Identity()")
 	}
+	if g := f.Generated; g != nil {
+		s.sa["Computed"] = true
+		args = append(args, fmt.Sprintf("Computed(%s, persisted=%s)", pyString(escapeBinds(g.Expr)), pyBool(g.Stored)))
+	}
 	pk := slices.Contains(t.PK, f)
 	if pk {
 		args = append(args, "primary_key=True")
