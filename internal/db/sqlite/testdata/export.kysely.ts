@@ -1,4 +1,4 @@
-import type { Generated } from 'kysely';
+import type { Generated, GeneratedAlways } from 'kysely';
 
 export interface AuditLog {
   at: string | null;
@@ -27,8 +27,8 @@ export interface OrderItems {
   'unit price': number | null;
   qty: number;
   tag: Generated<string | null>;
-  'line total': number | null;
-  label: string | null;
+  'line total': GeneratedAlways<number | null>;
+  label: GeneratedAlways<string | null>;
 }
 
 export interface PostTags {

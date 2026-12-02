@@ -1242,6 +1242,7 @@ DDL FIDELITY (user chose it 2026-12-02, branch feat/ddl-fidelity). Plan: 1 gener
  tables. uncomputed() removed: every ORM round-trip checks generated columns.
  1c-drizzle: .generatedAlwaysAs(sql`...`), with { mode } where DrizzleDialect.GeneratedMode
  (MySQL, SQLite; Postgres takes none: tsc fails with one, checked). sqlTemplate shared with defaults.
+ 1c-kysely: GeneratedAlways<T> (as identity ALWAYS).
  NEXT 1c exports (SQL native; SQLAlchemy Computed; Drizzle generatedAlwaysAs; TypeORM asExpression;
  GORM/Prisma/DBML comment or native where possible).
 

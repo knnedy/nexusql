@@ -1,4 +1,4 @@
-import type { ColumnType, Generated } from 'kysely';
+import type { ColumnType, Generated, GeneratedAlways } from 'kysely';
 
 export type Numeric = ColumnType<string, number | string, number | string>;
 
@@ -41,8 +41,8 @@ export interface OrderItems {
   qty: number;
   note: string | null;
   tag: Generated<string | null>;
-  'line total': number | null;
-  label: string | null;
+  'line total': GeneratedAlways<number | null>;
+  label: GeneratedAlways<string | null>;
 }
 
 export interface PostTags {
