@@ -168,7 +168,7 @@ func testExport(t *testing.T, h Harness) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want, got := unstamped(declared(comparable(schema, dialect), sqlalchemyIndexes)), comparable(again, dialect)
+		want, got := declared(comparable(schema, dialect), sqlalchemyIndexes), comparable(again, dialect)
 		if h.Export.SQLAlchemyLimits != nil {
 			h.Export.SQLAlchemyLimits(want, got)
 		}

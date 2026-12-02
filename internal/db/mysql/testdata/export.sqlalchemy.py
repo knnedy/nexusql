@@ -17,6 +17,7 @@ from sqlalchemy import (
     DECIMAL,
     Enum,
     event,
+    FetchedValue,
     ForeignKeyConstraint,
     Index,
     JSON,
@@ -164,7 +165,7 @@ class Users(Base):
     email: Mapped[str] = mapped_column(VARCHAR(255), unique=True, comment='Where receipts go; it\'s unique.\nKept lower case, \\ trimmed.')
     name: Mapped[Optional[str]] = mapped_column(TEXT())
     created_at: Mapped[datetime.datetime] = mapped_column(mysql.DATETIME(fsp=3), server_default=text('CURRENT_TIMESTAMP(3)'))
-    joined: Mapped[Optional[datetime.datetime]] = mapped_column(mysql.TIMESTAMP(), server_default=text('CURRENT_TIMESTAMP'))
+    joined: Mapped[Optional[datetime.datetime]] = mapped_column(mysql.TIMESTAMP(), server_default=text('CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP'), server_onupdate=FetchedValue())
     active: Mapped[bool] = mapped_column(BOOLEAN(), server_default=text('1'))
     settings: Mapped[Optional[Any]] = mapped_column(JSON())
     uid: Mapped[str] = mapped_column(VARCHAR(36), server_default=text('(uuid())'))
