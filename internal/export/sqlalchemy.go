@@ -177,6 +177,13 @@ func (s *saWriter) colType(f *Field) string {
 		name, _, _ := strings.Cut(t, "(")
 		s.sa[name] = true
 	}
+	if f.Collation != "" && strings.HasSuffix(t, ")") { // SQLAlchemy's string types take collation=
+		arg := "collation=" + pyString(f.Collation)
+		if !strings.HasSuffix(t, "()") {
+			arg = ", " + arg
+		}
+		t = strings.TrimSuffix(t, ")") + arg + ")"
+	}
 	return t
 }
 

@@ -1322,7 +1322,7 @@ DDL FIDELITY (user chose it 2026-12-02, branch feat/ddl-fidelity). Plan: 1 gener
  only in the table SQL. dbtest "Collation" group. NEXT 4f SQL DDL COLLATE, then formats.
  4f SQL DDL: COLLATE <quoted> after the type; fixtures categories.slug (PG "C", MySQL
  utf8mb4_bin). ORM round trips use uncollated() until each format declares it.
- 4g TypeORM collation: (done).
+ 4g TypeORM collation: (done). SQLAlchemy: collation= inside the type call (done).
 
 ## Stage 2 backlog (found during Stage 1, not yet fixed)
 
