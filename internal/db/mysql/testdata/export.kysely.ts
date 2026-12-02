@@ -84,6 +84,16 @@ export interface Users {
   visits: Generated<number>;
 }
 
+export interface BOpenPosts {
+  id: number;
+  'post title': string;
+  status: string;
+}
+
+export interface AOpenTitles {
+  'post title': string;
+}
+
 export interface DB {
   audit_log: AuditLog;
   categories: Categories;
@@ -95,4 +105,6 @@ export interface DB {
   regions: Regions;
   tags: Tags;
   users: Users;
+  b_open_posts: BOpenPosts;
+  a_open_titles: AOpenTitles;
 }

@@ -38,6 +38,10 @@ func Kysely(m *Model) string {
 	for _, t := range m.Tables {
 		names[t] = unique(pascal(t.Ident), used)
 	}
+	viewNames := map[*View]string{}
+	for _, v := range m.Views {
+		viewNames[v] = unique(pascal(v.Ident), used)
+	}
 
 	imports := map[string]bool{}
 	helpers := map[string]bool{}
@@ -49,21 +53,25 @@ func Kysely(m *Model) string {
 		}
 		fmt.Fprintf(&body, "\nexport type %s = %s;\n", enums[e], strings.Join(vals, " | "))
 	}
+	columnType := func(f *Field) string {
+		typ := "unknown"
+		if f.Enum != nil {
+			typ = enums[f.Enum]
+		} else if k := m.Dialect.KyselyType(f.Field); k != "" {
+			typ = k
+		}
+		if slices.ContainsFunc(kyselyHelpers, func(h struct{ name, def string }) bool { return h.name == typ }) {
+			helpers[typ] = true
+		}
+		if f.Nullable && typ != "unknown" {
+			typ += " | null"
+		}
+		return typ
+	}
 	for _, t := range m.Tables {
 		fmt.Fprintf(&body, "\nexport interface %s {\n", names[t])
 		for _, f := range t.Fields {
-			typ := "unknown"
-			if f.Enum != nil {
-				typ = enums[f.Enum]
-			} else if k := m.Dialect.KyselyType(f.Field); k != "" {
-				typ = k
-			}
-			if slices.ContainsFunc(kyselyHelpers, func(h struct{ name, def string }) bool { return h.name == typ }) {
-				helpers[typ] = true
-			}
-			if f.Nullable && typ != "unknown" {
-				typ += " | null"
-			}
+			typ := columnType(f)
 			switch {
 			case f.Identity == db.IdentityAlways || f.Generated != nil:
 				imports["GeneratedAlways"] = true
@@ -76,9 +84,19 @@ func Kysely(m *Model) string {
 		}
 		body.WriteString("}\n")
 	}
+	for _, v := range m.Views {
+		fmt.Fprintf(&body, "\nexport interface %s {\n", viewNames[v])
+		for _, f := range v.Fields {
+			fmt.Fprintf(&body, "  %s: %s;\n", jsKey(f.Name), columnType(f))
+		}
+		body.WriteString("}\n")
+	}
 	body.WriteString("\nexport interface DB {\n")
 	for _, t := range m.Tables {
 		fmt.Fprintf(&body, "  %s: %s;\n", jsKey(t.Name), names[t])
+	}
+	for _, v := range m.Views {
+		fmt.Fprintf(&body, "  %s: %s;\n", jsKey(v.Name), viewNames[v])
 	}
 	body.WriteString("}\n")
 
