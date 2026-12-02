@@ -92,7 +92,7 @@ func DBML(m *Model) string {
 				dbmlName(r.To.Name), dbmlRefCols(r.ToFields), dbmlActions(r))
 		}
 	}
-	return b.String()
+	return b.String() + viewNote(m, "DBML")
 }
 
 func dbmlSettings(m *Model, t *Table, f *Field) string {

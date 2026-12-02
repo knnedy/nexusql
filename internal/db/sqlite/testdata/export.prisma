@@ -109,3 +109,9 @@ model users {
   posts_editor posts[]   @relation("posts_editor")
   posts_author posts[]   @relation("posts_author")
 }
+
+// Prisma cannot declare views; create them in a migration:
+// CREATE VIEW "b_open_posts" AS
+// SELECT id, title AS "post title", status FROM posts WHERE status <> 'done' AND title NOT LIKE '%draft%';
+// CREATE VIEW "a_open_titles" AS
+// SELECT "post title" FROM b_open_posts;

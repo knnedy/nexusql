@@ -105,3 +105,9 @@ Ref: post_tags.tag_code > tags.code
 Ref: post_tags.post_id > posts.id [delete: cascade]
 Ref: posts.editor_id > users.id
 Ref: posts.author_id > users.id
+
+// DBML cannot declare views; create them in a migration:
+// CREATE VIEW "b_open_posts" AS
+// SELECT id, title AS "post title", status FROM posts WHERE status <> 'done' AND title NOT LIKE '%draft%';
+// CREATE VIEW "a_open_titles" AS
+// SELECT "post title" FROM b_open_posts;

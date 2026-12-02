@@ -224,6 +224,22 @@ func generatedNote(m *Model, t *Table) string {
 	return "// Prisma cannot declare these generated columns; create them in a migration as below, and never write to them:\n" + strings.Join(lines, "\n")
 }
 
+// viewNote is a // comment holding the CREATE VIEW for each of m's views, for a format that
+// cannot declare them; "" when there are none.
+func viewNote(m *Model, format string) string {
+	if len(m.Views) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "\n// %s cannot declare views; create them in a migration:\n", format)
+	for _, v := range m.Views {
+		for line := range strings.Lines(ViewSQL(m, v) + "\n") {
+			b.WriteString(strings.TrimRight("// "+line, " \r\n") + "\n")
+		}
+	}
+	return b.String()
+}
+
 // oneLine puts SQL on one line, for a line comment or a one-line string.
 func oneLine(s string) string {
 	return strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ").Replace(s)

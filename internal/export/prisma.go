@@ -86,7 +86,7 @@ func Prisma(m *Model) string {
 		}
 		b.WriteString("}\n")
 	}
-	return b.String()
+	return b.String() + viewNote(m, "Prisma")
 }
 
 func prismaField(m *Model, t *Table, f *Field) []string {

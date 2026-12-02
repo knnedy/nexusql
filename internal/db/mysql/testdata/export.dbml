@@ -120,3 +120,9 @@ Ref: post_tags.post_id > posts.id [delete: cascade]
 Ref: post_tags.tag_code > tags.code
 Ref: posts.author_id > users.id
 Ref: posts.editor_id > users.id
+
+// DBML cannot declare views; create them in a migration:
+// CREATE VIEW `b_open_posts` AS
+// select `posts`.`id` AS `id`,`posts`.`title` AS `post title`,`posts`.`status` AS `status` from `posts` where ((`posts`.`status` <> 'done') and (not((`posts`.`title` like '%draft%'))));
+// CREATE VIEW `a_open_titles` AS
+// select `b_open_posts`.`post title` AS `post title` from `b_open_posts`;

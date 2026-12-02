@@ -1268,8 +1268,9 @@ DDL FIDELITY (user chose it 2026-12-02, branch feat/ddl-fidelity). Plan: 1 gener
  LIKE '%draft%'). sqlacheck now runs create_all, drop_all, create_all.
  2b-gorm: CreateViews(db) runs the CREATE VIEWs in order, after AutoMigrate; gormcheck.Main
  takes it (nil without views). viewless() removed: every ORM round-trip checks views.
- NEXT 2b other formats:
- GORM/Prisma/DBML a note with the CREATE VIEW. Then 2c UI (comp first). (SQL native; SQLAlchemy Computed; Drizzle generatedAlwaysAs; TypeORM asExpression;
+ 2b-notes: Prisma and DBML end with a // comment holding each CREATE VIEW (viewNote).
+ Mermaid unchanged. 2b COMPLETE. NEXT 2c views in the UI (comp first: sidebar section, read-only
+ Data, Structure shows the SELECT).
  GORM/Prisma/DBML comment or native where possible).
 
 ## Stage 2 backlog (found during Stage 1, not yet fixed)
