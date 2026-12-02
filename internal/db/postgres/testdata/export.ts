@@ -100,7 +100,7 @@ export const b_open_posts = pgView('b_open_posts', {
     title AS "post title",
     status
    FROM posts
-  WHERE status <> 'done'::task_status`);
+  WHERE status <> 'done'::task_status AND title::text !~~ '%draft%'::text`);
 
 export const a_open_titles = pgView('a_open_titles', {
   post_title: varchar('post title', { length: 200 }),

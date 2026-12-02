@@ -207,7 +207,7 @@ export class Users {
   posts_editor!: Posts[];
 }
 
-@ViewEntity({ name: 'b_open_posts', expression: 'SELECT id,\n    title AS "post title",\n    status\n   FROM posts\n  WHERE status <> \'done\'::task_status' })
+@ViewEntity({ name: 'b_open_posts', expression: 'SELECT id,\n    title AS "post title",\n    status\n   FROM posts\n  WHERE status <> \'done\'::task_status AND title::text !~~ \'%draft%\'::text' })
 export class BOpenPosts {
   @ViewColumn()
   id!: string | null;

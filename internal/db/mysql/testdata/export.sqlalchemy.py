@@ -13,8 +13,10 @@ from sqlalchemy import (
     Column,
     Computed,
     DATE,
+    DDL,
     DECIMAL,
     Enum,
+    event,
     ForeignKeyConstraint,
     Index,
     JSON,
@@ -170,3 +172,10 @@ class Users(Base):
     invites: Mapped[list[Invites]] = relationship('Invites', foreign_keys='[Invites.email]', back_populates='users')
     posts_author: Mapped[list[Posts]] = relationship('Posts', foreign_keys='[Posts.author_id]', back_populates='author')
     posts_editor: Mapped[list[Posts]] = relationship('Posts', foreign_keys='[Posts.editor_id]', back_populates='editor')
+
+
+# Views, which models cannot declare: create_all makes them after the tables.
+event.listen(Base.metadata, 'after_create', DDL('CREATE VIEW `b_open_posts` AS\nselect `posts`.`id` AS `id`,`posts`.`title` AS `post title`,`posts`.`status` AS `status` from `posts` where ((`posts`.`status` <> \'done\') and (not((`posts`.`title` like \'%%draft%%\'))));'))
+event.listen(Base.metadata, 'after_create', DDL('CREATE VIEW `a_open_titles` AS\nselect `b_open_posts`.`post title` AS `post title` from `b_open_posts`;'))
+event.listen(Base.metadata, 'before_drop', DDL('DROP VIEW IF EXISTS `a_open_titles`'))
+event.listen(Base.metadata, 'before_drop', DDL('DROP VIEW IF EXISTS `b_open_posts`'))

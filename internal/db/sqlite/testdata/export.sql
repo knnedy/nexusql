@@ -90,7 +90,7 @@ CREATE INDEX "posts_title_idx" ON "posts" ("title");
 CREATE UNIQUE INDEX "posts_title_lower" ON "posts" ((lower(title)));
 
 CREATE VIEW "b_open_posts" AS
-SELECT id, title AS "post title", status FROM posts WHERE status <> 'done';
+SELECT id, title AS "post title", status FROM posts WHERE status <> 'done' AND title NOT LIKE '%draft%';
 
 CREATE VIEW "a_open_titles" AS
 SELECT "post title" FROM b_open_posts;

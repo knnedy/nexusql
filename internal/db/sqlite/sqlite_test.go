@@ -121,7 +121,7 @@ func TestConformance(t *testing.T) {
 					"line total" REAL GENERATED ALWAYS AS ("unit price" * qty) STORED, label TEXT GENERATED ALWAYS AS (':x' ||
 						qty) VIRTUAL, CONSTRAINT tag_set CHECK (tag <> ':x'))`,
 				`CREATE TABLE audit_log (at TEXT, msg TEXT)`,
-				`CREATE VIEW b_open_posts AS SELECT id, title AS "post title", status FROM posts WHERE status <> 'done'`,
+				`CREATE VIEW b_open_posts AS SELECT id, title AS "post title", status FROM posts WHERE status <> 'done' AND title NOT LIKE '%draft%'`,
 				`CREATE VIEW a_open_titles AS SELECT "post title" FROM b_open_posts`,
 			},
 		},

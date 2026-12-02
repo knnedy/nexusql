@@ -198,7 +198,7 @@ export class Users {
   posts_author!: Posts[];
 }
 
-@ViewEntity({ name: 'b_open_posts', expression: 'SELECT id, title AS "post title", status FROM posts WHERE status <> \'done\'' })
+@ViewEntity({ name: 'b_open_posts', expression: 'SELECT id, title AS "post title", status FROM posts WHERE status <> \'done\' AND title NOT LIKE \'%draft%\'' })
 export class BOpenPosts {
   @ViewColumn()
   id!: number | null;

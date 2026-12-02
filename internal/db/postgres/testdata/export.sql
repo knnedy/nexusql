@@ -98,7 +98,7 @@ SELECT id,
     title AS "post title",
     status
    FROM posts
-  WHERE status <> 'done'::task_status;
+  WHERE status <> 'done'::task_status AND title::text !~~ '%draft%'::text;
 
 CREATE VIEW "a_open_titles" AS
 SELECT "post title"

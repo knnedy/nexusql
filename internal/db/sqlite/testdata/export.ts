@@ -90,7 +90,7 @@ export const b_open_posts = sqliteView('b_open_posts', {
   id: integer('id'),
   post_title: text('post title'),
   status: text('status'),
-}).as(sql`SELECT id, title AS "post title", status FROM posts WHERE status <> 'done'`);
+}).as(sql`SELECT id, title AS "post title", status FROM posts WHERE status <> 'done' AND title NOT LIKE '%draft%'`);
 
 export const a_open_titles = sqliteView('a_open_titles', {
   post_title: text('post title'),

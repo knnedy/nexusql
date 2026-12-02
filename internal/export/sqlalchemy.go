@@ -37,7 +37,25 @@ func SQLAlchemy(m *Model) string {
 			s.class(&body, t)
 		}
 	}
+	s.views(&body)
 	return s.head() + body.String()
+}
+
+// views has create_all create m's views after the tables, and drop_all drop them first; DDL
+// formats its text with %, so a % in a query is doubled.
+func (s *saWriter) views(b *strings.Builder) {
+	if len(s.m.Views) == 0 {
+		return
+	}
+	s.sa["DDL"], s.sa["event"] = true, true
+	ddl := func(sql string) string { return "DDL(" + pyString(strings.ReplaceAll(sql, "%", "%%")) + ")" }
+	b.WriteString("\n\n# Views, which models cannot declare: create_all makes them after the tables.\n")
+	for _, v := range s.m.Views {
+		fmt.Fprintf(b, "event.listen(Base.metadata, 'after_create', %s)\n", ddl(ViewSQL(s.m, v)))
+	}
+	for _, v := range slices.Backward(s.m.Views) {
+		fmt.Fprintf(b, "event.listen(Base.metadata, 'before_drop', %s)\n", ddl("DROP VIEW IF EXISTS "+sqlWriter{m: s.m, d: s.m.Dialect.SQL()}.q(v.Name)))
+	}
 }
 
 type saWriter struct {

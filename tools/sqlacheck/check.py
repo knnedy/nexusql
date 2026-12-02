@@ -1,4 +1,5 @@
-"""Imports an exported models.py, configures its mappers and creates its schema.
+"""Imports an exported models.py, configures its mappers, and creates its schema, drops it
+and creates it again, which also proves drop_all removes what create_all made.
 
 python check.py <postgres|mysql|sqlite> <uri> <models.py>
 """
@@ -28,6 +29,8 @@ def main() -> None:
     spec.loader.exec_module(models)
     configure_mappers()
     engine = create_engine(url(dialect, uri))
+    models.Base.metadata.create_all(engine)
+    models.Base.metadata.drop_all(engine)
     models.Base.metadata.create_all(engine)
     engine.dispose()
 

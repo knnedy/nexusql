@@ -210,7 +210,7 @@ export class Users {
   posts_editor!: Posts[];
 }
 
-@ViewEntity({ name: 'b_open_posts', expression: 'select `posts`.`id` AS `id`,`posts`.`title` AS `post title`,`posts`.`status` AS `status` from `posts` where (`posts`.`status` <> \'done\')' })
+@ViewEntity({ name: 'b_open_posts', expression: 'select `posts`.`id` AS `id`,`posts`.`title` AS `post title`,`posts`.`status` AS `status` from `posts` where ((`posts`.`status` <> \'done\') and (not((`posts`.`title` like \'%draft%\'))))' })
 export class BOpenPosts {
   @ViewColumn()
   id!: string;

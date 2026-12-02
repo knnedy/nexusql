@@ -101,7 +101,7 @@ export const b_open_posts = mysqlView('b_open_posts', {
   id: bigint('id', { mode: 'bigint' }).notNull(),
   post_title: varchar('post title', { length: 200 }).notNull(),
   status: enum__todo___inType('status').notNull(),
-}).as(sql`select \`posts\`.\`id\` AS \`id\`,\`posts\`.\`title\` AS \`post title\`,\`posts\`.\`status\` AS \`status\` from \`posts\` where (\`posts\`.\`status\` <> 'done')`);
+}).as(sql`select \`posts\`.\`id\` AS \`id\`,\`posts\`.\`title\` AS \`post title\`,\`posts\`.\`status\` AS \`status\` from \`posts\` where ((\`posts\`.\`status\` <> 'done') and (not((\`posts\`.\`title\` like '%draft%'))))`);
 
 export const a_open_titles = mysqlView('a_open_titles', {
   post_title: varchar('post title', { length: 200 }).notNull(),

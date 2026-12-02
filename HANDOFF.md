@@ -1263,7 +1263,10 @@ DDL FIDELITY (user chose it 2026-12-02, branch feat/ddl-fidelity). Plan: 1 gener
  recreates the views exactly on all 3. Fixture views alias title AS "post title".
  2b-drizzle: <dialect>View(name, { columns }).as(sql`...`) (DrizzleDialect.View); tsc passes.
  2b-kysely: a row interface per view (no Generated wrappers), listed in DB after the tables.
- NEXT 2b other formats: SQLAlchemy/
+ 2b-sqlalchemy: event.listen(Base.metadata, 'after_create'/'before_drop', DDL(...)) so
+ create_all makes the views and drop_all drops them first (% doubled for DDL; fixture view has
+ LIKE '%draft%'). sqlacheck now runs create_all, drop_all, create_all.
+ NEXT 2b other formats:
  GORM/Prisma/DBML a note with the CREATE VIEW. Then 2c UI (comp first). (SQL native; SQLAlchemy Computed; Drizzle generatedAlwaysAs; TypeORM asExpression;
  GORM/Prisma/DBML comment or native where possible).
 

@@ -14,7 +14,9 @@ from sqlalchemy import (
     Column,
     Computed,
     DATE,
+    DDL,
     Enum,
+    event,
     ForeignKeyConstraint,
     Identity,
     Index,
@@ -172,3 +174,10 @@ class Users(Base):
     invites: Mapped[list[Invites]] = relationship('Invites', foreign_keys='[Invites.email]', back_populates='users')
     posts_author: Mapped[list[Posts]] = relationship('Posts', foreign_keys='[Posts.author_id]', back_populates='author')
     posts_editor: Mapped[list[Posts]] = relationship('Posts', foreign_keys='[Posts.editor_id]', back_populates='editor')
+
+
+# Views, which models cannot declare: create_all makes them after the tables.
+event.listen(Base.metadata, 'after_create', DDL('CREATE VIEW "b_open_posts" AS\nSELECT id,\n    title AS "post title",\n    status\n   FROM posts\n  WHERE status <> \'done\'::task_status AND title::text !~~ \'%%draft%%\'::text;'))
+event.listen(Base.metadata, 'after_create', DDL('CREATE VIEW "a_open_titles" AS\nSELECT "post title"\n   FROM b_open_posts;'))
+event.listen(Base.metadata, 'before_drop', DDL('DROP VIEW IF EXISTS "a_open_titles"'))
+event.listen(Base.metadata, 'before_drop', DDL('DROP VIEW IF EXISTS "b_open_posts"'))
