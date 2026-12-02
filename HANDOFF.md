@@ -1364,3 +1364,7 @@ PK ORDER (branch fix/pk-order, backlog "composite primary keys follow column ord
    columnOrderKeys() puts their round trip's want in column order. SQLite PrimaryKey is nil
    without a key (was [], DeepEqual caught it). make export-check green.
    NEXT 3: web table-keys.ts uses table.primaryKey.
+ 3 web: Table.primaryKey; tableKeys (Structure keys list) writes PRIMARY KEY from it, in key
+   order. Row editing keys stay flag-based (order does not matter there).
+ PK ORDER COMPLETE on fix/pk-order (unmerged, unpushed). NEXT: offer merge + push; then the user
+ picks the next major change.

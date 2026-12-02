@@ -33,7 +33,7 @@ function indexDetail(ix: Index): string {
 /** The keys, indexes and checks the server introspected for table, in DDL order. */
 export function tableKeys(table: Table, relations: Relation[]): KeyEntry[] {
   const out: KeyEntry[] = [];
-  const pk = table.fields.filter((f) => f.isPrimaryKey).map((f) => f.name);
+  const pk = table.primaryKey ?? [];
   if (pk.length) out.push({ kind: "PRIMARY KEY", name: "", detail: cols(pk) });
 
   for (const r of relations) {

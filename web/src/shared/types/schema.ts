@@ -70,6 +70,8 @@ export interface Table {
   name: string;
   schema: string;
   fields: Field[];
+  /** The primary-key columns in key order, which may differ from column order; absent without one. */
+  primaryKey?: string[];
   /** Unique constraints and full, column-only unique indexes other than the primary key. */
   unique?: string[][];
   /** Every other index by name, with its key parts; unique ones are partial or have expressions. */

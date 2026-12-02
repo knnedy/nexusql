@@ -27,6 +27,7 @@ const orders: Table = {
     field("code"),
     field("total"),
   ],
+  primaryKey: ["id"],
   unique: [["shop_id", "code"]],
   indexes: [{ name: "orders_total_idx", columns: ["total"], parts: [{ column: "total" }] }],
   checks: [{ name: "orders_total_check", expr: "(total >= 0)" }],
@@ -45,6 +46,16 @@ describe("tableKeys", () => {
       { kind: "INDEX", name: "orders_total_idx", detail: "(total)" },
       { kind: "CHECK", name: "orders_total_check", detail: "(total >= 0)" },
     ]);
+  });
+
+  it("writes a composite primary key in key order, which may differ from column order", () => {
+    const standings: Table = {
+      name: "standings",
+      schema: "public",
+      fields: [field("season", { isPrimaryKey: true }), field("team", { isPrimaryKey: true })],
+      primaryKey: ["team", "season"],
+    };
+    expect(tableKeys(standings, [])).toEqual([{ kind: "PRIMARY KEY", name: "", detail: "(team, season)" }]);
   });
 
   it("spells an index the way SQL does: sort order, expressions, WHERE, and UNIQUE when it is", () => {
