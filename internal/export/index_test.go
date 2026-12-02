@@ -55,3 +55,27 @@ func TestAnIndexAFormatCannotDeclareStaysAsItsSQL(t *testing.T) {
 		t.Errorf("Prisma declared an index it cannot express:\n%s", prisma)
 	}
 }
+
+// GORM splits index settings on commas; one inside a WHERE or an expression is escaped.
+func TestGORMEscapesCommasInIndexSettings(t *testing.T) {
+	ex, err := db.ExporterFor(db.ProviderKindSQLite)
+	if err != nil {
+		t.Fatal(err)
+	}
+	schema := &db.Schema{Tables: []db.Table{{Name: "calc", Fields: []db.Field{
+		{Name: "id", Type: db.FieldTypeInteger, NativeType: "INTEGER", IsPrimaryKey: true},
+		{Name: "a", Type: db.FieldTypeInteger, NativeType: "INTEGER", Nullable: true},
+	}, Indexes: []db.Index{
+		{Name: "by_sum", Parts: []db.IndexPart{{Expr: "coalesce(a, 0)"}}, Columns: []string{}},
+		{Name: "by_a", Parts: []db.IndexPart{{Column: "a"}}, Columns: []string{"a"}, Where: "a IN (1, 2)"},
+	}}}}
+	out := export.GORM(export.Build(schema, ex))
+	for _, want := range []string{
+		`index:by_sum,priority:1,expression:(coalesce(a\\, 0))`,
+		`index:by_a,priority:1,where:a IN (1\\, 2)`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("GORM lacks %s:\n%s", want, out)
+		}
+	}
+}

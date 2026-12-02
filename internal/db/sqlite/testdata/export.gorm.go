@@ -56,20 +56,16 @@ type PostTags struct {
 
 func (PostTags) TableName() string { return "post_tags" }
 
-// GORM cannot declare these indexes; add them in a migration:
-// CREATE UNIQUE INDEX "posts_live_title" ON "posts" ("title") WHERE stamp IS NOT NULL;
-// CREATE INDEX "posts_recent" ON "posts" ("stamp" DESC, "id");
-// CREATE UNIQUE INDEX "posts_title_lower" ON "posts" ((lower(title)));
 type Posts struct {
-	ID       int32      `gorm:"column:id;type:INTEGER;primaryKey;autoIncrement;not null;check:status IN ('todo', 'in progress', 'done')"`
+	ID       int32      `gorm:"column:id;type:INTEGER;primaryKey;autoIncrement;not null;index:posts_recent,priority:2;index:posts_title_lower,priority:1,expression:(lower(title)),unique;check:status IN ('todo', 'in progress', 'done')"`
 	AuthorID int32      `gorm:"column:author_id;type:INTEGER;not null;index:by_author,priority:1"`
 	EditorID *int32     `gorm:"column:editor_id;type:INTEGER"`
-	Title    string     `gorm:"column:title;type:VARCHAR(200);not null;default:('it''s \"new\"');index:posts_title_idx,priority:1"`
+	Title    string     `gorm:"column:title;type:VARCHAR(200);not null;default:('it''s \"new\"');index:posts_live_title,priority:1,unique,where:stamp IS NOT NULL;index:posts_title_idx,priority:1"`
 	Status   string     `gorm:"column:status;type:TEXT;not null;default:('todo')"`
 	Body     []byte     `gorm:"column:body;type:BLOB"`
 	Score    *string    `gorm:"column:score;type:DECIMAL(10,2);default:(1.50)"`
 	Ratio    *float32   `gorm:"column:ratio;type:REAL"`
-	Stamp    *string    `gorm:"column:stamp;type:TEXT;default:(datetime('now'));index:by_author,priority:2"`
+	Stamp    *string    `gorm:"column:stamp;type:TEXT;default:(datetime('now'));index:by_author,priority:2;index:posts_recent,priority:1,sort:desc"`
 	Editor   *Users     `gorm:"foreignKey:EditorID;references:ID"`
 	Author   *Users     `gorm:"foreignKey:AuthorID;references:ID"`
 	PostTags []PostTags `gorm:"foreignKey:PostID;references:ID;constraint:OnDelete:CASCADE"`

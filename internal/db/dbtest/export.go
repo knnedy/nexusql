@@ -46,7 +46,7 @@ type Export struct {
 var (
 	typeormIndexes    = db.Index.Plain
 	sqlalchemyIndexes = func(db.Index) bool { return true }
-	gormIndexes       = db.Index.Plain
+	gormIndexes       = func(db.Index) bool { return true }
 )
 
 // declared drops from s the indexes a format leaves as a comment (keep is false).

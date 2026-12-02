@@ -68,20 +68,16 @@ type PostTags struct {
 
 func (PostTags) TableName() string { return "post_tags" }
 
-// GORM cannot declare these indexes; add them in a migration:
-// CREATE UNIQUE INDEX "posts_live_title" ON "posts" ("title") WHERE published_on IS NOT NULL;
-// CREATE INDEX "posts_recent" ON "posts" ("published_on" DESC, "id");
-// CREATE UNIQUE INDEX "posts_title_lower" ON "posts" ((lower(title::text)));
 type Posts struct {
-	ID          int64      `gorm:"column:id;type:bigint;primaryKey;autoIncrement;not null;generated:identity always"`
+	ID          int64      `gorm:"column:id;type:bigint;primaryKey;autoIncrement;not null;generated:identity always;index:posts_recent,priority:2;index:posts_title_lower,priority:1,expression:(lower(title::text)),unique"`
 	AuthorID    int32      `gorm:"column:author_id;type:integer;not null;index:by_author,priority:1"`
 	EditorID    *int32     `gorm:"column:editor_id;type:integer"`
-	Title       string     `gorm:"column:title;type:character varying(200);not null;default:('it''s \"new\"'::character varying);index:posts_title_idx,priority:1"`
+	Title       string     `gorm:"column:title;type:character varying(200);not null;default:('it''s \"new\"'::character varying);index:posts_live_title,priority:1,unique,where:published_on IS NOT NULL;index:posts_title_idx,priority:1"`
 	Status      TaskStatus `gorm:"column:status;type:task_status;not null;default:('todo'::task_status)"`
 	Body        []byte     `gorm:"column:body;type:bytea"`
 	Score       *string    `gorm:"column:score;type:numeric(10,2);default:(1.50)"`
 	Ratio       *float32   `gorm:"column:ratio;type:real"`
-	PublishedOn *time.Time `gorm:"column:published_on;type:date;index:by_author,priority:2"`
+	PublishedOn *time.Time `gorm:"column:published_on;type:date;index:by_author,priority:2;index:posts_recent,priority:1,sort:desc"`
 	Span        *string    `gorm:"column:span;type:interval"`
 	Author      *Users     `gorm:"foreignKey:AuthorID;references:ID"`
 	Editor      *Users     `gorm:"foreignKey:EditorID;references:ID"`

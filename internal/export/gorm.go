@@ -106,8 +106,7 @@ func (g *gormWriter) name() {
 }
 
 func (g *gormWriter) table(b *strings.Builder, t *Table) {
-	b.WriteString("\n" + indexNote(g.m, t, "//", "GORM", Index.Plain))
-	fmt.Fprintf(b, "type %s struct {\n", g.structs[t])
+	fmt.Fprintf(b, "\ntype %s struct {\n", g.structs[t])
 	for _, f := range t.Fields {
 		fmt.Fprintf(b, "\t%s %s %s\n", g.fields[f], g.goType(f), gormTag(g.tag(t, f)))
 	}
@@ -198,9 +197,7 @@ func (g *gormWriter) tag(t *Table, f *Field) string {
 		}
 	}
 	for _, ix := range t.Indexes {
-		if i := slices.Index(ix.Fields, f); i >= 0 && ix.Plain() {
-			parts = append(parts, fmt.Sprintf("index:%s,priority:%d", gormEscape(ix.Name), i+1))
-		}
+		parts = append(parts, g.indexTags(t, f, ix)...)
 	}
 	// GORM keeps one check per field, so check i rides on field i.
 	if i := slices.Index(t.Fields, f); i < len(t.Checks) {
@@ -213,6 +210,37 @@ func (g *gormWriter) tag(t *Table, f *Field) string {
 	}
 	return strings.Join(parts, ";")
 }
+
+// indexTags are the index settings f carries for ix: its column parts, and on the table's first
+// field the expression parts; unique and where ride on each, as GORM takes the first it finds.
+func (g *gormWriter) indexTags(t *Table, f *Field, ix Index) []string {
+	var extra string
+	if ix.Unique {
+		extra += ",unique"
+	}
+	if ix.Where != "" {
+		extra += ",where:" + gormComma(ix.Where)
+	}
+	var tags []string
+	for i, p := range ix.Parts {
+		tag := fmt.Sprintf("index:%s,priority:%d", gormEscape(ix.Name), i+1)
+		switch {
+		case p.Field == f:
+		case p.Field == nil && f == t.Fields[0]:
+			tag += ",expression:" + gormComma("("+p.Expr+")")
+		default:
+			continue
+		}
+		if p.Desc {
+			tag += ",sort:desc"
+		}
+		tags = append(tags, tag+extra)
+	}
+	return tags
+}
+
+// gormComma escapes the commas of an index setting's value, which GORM would split on.
+func gormComma(s string) string { return gormEscape(strings.ReplaceAll(s, ",", `\,`)) }
 
 func (g *gormWriter) goType(f *Field) string {
 	var t string

@@ -1184,8 +1184,10 @@ INDEX SHAPES (user chose it 2026-12-02, branch feat/index-shapes; unsupported sh
  Step 3b SQLAlchemy: declares every shape: Index(name, 'col' | text('<key as CREATE INDEX lists
  it>'), unique=True, <SQLDialect.SQLAlchemy>_where=text(...)); sqlWriter.keys shared with SQL.
  create_all round trip recreates all three on every dialect.
- NEXT: native forms where the tool has one (Prisma sort: Desc; GORM sort:desc/where/unique;
- TypeORM unique+where; Drizzle needs drizzle-kit to verify, else leave as comment; DBML
+ Step 3c GORM: index tags per part (sort:desc), expression parts on the table's first field as
+ expression:(expr), unique + where on every part (GORM keeps the first); gormComma escapes
+ commas as \, (GORM splits settings on them). AutoMigrate round trip recreates all three.
+ NEXT: native forms where the tool has one (Prisma sort: Desc; TypeORM unique+where; Drizzle needs drizzle-kit to verify, else leave as comment; DBML
  expressions in backticks), one commit each.
 Later (not yet agreed): open a file from the command line, e.g. `nexusql ./app.db`; it fits
 how developers work and handles relative paths without a dialog.
