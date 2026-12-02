@@ -62,9 +62,9 @@ export interface Table {
   name: string;
   schema: string;
   fields: Field[];
-  /** Unique constraints and full unique indexes other than the primary key. */
+  /** Unique constraints and full, column-only unique indexes other than the primary key. */
   unique?: string[][];
-  /** Plain (non-unique) column indexes by name; partial and expression ones are left out. */
+  /** Every other index by name, with its key parts; unique ones are partial or have expressions. */
   indexes?: Index[];
   /** CHECK constraints as the database prints them; name is "" for unnamed SQLite ones. */
   checks?: Check[];
@@ -77,7 +77,19 @@ export interface Check {
 
 export interface Index {
   name: string;
+  /** The column parts in order; an expression part adds none. */
   columns: string[];
+  parts: IndexPart[];
+  unique?: boolean;
+  /** A partial index's predicate, as the database prints it. */
+  where?: string;
+}
+
+/** One key of an index: a column, or an expression as the database prints it. */
+export interface IndexPart {
+  column?: string;
+  expr?: string;
+  desc?: boolean;
 }
 
 export interface Relation {

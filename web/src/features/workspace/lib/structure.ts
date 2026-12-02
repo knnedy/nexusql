@@ -29,7 +29,7 @@ export function columnRules(table: Table, relations: Relation[]): Record<string,
       if (own && !(f.allowed?.length && /\bIN\s*\(/i.test(c.expr))) rules.push({ kind: "check", expr: c.expr });
     }
     if (table.unique?.some((u) => u.length === 1 && u[0] === f.name)) rules.push({ kind: "unique" });
-    else if (!f.isPrimaryKey && table.indexes?.some((i) => i.columns[0] === f.name)) rules.push({ kind: "indexed" });
+    else if (!f.isPrimaryKey && table.indexes?.some((i) => i.parts[0]?.column === f.name)) rules.push({ kind: "indexed" });
     out[f.name] = rules;
   }
   return out;

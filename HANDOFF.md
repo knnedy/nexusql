@@ -1169,8 +1169,11 @@ INDEX SHAPES (user chose it 2026-12-02, branch feat/index-shapes; unsupported sh
  COLLATION; SQLite index_xinfo + texts split from sqlite_master.sql (indexText). Conformance
  "indexes keep their sort order, expressions and WHERE" (Keys.NoPartialIndexes for MySQL);
  expressions are bare (no outer parens). Exports skip non-plain shapes for now (model.go TODO).
- NEXT: step 2 web (details card / Structure show DESC, expressions, WHERE, unique); step 3
- exports (SQL DDL native per dialect, ORMs where they can, else a comment with the SQL).
+ Step 2 web: schema.ts Index gains parts/unique/where; tableKeys spells an index as SQL
+ ("(created_at DESC, id)", "(lower(email))", "(email) WHERE …"; isCall leaves one function call
+ unwrapped), kind UNIQUE for unique ones; columnRules marks "indexed" by parts[0].column.
+ Checked on a built binary (Structure view, scratch accounts.db).
+ NEXT: step 3 exports (SQL DDL native per dialect, ORMs where they can, else a comment with the SQL).
 Later (not yet agreed): open a file from the command line, e.g. `nexusql ./app.db`; it fits
 how developers work and handles relative paths without a dialog.
 

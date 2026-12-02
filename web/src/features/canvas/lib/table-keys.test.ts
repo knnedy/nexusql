@@ -28,7 +28,7 @@ const orders: Table = {
     field("total"),
   ],
   unique: [["shop_id", "code"]],
-  indexes: [{ name: "orders_total_idx", columns: ["total"] }],
+  indexes: [{ name: "orders_total_idx", columns: ["total"], parts: [{ column: "total" }] }],
   checks: [{ name: "orders_total_check", expr: "(total >= 0)" }],
 };
 
@@ -44,6 +44,28 @@ describe("tableKeys", () => {
       { kind: "UNIQUE", name: "", detail: "(shop_id, code)" },
       { kind: "INDEX", name: "orders_total_idx", detail: "(total)" },
       { kind: "CHECK", name: "orders_total_check", detail: "(total >= 0)" },
+    ]);
+  });
+
+  it("spells an index the way SQL does: sort order, expressions, WHERE, and UNIQUE when it is", () => {
+    const users: Table = {
+      name: "users",
+      schema: "public",
+      fields: [field("email"), field("a"), field("b"), field("gone")],
+      indexes: [
+        { name: "users_desc", columns: ["a", "b"], parts: [{ column: "a", desc: true }, { column: "b" }] },
+        { name: "users_live", columns: ["email"], parts: [{ column: "email" }], unique: true, where: "gone IS NULL" },
+        { name: "users_lower", columns: [], parts: [{ expr: "lower(email)" }], unique: true },
+        { name: "users_mixed", columns: ["a"], parts: [{ column: "a" }, { expr: "b + 1", desc: true }] },
+        { name: "users_two", columns: [], parts: [{ expr: "lower(a) || lower(b)" }] },
+      ],
+    };
+    expect(tableKeys(users, [])).toEqual([
+      { kind: "INDEX", name: "users_desc", detail: "(a DESC, b)" },
+      { kind: "UNIQUE", name: "users_live", detail: "(email) WHERE gone IS NULL" },
+      { kind: "UNIQUE", name: "users_lower", detail: "(lower(email))" },
+      { kind: "INDEX", name: "users_mixed", detail: "(a, (b + 1) DESC)" },
+      { kind: "INDEX", name: "users_two", detail: "((lower(a) || lower(b)))" },
     ]);
   });
 

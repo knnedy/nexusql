@@ -20,9 +20,13 @@ const orders: Table = {
     field("total_cents"),
     field("placed_at"),
     field("code", { type: "text" }),
+    field("note", { type: "text" }),
   ],
   unique: [["code"], ["customer_id", "placed_at"]],
-  indexes: [{ name: "orders_placed_idx", columns: ["placed_at"] }],
+  indexes: [
+    { name: "orders_placed_idx", columns: ["placed_at"], parts: [{ column: "placed_at" }] },
+    { name: "orders_expr_idx", columns: ["note"], parts: [{ expr: "lower(code)" }, { column: "note" }] },
+  ],
   checks: [
     { name: "", expr: "status IN ('pending', 'paid')" },
     { name: "positive", expr: "total_cents >= 0" },
@@ -51,6 +55,10 @@ describe("columnRules", () => {
     expect(rules.placed_at).toEqual([{ kind: "indexed" }]);
   });
 
+  it("marks a column indexed only when an index leads with it, not after an expression", () => {
+    expect(rules.note).toEqual([]);
+  });
+
   it("marks a column unique on its own, but not for a key it shares", () => {
     expect(rules.code).toEqual([{ kind: "unique" }]);
   });
@@ -72,7 +80,7 @@ describe("tableOverview", () => {
     expect(tableOverview([orders, items, customers], all)).toEqual([
       { name: "customers", columns: 1, pointsTo: 0, pointedToBy: 1 },
       { name: "items", columns: 3, pointsTo: 1, pointedToBy: 0 },
-      { name: "orders", columns: 6, pointsTo: 1, pointedToBy: 1 },
+      { name: "orders", columns: 7, pointsTo: 1, pointedToBy: 1 },
     ]);
   });
 });
