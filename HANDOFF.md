@@ -1305,6 +1305,7 @@ DDL FIDELITY (user chose it 2026-12-02, branch feat/ddl-fidelity). Plan: 1 gener
  Harness.OnUpdate (MySQL only). NEXT 4b SQL DDL ON UPDATE, then the formats, then Structure.
  4b SQL DDL: ON UPDATE after DEFAULT; MySQL fixture users.joined has it. ORM round trips use
  unstamped() until each format declares it.
+ 4c TypeORM onUpdate: (done).
 
 ## Stage 2 backlog (found during Stage 1, not yet fixed)
 
