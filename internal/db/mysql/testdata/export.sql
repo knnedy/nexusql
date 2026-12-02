@@ -8,7 +8,7 @@ CREATE TABLE `audit_log` (
 CREATE TABLE `categories` (
   `id` int AUTO_INCREMENT PRIMARY KEY,
   `parent_id` int,
-  `slug` varchar(40) NOT NULL,
+  `slug` varchar(40) COLLATE `utf8mb4_bin` NOT NULL,
   UNIQUE (`parent_id`, `slug`)
 );
 

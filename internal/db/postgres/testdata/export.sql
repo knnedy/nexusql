@@ -10,7 +10,7 @@ CREATE TABLE "audit_log" (
 CREATE TABLE "categories" (
   "id" serial PRIMARY KEY,
   "parent_id" integer,
-  "slug" character varying(40) NOT NULL,
+  "slug" character varying(40) COLLATE "C" NOT NULL,
   UNIQUE ("parent_id", "slug")
 );
 

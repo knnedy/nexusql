@@ -98,6 +98,9 @@ func (w sqlWriter) create(t *Table) string {
 	for _, f := range t.Fields {
 		typ, keepDefault := w.m.Dialect.SQLColumnType(f.Field)
 		col := strings.TrimSpace(w.q(f.Name) + " " + typ)
+		if f.Collation != "" {
+			col += " COLLATE " + w.q(f.Collation)
+		}
 		if f.Generated != nil {
 			col += " " + generatedClause(f.Generated)
 		}

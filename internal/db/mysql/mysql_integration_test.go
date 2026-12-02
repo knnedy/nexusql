@@ -122,7 +122,7 @@ func TestConformance(t *testing.T) {
 				`CREATE INDEX by_author ON posts (author_id, published_on)`,
 				`CREATE INDEX posts_recent ON posts (published_on DESC, id)`,
 				`CREATE UNIQUE INDEX posts_title_lower ON posts ((lower(title)))`,
-				`CREATE TABLE categories (id INT AUTO_INCREMENT PRIMARY KEY, parent_id INT, slug VARCHAR(40) NOT NULL,
+				`CREATE TABLE categories (id INT AUTO_INCREMENT PRIMARY KEY, parent_id INT, slug VARCHAR(40) COLLATE utf8mb4_bin NOT NULL,
 					FOREIGN KEY (parent_id) REFERENCES categories (id), UNIQUE (parent_id, slug))`,
 				`CREATE TABLE tags (code VARCHAR(20) PRIMARY KEY, label TEXT)`,
 				`CREATE TABLE post_tags (post_id BIGINT NOT NULL, tag_code VARCHAR(20) NOT NULL, PRIMARY KEY (post_id, tag_code),

@@ -104,7 +104,7 @@ func TestConformance(t *testing.T) {
 				`CREATE INDEX posts_recent ON posts (published_on DESC, id)`,
 				`CREATE UNIQUE INDEX posts_title_lower ON posts ((lower(title)))`,
 				`CREATE UNIQUE INDEX posts_live_title ON posts (title) WHERE published_on IS NOT NULL`,
-				`CREATE TABLE categories (id SERIAL PRIMARY KEY, parent_id INTEGER REFERENCES categories (id), slug VARCHAR(40) NOT NULL,
+				`CREATE TABLE categories (id SERIAL PRIMARY KEY, parent_id INTEGER REFERENCES categories (id), slug VARCHAR(40) COLLATE "C" NOT NULL,
 					UNIQUE (parent_id, slug))`,
 				`CREATE TABLE tags (code VARCHAR(20) PRIMARY KEY, label TEXT)`,
 				`CREATE TABLE post_tags (post_id BIGINT NOT NULL REFERENCES posts (id) ON DELETE CASCADE,

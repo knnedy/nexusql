@@ -1320,6 +1320,8 @@ DDL FIDELITY (user chose it 2026-12-02, branch feat/ddl-fidelity). Plan: 1 gener
  4e read: db.Field.Collation, only when not the default: MySQL vs TABLE_COLLATION (collation names
  the charset), PG information_schema collation_name (null for default). SQLite out: COLLATE is
  only in the table SQL. dbtest "Collation" group. NEXT 4f SQL DDL COLLATE, then formats.
+ 4f SQL DDL: COLLATE <quoted> after the type; fixtures categories.slug (PG "C", MySQL
+ utf8mb4_bin). ORM round trips use uncollated() until each format declares it.
 
 ## Stage 2 backlog (found during Stage 1, not yet fixed)
 
