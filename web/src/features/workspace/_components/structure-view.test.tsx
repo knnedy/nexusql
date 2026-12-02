@@ -37,6 +37,29 @@ it("shows a view's columns, the tables it reads and its CREATE VIEW, read-only",
   expect(onOpenData).toHaveBeenCalledWith("in_stock");
 });
 
+it("marks a materialized view, says when its rows change and lists its indexes", () => {
+  const counts: View = {
+    name: "post_counts",
+    schema: "",
+    fields: [field("status", "text"), field("posts", "bigint")],
+    definition: "SELECT status, count(*) AS posts FROM books GROUP BY status",
+    materialized: true,
+    indexes: [{ name: "post_counts_status", columns: ["status"], parts: [{ column: "status" }], unique: true }],
+  };
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <StructureView table="post_counts" tables={tables} views={[counts]} relations={[]} onSelectTable={() => {}} onOpenData={() => {}} hrefFor={(t) => `?table=${t}`} />
+    </QueryClientProvider>,
+  );
+  expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("post_countsmaterialized view");
+  expect(screen.getByText(/2 columns · read-only: its rows are stored from the query below and change on REFRESH MATERIALIZED VIEW/)).toBeInTheDocument();
+  const indexes = screen.getByRole("region", { name: /Indexes/ });
+  expect(within(indexes).getByText("(status)")).toBeInTheDocument();
+  expect(within(indexes).getByText("post_counts_status")).toBeInTheDocument();
+  expect(within(indexes).getByText("UNIQUE")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "CREATE MATERIALIZED VIEW statement" })).toBeInTheDocument();
+});
+
 it("shows a column's comment under its name, line breaks kept", () => {
   const client = new QueryClient();
   client.setQueryData(tableDdlQueryOptions("books", true).queryKey, "CREATE TABLE books ();\n");

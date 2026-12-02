@@ -1,5 +1,7 @@
 "use client";
 
+import { readOnlyReason } from "./lib/read-only-reason";
+import { NotRefreshed } from "./_components/not-refreshed";
 import { useState, useMemo, useCallback, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -130,6 +132,7 @@ function ExplorerInner() {
   );
 
   const selectedView = schema?.views?.find((v) => v.name === selectedTable);
+  const notRefreshed = !!selectedView?.unpopulated; // reading it would fail
   const selectedTableFields = useMemo(
     () => (schema?.tables.find((t) => t.name === selectedTable) ?? schema?.views?.find((v) => v.name === selectedTable))?.fields ?? [],
     [schema, selectedTable],
@@ -137,7 +140,7 @@ function ExplorerInner() {
 
   const tableRowsResult = useTableRows(
     selectedTable ?? "",
-    !!selectedTable,
+    !!selectedTable && !notRefreshed,
     page,
     pageSize,
     sortCol,
@@ -148,11 +151,11 @@ function ExplorerInner() {
 
   const countResult = useTableRowCount(
     selectedTable ?? "",
-    !!selectedTable,
+    !!selectedTable && !notRefreshed,
     debouncedSearch,
     filtersKey,
   );
-  const total = countResult.data?.total;
+  const total = notRefreshed ? 0 : countResult.data?.total;
 
   const rowsData = tableRowsResult.data;
   const { isLoading, isError, isFetching } = tableRowsResult;
@@ -310,33 +313,31 @@ function ExplorerInner() {
         onSaveChanges={handleSaveChanges}
         onDiscardChanges={handleDiscardChanges}
       />
-      <DataGrid
-        tableName={selectedTable ?? ""}
-        columns={rowsData?.columns ?? []}
-        fields={selectedTableFields}
-        enums={schema?.enums ?? []}
-        relations={schema?.relations ?? []}
-        rows={rowsData?.rows ?? []}
-        isLoading={isLoading}
-        isError={isError}
-        errorMessage={tableRowsResult.error?.message}
-        isFiltered={!!debouncedSearch || filters.length > 0}
-        sortCol={sortCol}
-        sortDir={sortDir}
-        onSort={handleSort}
-        pendingEdits={pendingEdits}
-        onCellEdit={handleCellEdit}
-        onNavigateFk={handleNavigateFk}
-        columnVisibility={columnVisibility}
-        onColumnVisibilityChange={setColumnVisibility}
-        readOnlyReason={
-          selectedView
-            ? "Views are read-only: their rows come from a query. Edit the tables it reads instead."
-            : readOnly
-              ? "The connection is read-only. Turn off Read-only in the top bar to edit rows."
-              : null
-        }
-      />
+      {notRefreshed ? (
+        <NotRefreshed view={selectedTable ?? ""} />
+      ) : (
+        <DataGrid
+          tableName={selectedTable ?? ""}
+          columns={rowsData?.columns ?? []}
+          fields={selectedTableFields}
+          enums={schema?.enums ?? []}
+          relations={schema?.relations ?? []}
+          rows={rowsData?.rows ?? []}
+          isLoading={isLoading}
+          isError={isError}
+          errorMessage={tableRowsResult.error?.message}
+          isFiltered={!!debouncedSearch || filters.length > 0}
+          sortCol={sortCol}
+          sortDir={sortDir}
+          onSort={handleSort}
+          pendingEdits={pendingEdits}
+          onCellEdit={handleCellEdit}
+          onNavigateFk={handleNavigateFk}
+          columnVisibility={columnVisibility}
+          onColumnVisibilityChange={setColumnVisibility}
+          readOnlyReason={readOnlyReason(selectedView, readOnly)}
+        />
+      )}
       <Pagination
         page={page}
         pageSize={pageSize}

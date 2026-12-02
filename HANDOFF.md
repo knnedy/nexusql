@@ -1398,3 +1398,11 @@ MATERIALIZED VIEWS (user OK'd 2026-12-03, branch feat/materialized-views; Postgr
    "materialized", its indexes; Data reads rows; unpopulated WITH NO DATA case).
  3a db: View.Unpopulated (relispopulated false, i.e. WITH NO DATA): reading one fails until a
    REFRESH. Conformance: empty_books in Harness.Materialized.
+ 3b web: View.materialized/indexes/unpopulated. Structure: "materialized view" tag, rows "stored
+   from the query below and change on REFRESH MATERIALIZED VIEW", Indexes section (KeyList, shared
+   with tables' keys list), CREATE MATERIALIZED VIEW box. Data: readOnlyReason() (lib, unit
+   tested) words the notice; an unpopulated one skips the rows/count queries (total 0) and shows
+   NotRefreshed ("No rows yet" + the REFRESH statement). Checked on a scratch postgres:17 with the
+   built binary: REFRESH in the console turns the empty state into rows (schema refetch on write).
+   Shots: scratchpad/matviews/*.png. MATERIALIZED VIEWS COMPLETE on feat/materialized-views
+   (unmerged, unpushed). NEXT: show shots, offer merge + push.

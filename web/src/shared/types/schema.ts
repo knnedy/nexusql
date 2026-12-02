@@ -130,6 +130,11 @@ export interface View {
   fields: Field[];
   /** The view's SELECT, as the database prints it. */
   definition: string;
+  /** A materialized view stores its rows until refreshed (Postgres) and may have indexes. */
+  materialized?: boolean;
+  indexes?: Index[];
+  /** A materialized view never refreshed: it has no rows to read until it is. */
+  unpopulated?: boolean;
 }
 
 export interface SchemaResponse {

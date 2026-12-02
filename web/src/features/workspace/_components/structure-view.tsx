@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronDown, Copy, Eye, Table2, WrapText } from "lucide-react";
 import { FormatIcon } from "@/features/export";
-import { tableKeys } from "@/features/canvas/lib/table-keys";
+import { tableKeys, type KeyEntry } from "@/features/canvas/lib/table-keys";
 import { exportFormatsQueryOptions, exportQueryOptions, tableDdlQueryOptions } from "@/shared/hooks/use-export";
 import { studioSession } from "@/shared/lib/session-storage";
 import { Menu, MenuContent, MenuItem } from "@/shared/ui/menu";
@@ -333,27 +333,34 @@ function TableStructure({ table, relations, onSelectTable, onOpenData, hrefFor }
 
       <section aria-labelledby="structure-keys-indexes-and-checks" className="mt-5">
         <Heading title="Keys, indexes and checks" count={keys.length} />
-        <Box>
-          {keys.length === 0 ? (
-            <p className="px-3 py-2.5 text-label text-fg-subtle">No keys, indexes or checks.</p>
-          ) : (
-            <ul>
-              {keys.map((k, i) => (
-                <li key={i} className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-baseline gap-2.5 border-t border-line px-3 py-2.5 first:border-t-0">
-                  <span className="font-mono text-caption font-semibold tracking-wide text-fg-subtle">{k.kind === "PRIMARY KEY" ? "PRIMARY" : k.kind}</span>
-                  <span translate="no" className="min-w-0 font-mono text-label break-words text-fg">
-                    {k.detail}
-                    {k.name && <span className="block font-sans text-fg-subtle">{k.name}</span>}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Box>
+        <KeyList keys={keys} empty="No keys, indexes or checks." />
       </section>
 
       <DdlBox table={table.name} title="CREATE statement" />
     </>
+  );
+}
+
+/** Keys, indexes and checks, each with its kind, its SQL and its name. */
+function KeyList({ keys, empty }: { keys: KeyEntry[]; empty: string }) {
+  return (
+    <Box>
+      {keys.length === 0 ? (
+        <p className="px-3 py-2.5 text-label text-fg-subtle">{empty}</p>
+      ) : (
+        <ul>
+          {keys.map((k, i) => (
+            <li key={i} className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-baseline gap-2.5 border-t border-line px-3 py-2.5 first:border-t-0">
+              <span className="font-mono text-caption font-semibold tracking-wide text-fg-subtle">{k.kind === "PRIMARY KEY" ? "PRIMARY" : k.kind}</span>
+              <span translate="no" className="min-w-0 font-mono text-label break-words text-fg">
+                {k.detail}
+                {k.name && <span className="block font-sans text-fg-subtle">{k.name}</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Box>
   );
 }
 
@@ -389,6 +396,8 @@ function ViewStructure({ view, tables, views, onSelectTable, onOpenData, hrefFor
   const viewNames = new Set(views.map((v) => v.name));
   const reads = viewReads(view.name, view.definition, [...tables.map((t) => t.name), ...viewNames]);
   const n = view.fields.length;
+  const kind = view.materialized ? "materialized view" : "view";
+  const indexes = view.materialized ? tableKeys({ name: view.name, schema: view.schema, fields: view.fields, indexes: view.indexes }, []) : [];
   return (
     <>
       <header className="mb-4 flex flex-wrap items-end gap-2.5">
@@ -396,11 +405,12 @@ function ViewStructure({ view, tables, views, onSelectTable, onOpenData, hrefFor
           <h2 translate="no" className="flex min-w-0 items-center gap-2.5 text-heading font-semibold tracking-tight text-fg">
             <span className="truncate">{view.name}</span>
             <span translate="yes" className="inline-flex h-5.5 shrink-0 items-center rounded-control border border-dashed border-line-strong px-2 text-label font-normal tracking-normal text-fg-muted">
-              view
+              {kind}
             </span>
           </h2>
           <p className="mt-0.5 text-body text-fg-subtle tabular-nums">
-            {n} {n === 1 ? "column" : "columns"} · read-only: its rows come from the query below
+            {n} {n === 1 ? "column" : "columns"} ·{" "}
+            {view.materialized ? "read-only: its rows are stored from the query below and change on REFRESH MATERIALIZED VIEW" : "read-only: its rows come from the query below"}
           </p>
         </div>
         <Button size="sm" onClick={() => onOpenData(view.name)}>
@@ -459,7 +469,14 @@ function ViewStructure({ view, tables, views, onSelectTable, onOpenData, hrefFor
         </Box>
       </section>
 
-      <DdlBox table={view.name} title="CREATE VIEW statement" />
+      {view.materialized && (
+        <section aria-labelledby="structure-indexes" className="mt-5">
+          <Heading title="Indexes" count={indexes.length} />
+          <KeyList keys={indexes} empty="No indexes." />
+        </section>
+      )}
+
+      <DdlBox table={view.name} title={`CREATE ${view.materialized ? "MATERIALIZED VIEW" : "VIEW"} statement`} />
     </>
   );
 }
