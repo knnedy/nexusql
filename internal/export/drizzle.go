@@ -221,6 +221,14 @@ func (z *drizzle) table(b *strings.Builder, t *Table, calls map[*Field]string) {
 			}
 			col += ")"
 		}
+		var note string // Drizzle has ON UPDATE only as a timestamp's onUpdateNow()
+		switch {
+		case f.OnUpdate == "":
+		case strings.HasPrefix(calls[f], "timestamp(") && strings.HasPrefix(strings.ToUpper(f.OnUpdate), "CURRENT_TIMESTAMP"):
+			col += ".onUpdateNow()"
+		default:
+			note = " // the database sets it to " + oneLine(f.OnUpdate) + " on every update"
+		}
 		if r := single[f]; r != nil {
 			z.imports[z.d.AnyColumn] = true
 			ref := fmt.Sprintf("(): %s => %s.%s", z.d.AnyColumn, z.tables[r.To], r.ToFields[0].Ident)
@@ -233,7 +241,7 @@ func (z *drizzle) table(b *strings.Builder, t *Table, calls map[*Field]string) {
 			}
 			col += ".references(" + ref + ")"
 		}
-		fmt.Fprintf(b, "%s  %s: %s,\n", jsDoc(f.Comment), f.Ident, col)
+		fmt.Fprintf(b, "%s  %s: %s,%s\n", jsDoc(f.Comment), f.Ident, col, note)
 	}
 	if len(extra) == 0 {
 		b.WriteString("});\n")

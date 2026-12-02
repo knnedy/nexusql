@@ -1308,6 +1308,8 @@ DDL FIDELITY (user chose it 2026-12-02, branch feat/ddl-fidelity). Plan: 1 gener
  4c TypeORM onUpdate: (done). SQLAlchemy: server_default=text('<default> ON UPDATE x') +
  server_onupdate=FetchedValue() (MySQL's documented way; no DDL of its own) (done).
  GORM: ON UPDATE in the type: tag (done); unstamped() removed.
+ Drizzle: .onUpdateNow() on a timestamp builder (0.45.4 has it on timestamp only), else a
+ trailing // comment (done).
 
 ## Stage 2 backlog (found during Stage 1, not yet fixed)
 

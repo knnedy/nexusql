@@ -94,7 +94,7 @@ export const users = mysqlTable('users', {
   email: varchar('email', { length: 255 }).notNull().unique(),
   name: text('name'),
   created_at: datetime('created_at', { fsp: 3 }).notNull().default(sql`CURRENT_TIMESTAMP(3)`),
-  joined: timestamp('joined').default(sql`CURRENT_TIMESTAMP`),
+  joined: timestamp('joined').default(sql`CURRENT_TIMESTAMP`).onUpdateNow(),
   active: boolean('active').notNull().default(true),
   settings: json('settings'),
   uid: varchar('uid', { length: 36 }).notNull().default(sql`(uuid())`),
