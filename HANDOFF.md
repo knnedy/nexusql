@@ -1353,3 +1353,8 @@ PK ORDER (branch fix/pk-order, backlog "composite primary keys follow column ord
  1 db.Table.PrimaryKey []string in key order: PG/MySQL index passes now keep the primary index
    (indisprimary / INDEX_NAME 'PRIMARY'); SQLite table_xinfo pk position. Conformance "a primary
    key keeps its key order". NEXT: 2 export model PK from it, 3 web table-keys from it.
+ 2 export Table.PK built from db.Table.PrimaryKey (no fallback to IsPrimaryKey flags: hand-built
+   test schemas now set PrimaryKey). SQL, Prisma @@id, DBML [pk], Drizzle primaryKey() follow it
+   (pk_test.go). SQLAlchemy, GORM, TypeORM flag each column, so their key is column order.
+   NEXT 2b: export fixture with PRIMARY KEY (b, a), round trips; SQLAlchemy
+   PrimaryKeyConstraint; GORM/TypeORM can they? else a comment.

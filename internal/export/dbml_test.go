@@ -16,7 +16,7 @@ func TestDBMLStringsKeepBackslashes(t *testing.T) {
 		t.Fatal(err)
 	}
 	def := `'C:\temp\'`
-	m := export.Build(&db.Schema{Tables: []db.Table{{Name: "files", Fields: []db.Field{
+	m := export.Build(&db.Schema{Tables: []db.Table{{Name: "files", PrimaryKey: []string{"id"}, Fields: []db.Field{
 		{Name: "id", Type: db.FieldTypeInteger, NativeType: "INTEGER", IsPrimaryKey: true},
 		{Name: "dir", Type: db.FieldTypeText, NativeType: "TEXT", Nullable: true, DefaultValue: &def},
 		{Name: "plain", Type: db.FieldTypeText, NativeType: "TEXT", Nullable: true, DefaultValue: ptr(`'it''s'`)},

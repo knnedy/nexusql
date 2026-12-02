@@ -17,7 +17,7 @@ func commented(t *testing.T) *export.Model {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return export.Build(&db.Schema{Tables: []db.Table{{Name: "users", Fields: []db.Field{
+	return export.Build(&db.Schema{Tables: []db.Table{{Name: "users", PrimaryKey: []string{"id"}, Fields: []db.Field{
 		{Name: "id", Type: db.FieldTypeInteger, NativeType: "integer", IsPrimaryKey: true},
 		{Name: "email", Type: db.FieldTypeText, NativeType: "text", Comment: "Where receipts go.\nNever */ empty."},
 		{Name: "label", Type: db.FieldTypeText, NativeType: "text", Nullable: true, Comment: "Shown name",

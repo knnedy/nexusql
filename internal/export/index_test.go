@@ -19,10 +19,10 @@ func TestAnIndexAFormatCannotDeclareStaysAsItsSQL(t *testing.T) {
 		{Name: "a", Type: db.FieldTypeInteger, NativeType: "INTEGER", Nullable: true},
 	}
 	schema := &db.Schema{Tables: []db.Table{
-		{Name: "calc", Fields: fields, Indexes: []db.Index{
+		{Name: "calc", PrimaryKey: []string{"id"}, Fields: fields, Indexes: []db.Index{
 			{Name: "by_sum", Parts: []db.IndexPart{{Expr: "a + 1"}}, Columns: []string{}},
 		}},
-		{Name: "live", Fields: fields, Indexes: []db.Index{
+		{Name: "live", PrimaryKey: []string{"id"}, Fields: fields, Indexes: []db.Index{
 			{Name: "by_a", Parts: []db.IndexPart{{Column: "a"}}, Columns: []string{"a"}, Where: "a > 0"},
 			{Name: "ghost", Parts: []db.IndexPart{{Column: "gone"}}, Columns: []string{"gone"}},
 		}},
@@ -62,7 +62,7 @@ func TestGORMEscapesCommasInIndexSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	schema := &db.Schema{Tables: []db.Table{{Name: "calc", Fields: []db.Field{
+	schema := &db.Schema{Tables: []db.Table{{Name: "calc", PrimaryKey: []string{"id"}, Fields: []db.Field{
 		{Name: "id", Type: db.FieldTypeInteger, NativeType: "INTEGER", IsPrimaryKey: true},
 		{Name: "a", Type: db.FieldTypeInteger, NativeType: "INTEGER", Nullable: true},
 	}, Indexes: []db.Index{

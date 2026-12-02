@@ -25,7 +25,7 @@ func TestDrizzleKeepsOnUpdate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := export.Build(&db.Schema{Tables: []db.Table{{Name: "stamped", Fields: []db.Field{
+	m := export.Build(&db.Schema{Tables: []db.Table{{Name: "stamped", PrimaryKey: []string{"id"}, Fields: []db.Field{
 		{Name: "id", Type: db.FieldTypeInteger, NativeType: "int", IsPrimaryKey: true},
 		{Name: "changed", Type: db.FieldTypeTimestamp, NativeType: "timestamp", Nullable: true, OnUpdate: "CURRENT_TIMESTAMP"},
 		{Name: "precise", Type: db.FieldTypeTimestamp, NativeType: "datetime(3)", Nullable: true, OnUpdate: "CURRENT_TIMESTAMP(3)"},
@@ -45,7 +45,7 @@ func TestPrismaMarksOnUpdateColumnsUpdatedAt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := export.Build(&db.Schema{Tables: []db.Table{{Name: "stamped", Fields: []db.Field{
+	m := export.Build(&db.Schema{Tables: []db.Table{{Name: "stamped", PrimaryKey: []string{"id"}, Fields: []db.Field{
 		{Name: "id", Type: db.FieldTypeInteger, NativeType: "int", IsPrimaryKey: true},
 		{Name: "changed", Type: db.FieldTypeTimestamp, NativeType: "timestamp", Nullable: true, OnUpdate: "CURRENT_TIMESTAMP"},
 		{Name: "made", Type: db.FieldTypeTimestamp, NativeType: "timestamp", Nullable: true},
@@ -65,7 +65,7 @@ func TestDBMLNotesOnUpdate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := export.Build(&db.Schema{Tables: []db.Table{{Name: "stamped", Fields: []db.Field{
+	m := export.Build(&db.Schema{Tables: []db.Table{{Name: "stamped", PrimaryKey: []string{"id"}, Fields: []db.Field{
 		{Name: "id", Type: db.FieldTypeInteger, NativeType: "int", IsPrimaryKey: true},
 		{Name: "changed", Type: db.FieldTypeTimestamp, NativeType: "timestamp", Nullable: true, OnUpdate: "CURRENT_TIMESTAMP", Comment: "Last edit"},
 	}}}}, ex)

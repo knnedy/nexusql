@@ -44,7 +44,7 @@ type Table struct {
 	Name    string // database name
 	Ident   string
 	Fields  []*Field
-	PK      []*Field // in column order
+	PK      []*Field // in key order
 	Out, In []*Relation
 	Unique  [][]*Field // unique column sets other than the primary key
 	// DeclaredUnique are the schema's own sets; Unique adds those keys reference.
@@ -105,7 +105,9 @@ func Build(schema *db.Schema, dialect db.Exporter) *Model {
 		for _, f := range t.Fields {
 			fd := &Field{Field: f, Ident: unique(ident(f.Name), tb.identUsed), Enum: enums[string(f.Type)]}
 			tb.Fields = append(tb.Fields, fd)
-			if f.IsPrimaryKey {
+		}
+		for _, c := range t.PrimaryKey {
+			if fd := tb.field(c); fd != nil {
 				tb.PK = append(tb.PK, fd)
 			}
 		}

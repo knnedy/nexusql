@@ -39,7 +39,7 @@ func TestFormatsWithoutCollationsNoteThem(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := export.Build(&db.Schema{Tables: []db.Table{{Name: "sorted", Fields: []db.Field{
+	m := export.Build(&db.Schema{Tables: []db.Table{{Name: "sorted", PrimaryKey: []string{"id"}, Fields: []db.Field{
 		{Name: "id", Type: db.FieldTypeInteger, NativeType: "int", IsPrimaryKey: true},
 		{Name: "code", Type: db.FieldTypeVarchar, NativeType: "varchar(20)", Nullable: true, Collation: "utf8mb4_bin"},
 	}}}}, ex)
