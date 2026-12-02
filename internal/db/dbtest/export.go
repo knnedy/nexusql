@@ -59,6 +59,12 @@ func declared(s *db.Schema, keep func(db.Index) bool) *db.Schema {
 	return s
 }
 
+// uncommented drops s's column comments, for a format that cannot declare them.
+func uncommented(s *db.Schema) *db.Schema {
+	EachField(s, func(_ *db.Table, f *db.Field) { f.Comment = "" })
+	return s
+}
+
 // ClearCheckNames blanks CHECK names in each schema, for tools that make them up.
 func ClearCheckNames(schemas ...*db.Schema) {
 	for _, s := range schemas {
@@ -137,7 +143,7 @@ func testExport(t *testing.T, h Harness) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want, got := declared(comparable(keyed(schema), dialect), typeormIndexes), comparable(again, dialect)
+		want, got := uncommented(declared(comparable(keyed(schema), dialect), typeormIndexes)), comparable(again, dialect)
 		if h.Export.TypeORMLimits != nil {
 			h.Export.TypeORMLimits(want, got)
 		}
@@ -162,7 +168,7 @@ func testExport(t *testing.T, h Harness) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want, got := declared(comparable(schema, dialect), sqlalchemyIndexes), comparable(again, dialect)
+		want, got := uncommented(declared(comparable(schema, dialect), sqlalchemyIndexes)), comparable(again, dialect)
 		if h.Export.SQLAlchemyLimits != nil {
 			h.Export.SQLAlchemyLimits(want, got)
 		}
@@ -208,7 +214,7 @@ func testExport(t *testing.T, h Harness) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want, got := declared(comparable(schema, dialect), gormIndexes), comparable(again, dialect)
+		want, got := uncommented(declared(comparable(schema, dialect), gormIndexes)), comparable(again, dialect)
 		// GORM names foreign keys itself (fk_<owner>_<field>), with no tag to set them,
 		// and reads a CHECK name other than [\w-]+ as expression: it becomes chk_<table>_<field>.
 		for _, s := range []*db.Schema{want, got} {

@@ -48,6 +48,10 @@ type SQLDialect struct {
 	EnumTypes         bool // enums are CREATE TYPE ... AS ENUM
 	// PKNotNull: primary key columns are NOT NULL without saying so.
 	PKNotNull bool
+	// InlineComments: a column comment is COMMENT '...' on the column, not COMMENT ON COLUMN.
+	InlineComments bool
+	// BackslashEscapes: a backslash in a string literal escapes the next character.
+	BackslashEscapes bool
 	// SQLAlchemy is SQLAlchemy's name for the dialect, which prefixes its own options (sqlite_where).
 	SQLAlchemy string
 }

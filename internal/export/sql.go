@@ -113,6 +113,9 @@ func (w sqlWriter) create(t *Table) string {
 				col += " AUTOINCREMENT"
 			}
 		}
+		if f.Comment != "" && w.d.InlineComments {
+			col += " COMMENT " + w.str(f.Comment)
+		}
 		lines = append(lines, col)
 	}
 	if len(t.PK) > 1 {
@@ -133,7 +136,21 @@ func (w sqlWriter) create(t *Table) string {
 			lines = append(lines, w.fk(r))
 		}
 	}
-	return fmt.Sprintf("CREATE TABLE %s (\n  %s\n);", w.q(t.Name), strings.Join(lines, ",\n  "))
+	s := fmt.Sprintf("CREATE TABLE %s (\n  %s\n);", w.q(t.Name), strings.Join(lines, ",\n  "))
+	for _, f := range t.Fields {
+		if f.Comment != "" && !w.d.InlineComments {
+			s += fmt.Sprintf("\nCOMMENT ON COLUMN %s.%s IS %s;", w.q(t.Name), w.q(f.Name), w.str(f.Comment))
+		}
+	}
+	return s
+}
+
+// str quotes s as a string literal of the dialect.
+func (w sqlWriter) str(s string) string {
+	if w.d.BackslashEscapes {
+		s = strings.ReplaceAll(s, `\`, `\\`)
+	}
+	return sqlString(s)
 }
 
 func (w sqlWriter) indexes(t *Table) []string {

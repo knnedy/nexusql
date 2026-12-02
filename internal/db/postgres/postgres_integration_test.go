@@ -96,6 +96,7 @@ func TestConformance(t *testing.T) {
 					author_id INTEGER NOT NULL REFERENCES users (id), editor_id INTEGER REFERENCES users (id),
 					title VARCHAR(200) NOT NULL DEFAULT 'it''s "new"', status task_status NOT NULL DEFAULT 'todo',
 					body BYTEA, score NUMERIC(10,2) DEFAULT 1.50, ratio REAL, published_on DATE, span INTERVAL)`,
+				"COMMENT ON COLUMN users.email IS 'Where receipts go; it''s unique.\nKept lower case, \\ trimmed.'",
 				`CREATE INDEX posts_title_idx ON posts (title)`,
 				`CREATE INDEX by_author ON posts (author_id, published_on)`,
 				`CREATE INDEX posts_recent ON posts (published_on DESC, id)`,

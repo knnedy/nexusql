@@ -171,7 +171,7 @@ func (exporter) Default(f db.Field) db.Default {
 }
 
 func (exporter) SQL() db.SQLDialect {
-	return db.SQLDialect{Quote: '`', PKNotNull: true, SQLAlchemy: "mysql"}
+	return db.SQLDialect{Quote: '`', PKNotNull: true, InlineComments: true, BackslashEscapes: true, SQLAlchemy: "mysql"}
 }
 
 func (exporter) SQLColumnType(f db.Field) (string, bool) {

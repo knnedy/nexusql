@@ -67,7 +67,8 @@ CREATE TABLE `tags` (
 
 CREATE TABLE `users` (
   `id` int AUTO_INCREMENT PRIMARY KEY,
-  `email` varchar(255) NOT NULL,
+  `email` varchar(255) NOT NULL COMMENT 'Where receipts go; it''s unique.
+Kept lower case, \\ trimmed.',
   `name` text,
   `created_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `joined` timestamp DEFAULT CURRENT_TIMESTAMP,

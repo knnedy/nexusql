@@ -104,7 +104,7 @@ func TestConformance(t *testing.T) {
 				})
 			},
 			Setup: []string{
-				`CREATE TABLE users (id INT AUTO_INCREMENT PRIMARY KEY, email VARCHAR(255) NOT NULL UNIQUE, name TEXT,
+				`CREATE TABLE users (id INT AUTO_INCREMENT PRIMARY KEY, email VARCHAR(255) NOT NULL UNIQUE COMMENT 'Where receipts go; it''s unique.\nKept lower case, \\ trimmed.', name TEXT,
 					created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), joined TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
 					active TINYINT(1) NOT NULL DEFAULT 1, settings JSON, uid VARCHAR(36) NOT NULL DEFAULT (uuid()),
 					visits INT UNSIGNED NOT NULL DEFAULT 0)`,

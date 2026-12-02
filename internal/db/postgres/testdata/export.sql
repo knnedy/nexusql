@@ -79,6 +79,8 @@ CREATE TABLE "users" (
   "visits" smallint NOT NULL DEFAULT '-1'::integer,
   UNIQUE ("email")
 );
+COMMENT ON COLUMN "users"."email" IS 'Where receipts go; it''s unique.
+Kept lower case, \ trimmed.';
 
 CREATE INDEX "by_author" ON "posts" ("author_id", "published_on");
 CREATE UNIQUE INDEX "posts_live_title" ON "posts" ("title") WHERE published_on IS NOT NULL;
