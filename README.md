@@ -1,5 +1,8 @@
 # NexusQL
 
+[![Latest release](https://img.shields.io/github/v/release/knnedy/nexusql?label=release)](https://github.com/knnedy/nexusql/releases/latest)
+[![CI](https://github.com/knnedy/nexusql/actions/workflows/ci.yaml/badge.svg)](https://github.com/knnedy/nexusql/actions/workflows/ci.yaml)
+
 A local-first SQL data studio: see how your tables relate, browse and edit rows, run SQL, seed fake data and export the schema. Supports Postgres, MySQL and SQLite. No installation required: download and run a single binary.
 
 ![The Diagram view of a bookshop database, with the books table selected and its details open](docs/assets/preview-canvas.png)
@@ -126,7 +129,7 @@ If you prefer to install manually:
 Each [release](https://github.com/knnedy/nexusql/releases/latest) has an archive per platform, named `nexusql_<version>_<os>_<arch>`: `linux` or `darwin` (macOS) with `amd64` or `arm64` as `.tar.gz`, and `windows_amd64` as `.zip`.
 
 ```bash
-VERSION=0.4.1   # the latest release
+VERSION=0.4.1   # or the latest, shown at the top of this page
 curl -LO https://github.com/knnedy/nexusql/releases/download/v$VERSION/nexusql_${VERSION}_linux_amd64.tar.gz
 tar -xzf nexusql_${VERSION}_linux_amd64.tar.gz nexusql
 sudo mv nexusql /usr/local/bin/

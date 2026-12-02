@@ -1145,6 +1145,8 @@ feat/update-uninstall (delete only when asked).
 User installed 0.4.1 with install.sh: fine, but "run \033[…mnexusql\033[0m to start" printed raw
 codes (old bug: info/success used %s). Fixed with %b on fix/install-colors; install.sh is fetched
 from main, so it reaches users on push, no release needed.
+README: release badge (shields.io, reads the latest GitHub release, never goes stale) and CI badge
+at the top (user asked for the version number in the README, 2026-12-02).
 Later (not yet agreed): open a file from the command line, e.g. `nexusql ./app.db`; it fits
 how developers work and handles relative paths without a dialog.
 
