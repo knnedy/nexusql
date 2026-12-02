@@ -193,6 +193,26 @@ func generatedClause(g *db.Generated) string {
 	return "GENERATED ALWAYS AS (" + g.Expr + ") VIRTUAL"
 }
 
+// generatedNote is a // comment holding the SQL for t's generated columns, which Prisma cannot
+// declare, so a migration can create them; "" when t has none.
+func generatedNote(m *Model, t *Table) string {
+	w := sqlWriter{m: m, d: m.Dialect.SQL()}
+	var lines []string
+	for _, f := range t.Fields {
+		if f.Generated != nil {
+			typ, _ := m.Dialect.SQLColumnType(f.Field)
+			lines = append(lines, "// "+strings.TrimSpace(w.q(f.Name)+" "+typ)+" "+generatedClause(f.Generated))
+		}
+	}
+	switch len(lines) {
+	case 0:
+		return ""
+	case 1:
+		return "// Prisma cannot declare this generated column; create it in a migration as below, and never write to it:\n" + lines[0]
+	}
+	return "// Prisma cannot declare these generated columns; create them in a migration as below, and never write to them:\n" + strings.Join(lines, "\n")
+}
+
 func sqlString(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
 
 // indexNote is a comment, in the format's syntax, holding the SQL for t's indexes the format

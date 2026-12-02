@@ -1243,7 +1243,9 @@ DDL FIDELITY (user chose it 2026-12-02, branch feat/ddl-fidelity). Plan: 1 gener
  1c-drizzle: .generatedAlwaysAs(sql`...`), with { mode } where DrizzleDialect.GeneratedMode
  (MySQL, SQLite; Postgres takes none: tsc fails with one, checked). sqlTemplate shared with defaults.
  1c-kysely: GeneratedAlways<T> (as identity ALWAYS).
- NEXT 1c exports (SQL native; SQLAlchemy Computed; Drizzle generatedAlwaysAs; TypeORM asExpression;
+ 1c-notes: Prisma gets a comment above the model with each generated column's SQL
+ (generatedNote); DBML a column note: 'GENERATED ALWAYS AS (...) STORED'. Mermaid unchanged.
+ NEXT: multi-line expressions (GORM tags drop them; notes break), then the merge. (SQL native; SQLAlchemy Computed; Drizzle generatedAlwaysAs; TypeORM asExpression;
  GORM/Prisma/DBML comment or native where possible).
 
 ## Stage 2 backlog (found during Stage 1, not yet fixed)

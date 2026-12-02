@@ -47,6 +47,9 @@ model offices {
   @@index([country, code], map: "country")
 }
 
+// Prisma cannot declare these generated columns; create them in a migration as below, and never write to them:
+// `line total` float GENERATED ALWAYS AS ((`unit price` * `qty`)) STORED
+// `label` varchar(30) GENERATED ALWAYS AS (concat(_utf8mb4'x',`qty`)) VIRTUAL
 model order_items {
   id         Int     @id @default(autoincrement())
   unit_price Float?  @map("unit price") @db.Float

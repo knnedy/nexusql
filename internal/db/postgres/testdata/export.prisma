@@ -43,6 +43,8 @@ model offices {
   regions regions @relation(fields: [country, code], references: [country, code], onDelete: Cascade)
 }
 
+// Prisma cannot declare this generated column; create it in a migration as below, and never write to it:
+// "line total" real GENERATED ALWAYS AS (("unit price" * (qty)::double precision)) STORED
 model order_items {
   id         Int     @id @default(autoincrement())
   unit_price Float?  @map("unit price") @db.Real

@@ -31,8 +31,8 @@ Table "order items" {
   "unit price" REAL
   qty INTEGER [not null]
   tag VARCHAR(20) [default: 'at :noon']
-  "line total" REAL
-  label TEXT
+  "line total" REAL [note: 'GENERATED ALWAYS AS ("unit price" * qty) STORED']
+  label TEXT [note: 'GENERATED ALWAYS AS (\':x\' || qty) VIRTUAL']
 
   Checks {
     `tag <> ':x'` [name: 'tag_set']

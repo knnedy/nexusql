@@ -72,6 +72,9 @@ func Prisma(m *Model) string {
 		if note := indexNote(m, t, "//", "Prisma", prismaDeclares); note != "" {
 			b.WriteString("\n" + strings.TrimSuffix(note, "\n"))
 		}
+		if note := generatedNote(m, t); note != "" {
+			b.WriteString("\n" + note)
+		}
 		fmt.Fprintf(&b, "\nmodel %s {\n%s", t.Ident, align(rows))
 		if len(block) > 0 {
 			b.WriteString("\n")
