@@ -470,3 +470,20 @@ func TestProjectListSaysWherePasswordsAreKept(t *testing.T) {
 		t.Fatalf("GET /projects: %s", w.Body)
 	}
 }
+
+func TestSchemaListsViews(t *testing.T) {
+	h := newAPI(t)
+	uri := dbtest.SQLiteFile(t, "views.db")
+	if w := call(h, "POST", "/connect", `{"uri":"`+uri+`","name":"views"}`); w.Code != http.StatusOK {
+		t.Fatalf("connect: %d %s", w.Code, w.Body)
+	}
+	call(h, "POST", "/query", `{"sql":"CREATE TABLE t (x INT); CREATE VIEW v AS SELECT x FROM t","confirmed":true}`)
+	var res struct {
+		Tables []struct{ Name string }
+		Views  []struct{ Name, Definition string }
+	}
+	w := call(h, "GET", "/schema", "")
+	if err := json.Unmarshal(w.Body.Bytes(), &res); err != nil || len(res.Tables) != 1 || len(res.Views) != 1 || res.Views[0].Name != "v" || res.Views[0].Definition != "SELECT x FROM t" {
+		t.Fatalf("GET /schema: %d %s", w.Code, w.Body)
+	}
+}

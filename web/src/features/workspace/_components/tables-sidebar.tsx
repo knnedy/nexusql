@@ -1,17 +1,20 @@
 "use client";
 
 import { useMemo, useState, type ReactNode, type Ref } from "react";
-import { ArrowLeft, ArrowRight, PanelLeftClose, PanelLeftOpen, Search, Table2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Eye, PanelLeftClose, PanelLeftOpen, Search, Table2 } from "lucide-react";
 import { cx } from "@/shared/lib/cx";
 import { describeRows, formatRows, rowShare } from "@/shared/lib/row-count";
-import type { Relation, RowCount, RowCounts, Table } from "@/shared/types/schema";
+import type { Relation, RowCount, RowCounts, Table, View } from "@/shared/types/schema";
 import { IconButton } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Skeleton } from "@/shared/ui/surface";
 import { linkedTables } from "@/shared/lib/linked-tables";
+import { viewReads } from "@/shared/lib/view-reads";
 
 interface TablesSidebarProps {
   tables: Table[];
+  /** Listed after the tables; they have no row counts, as counting runs their query. */
+  views?: View[];
   relations: Relation[];
   /** The schema is still on its way: no count, no "no tables". */
   loading?: boolean;
@@ -45,7 +48,7 @@ function Size({ count, max, on }: { count: RowCount | undefined; max: number; on
 }
 
 /** Every table, led by those linked to the selected one; filter with the field at the top. */
-export function TablesSidebar({ tables, relations, loading, counts, selected, onSelect, collapsed, onToggle, footer, filterRef }: TablesSidebarProps) {
+export function TablesSidebar({ tables, views = [], relations, loading, counts, selected, onSelect, collapsed, onToggle, footer, filterRef }: TablesSidebarProps) {
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
   const match = (name: string) => !q || name.toLowerCase().includes(q);
@@ -54,6 +57,14 @@ export function TablesSidebar({ tables, relations, loading, counts, selected, on
   const sorted = useMemo(() => [...tables].sort((a, b) => a.name.localeCompare(b.name)), [tables]);
   const shownLinked = linked.filter((l) => match(l.table));
   const shownAll = sorted.filter((t) => match(t.name));
+  const viewNames = useMemo(() => new Set(views.map((v) => v.name)), [views]);
+  const shownViews = useMemo(() => [...views].sort((a, b) => a.name.localeCompare(b.name)), [views]).filter((v) => match(v.name));
+  const selectedView = views.find((v) => v.name === selected);
+  const reads = useMemo(
+    () => (selectedView ? viewReads(selectedView.name, selectedView.definition, [...tables.map((t) => t.name), ...viewNames]) : []),
+    [selectedView, tables, viewNames],
+  );
+  const shownReads = reads.filter(match);
   const largest = useMemo(() => Math.max(0, ...Object.values(counts ?? {}).map((c) => c.rows)), [counts]);
 
   if (collapsed) {
@@ -90,8 +101,8 @@ export function TablesSidebar({ tables, relations, loading, counts, selected, on
           {shownLinked.length > 0 && (
             <section aria-label={`Linked to ${selected}`}>
               <h2 className="mx-2 mt-3 mb-1 flex text-label font-medium text-fg-subtle">
-                Linked to {selected}
-                <span className="ml-auto font-normal tabular-nums">{shownLinked.length}</span>
+                <span className="min-w-0 truncate">Linked to {selected}</span>
+                <span className="ml-auto pl-2 font-normal tabular-nums">{shownLinked.length}</span>
               </h2>
               {shownLinked.map((l) => (
                 <button
@@ -105,11 +116,29 @@ export function TablesSidebar({ tables, relations, loading, counts, selected, on
                   ) : (
                     <ArrowLeft aria-label="pointed to by" className="size-3.5 text-relation" />
                   )}
-                  <span className="truncate">{l.table}</span>
+                  <span translate="no" className="truncate">{l.table}</span>
                   <Size count={counts?.[l.table]} max={largest} />
                   <span className="col-span-2 col-start-2 truncate font-mono text-caption text-fg-subtle">{l.via}</span>
                 </button>
               ))}
+            </section>
+          )}
+          {shownReads.length > 0 && (
+            <section aria-label={`${selected} reads`}>
+              <h2 className="mx-2 mt-3 mb-1 flex text-label font-medium text-fg-subtle">
+                <span className="min-w-0 truncate">{selected} reads</span>
+                <span className="ml-auto pl-2 font-normal tabular-nums">{shownReads.length}</span>
+              </h2>
+              {shownReads.map((name) => {
+                const Icon = viewNames.has(name) ? Eye : Table2;
+                return (
+                  <button key={name} type="button" onClick={() => onSelect(name)} className={ROW}>
+                    <Icon aria-hidden className="size-3.5 text-fg-subtle" />
+                    <span translate="no" className="truncate">{name}</span>
+                    <Size count={counts?.[name]} max={largest} />
+                  </button>
+                );
+              })}
             </section>
           )}
           <section aria-label="All tables">
@@ -127,7 +156,7 @@ export function TablesSidebar({ tables, relations, loading, counts, selected, on
                   onClick={() => onSelect(t.name)}
                   className={cx(ROW, on && "bg-accent-tint font-semibold hover:bg-accent-tint")}>
                   <Table2 aria-hidden className={cx("size-3.5", on ? "text-accent" : "text-fg-subtle")} />
-                  <span className="truncate">{t.name}</span>
+                  <span translate="no" className="truncate">{t.name}</span>
                   <Size count={counts?.[t.name]} max={largest} on={on} />
                 </button>
               );
@@ -136,6 +165,29 @@ export function TablesSidebar({ tables, relations, loading, counts, selected, on
               <p className="px-2 py-4 text-label text-fg-subtle">{q ? `No table matches “${query.trim()}”.` : "This database has no tables yet."}</p>
             )}
           </section>
+          {shownViews.length > 0 && (
+            <section aria-label="Views">
+              <h2 className="mx-2 mt-3 mb-1 flex text-label font-medium text-fg-subtle">
+                Views
+                <span className="ml-auto font-normal tabular-nums">{shownViews.length}</span>
+              </h2>
+              {shownViews.map((v) => {
+                const on = v.name === selected;
+                return (
+                  <button
+                    key={v.name}
+                    type="button"
+                    aria-current={on ? "true" : undefined}
+                    onClick={() => onSelect(v.name)}
+                    className={cx(ROW, on && "bg-accent-tint font-semibold hover:bg-accent-tint")}>
+                    <Eye aria-hidden className={cx("size-3.5", on ? "text-accent" : "text-fg-subtle")} />
+                    <span translate="no" className="truncate">{v.name}</span>
+                    <span />
+                  </button>
+                );
+              })}
+            </section>
+          )}
         </nav>
       )}
       {footer && <div className="flex flex-col gap-0.5 border-t border-line p-2">{footer}</div>}

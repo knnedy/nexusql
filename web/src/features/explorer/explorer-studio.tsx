@@ -129,8 +129,9 @@ function ExplorerInner() {
     [router, searchParams],
   );
 
+  const selectedView = schema?.views?.find((v) => v.name === selectedTable);
   const selectedTableFields = useMemo(
-    () => schema?.tables.find((t) => t.name === selectedTable)?.fields ?? [],
+    () => (schema?.tables.find((t) => t.name === selectedTable) ?? schema?.views?.find((v) => v.name === selectedTable))?.fields ?? [],
     [schema, selectedTable],
   );
 
@@ -328,7 +329,13 @@ function ExplorerInner() {
         onNavigateFk={handleNavigateFk}
         columnVisibility={columnVisibility}
         onColumnVisibilityChange={setColumnVisibility}
-        readOnlyReason={readOnly ? "The connection is read-only. Turn off Read-only in the top bar to edit rows." : null}
+        readOnlyReason={
+          selectedView
+            ? "Views are read-only: their rows come from a query. Edit the tables it reads instead."
+            : readOnly
+              ? "The connection is read-only. Turn off Read-only in the top bar to edit rows."
+              : null
+        }
       />
       <Pagination
         page={page}

@@ -10,6 +10,7 @@ type schemaResponse struct {
 	Tables    []db.Table    `json:"tables"`
 	Relations []db.Relation `json:"relations"`
 	Enums     []db.EnumType `json:"enums"`
+	Views     []db.View     `json:"views,omitempty"`
 }
 
 func (h *handler) handleSchema(w http.ResponseWriter, r *http.Request) {
@@ -23,6 +24,7 @@ func (h *handler) handleSchema(w http.ResponseWriter, r *http.Request) {
 		Tables:    result.Tables,
 		Relations: result.Relations,
 		Enums:     result.Enums,
+		Views:     result.Views,
 	})
 }
 

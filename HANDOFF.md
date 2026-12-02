@@ -1274,7 +1274,13 @@ DDL FIDELITY (user chose it 2026-12-02, branch feat/ddl-fidelity). Plan: 1 gener
  Views group (eye icon, no row bar), Structure for a view (view tag, name+type columns, Reads
  from links, CREATE VIEW box, no Copy as), Data read-only notice, Diagram tables only, Ctrl+K
  finds views. 2c-server: studio readable() serves rows/count/DDL of a view; table() (edits,
- seed sample) says "<name> is a view; views are read-only". NEXT 2c-web.
+ seed sample) says "<name> is a view; views are read-only".
+ 2c-web: /api/schema returns views (it had its own response struct, dropping them); web View
+ type, viewReads() (same word rule as Go); sidebar Views group + "<view> reads" group; Structure
+ ViewStructure (DdlBox shared with tables); Data notice for views; Ctrl+K lists views as table
+ items with detail "view · N columns". e2e structure.spec "a view is listed apart...".
+ Guidelines review: translate="no" on sidebar names (tables too), notice says what to do.
+ STEP 2 (views) COMPLETE. NEXT: step 3 column comments (PG, MySQL), step 4 MySQL ON UPDATE.
 
 ## Stage 2 backlog (found during Stage 1, not yet fixed)
 

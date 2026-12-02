@@ -114,6 +114,9 @@ function WorkspaceInner() {
     const tables = [...(schema?.tables ?? [])].sort((a, b) => a.name.localeCompare(b.name));
     return [
       ...tables.map((t): SearchItem => ({ id: `table:${t.name}`, kind: "table", label: t.name, detail: `${t.fields.length} columns` })),
+      ...[...(schema?.views ?? [])]
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((v): SearchItem => ({ id: `table:${v.name}`, kind: "table", label: v.name, detail: `view · ${v.fields.length} columns`, keywords: "view" })),
       ...VIEW_TABS.map((v): SearchItem => ({ id: `view:${v.id}`, kind: "view", label: v.label, keywords: "view tab" })),
       { id: "action:sql", kind: "action", label: "Toggle SQL console", detail: "Ctrl J", keywords: "query run" },
       { id: "action:sidebar", kind: "action", label: "Toggle tables sidebar", detail: "Ctrl B", keywords: "hide show" },
@@ -156,6 +159,7 @@ function WorkspaceInner() {
         counts={counts}
         loading={schemaLoading}
         tables={schema?.tables ?? []}
+        views={schema?.views}
         relations={relations}
         selected={table}
         onSelect={selectTable}
@@ -202,6 +206,7 @@ function WorkspaceInner() {
                   counts={counts}
                   table={table}
                   tables={schema?.tables ?? []}
+                  views={schema?.views}
                   relations={relations}
                   onSelectTable={selectTable}
                   onOpenData={(name) => go({ ...selectTableUpdates(name), view: "data" })}

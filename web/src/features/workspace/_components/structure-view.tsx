@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronDown, Copy, Table2, WrapText } from "lucide-react";
+import { Check, ChevronDown, Copy, Eye, Table2, WrapText } from "lucide-react";
 import { FormatIcon } from "@/features/export";
 import { tableKeys } from "@/features/canvas/lib/table-keys";
 import { exportFormatsQueryOptions, exportQueryOptions, tableDdlQueryOptions } from "@/shared/hooks/use-export";
@@ -11,7 +11,8 @@ import { Menu, MenuContent, MenuItem } from "@/shared/ui/menu";
 import { useToast } from "@/shared/ui/toast";
 import { cx } from "@/shared/lib/cx";
 import { describeRows, formatRows } from "@/shared/lib/row-count";
-import type { Relation, RowCounts, Table } from "@/shared/types/schema";
+import type { Relation, RowCounts, Table, View } from "@/shared/types/schema";
+import { viewReads } from "@/shared/lib/view-reads";
 import { Button } from "@/shared/ui/button";
 import { SqlCode } from "@/shared/ui/sql-code";
 import { columnRules, deleteEffect, tableOverview, type Rule } from "../lib/structure";
@@ -19,6 +20,7 @@ import { columnRules, deleteEffect, tableOverview, type Rule } from "../lib/stru
 interface StructureViewProps {
   table: string | null;
   tables: Table[];
+  views?: View[];
   relations: Relation[];
   counts?: RowCounts;
   onSelectTable: (table: string) => void;
@@ -45,12 +47,15 @@ function TableLink({ table, hrefFor, onSelectTable, className, children }: { tab
 }
 
 /** The chosen table's columns, keys and DDL; every table at a glance when none is chosen. */
-export function StructureView({ table, tables, relations, counts, onSelectTable, onOpenData, hrefFor }: StructureViewProps) {
+export function StructureView({ table, tables, views = [], relations, counts, onSelectTable, onOpenData, hrefFor }: StructureViewProps) {
   const chosen = tables.find((t) => t.name === table);
+  const chosenView = chosen ? undefined : views.find((v) => v.name === table);
   return (
     <div className="absolute inset-0 overflow-auto px-6 pt-5 pb-7">
       {chosen ? (
         <TableStructure key={chosen.name} table={chosen} relations={relations} onSelectTable={onSelectTable} onOpenData={onOpenData} hrefFor={hrefFor} />
+      ) : chosenView ? (
+        <ViewStructure key={chosenView.name} view={chosenView} tables={tables} views={views} onSelectTable={onSelectTable} onOpenData={onOpenData} hrefFor={hrefFor} />
       ) : (
         <Overview tables={tables} relations={relations} counts={counts} onSelectTable={onSelectTable} hrefFor={hrefFor} />
       )}
@@ -209,8 +214,6 @@ function RuleTag({ rule, onSelectTable, hrefFor }: { rule: Rule; onSelectTable: 
 }
 
 function TableStructure({ table, relations, onSelectTable, onOpenData, hrefFor }: { table: Table; relations: Relation[]; onSelectTable: (t: string) => void; onOpenData: (t: string) => void; hrefFor: (t: string) => string }) {
-  const ddl = useQuery(tableDdlQueryOptions(table.name, true));
-  const [wrap, setWrap] = useState(false);
   const rules = columnRules(table, relations);
   const keys = tableKeys(table, relations).filter((k) => k.kind !== "FOREIGN KEY");
   const out = relations.filter((r) => r.sourceTable === table.name);
@@ -321,25 +324,108 @@ function TableStructure({ table, relations, onSelectTable, onOpenData, hrefFor }
         </Box>
       </section>
 
-      <section aria-labelledby="structure-create-statement" className="mt-5">
-        <Box>
-          <div className="flex items-center gap-2 border-b border-line bg-sunk py-1.5 pr-2 pl-3">
-            <h3 id="structure-create-statement" className="mr-auto text-label font-medium text-fg-subtle">CREATE statement</h3>
-            <Button size="sm" variant="ghost" aria-pressed={wrap} className="aria-pressed:bg-panel aria-pressed:text-fg" onClick={() => setWrap((w) => !w)}>
-              <WrapText aria-hidden />
-              Wrap
-            </Button>
-            <CopyButton text={ddl.data} label="Copy" />
+      <DdlBox table={table.name} title="CREATE statement" />
+    </>
+  );
+}
+
+/** The table's or view's DDL, from the server, to read, wrap and copy. */
+function DdlBox({ table, title }: { table: string; title: string }) {
+  const ddl = useQuery(tableDdlQueryOptions(table, true));
+  const [wrap, setWrap] = useState(false);
+  return (
+    <section aria-labelledby="structure-create-statement" className="mt-5">
+      <Box>
+        <div className="flex items-center gap-2 border-b border-line bg-sunk py-1.5 pr-2 pl-3">
+          <h3 id="structure-create-statement" className="mr-auto text-label font-medium text-fg-subtle">{title}</h3>
+          <Button size="sm" variant="ghost" aria-pressed={wrap} className="aria-pressed:bg-panel aria-pressed:text-fg" onClick={() => setWrap((w) => !w)}>
+            <WrapText aria-hidden />
+            Wrap
+          </Button>
+          <CopyButton text={ddl.data} label="Copy" />
+        </div>
+        {ddl.data ? (
+          <div translate="no">
+            <SqlCode sql={ddl.data} wrap={wrap} className="[&>pre]:bg-panel! [&>pre]:px-3.5" />
           </div>
-          {ddl.data ? (
-            <div translate="no">
-              <SqlCode sql={ddl.data} wrap={wrap} className="[&>pre]:bg-panel! [&>pre]:px-3.5" />
-            </div>
+        ) : (
+          <p className="px-3.5 py-3 font-mono text-label text-fg-subtle">{ddl.error ? ddl.error.message : "Loading…"}</p>
+        )}
+      </Box>
+    </section>
+  );
+}
+
+/** A view: its columns, what its query reads, and its CREATE VIEW; nothing to edit. */
+function ViewStructure({ view, tables, views, onSelectTable, onOpenData, hrefFor }: { view: View; tables: Table[]; views: View[]; onSelectTable: (t: string) => void; onOpenData: (t: string) => void; hrefFor: (t: string) => string }) {
+  const viewNames = new Set(views.map((v) => v.name));
+  const reads = viewReads(view.name, view.definition, [...tables.map((t) => t.name), ...viewNames]);
+  const n = view.fields.length;
+  return (
+    <>
+      <header className="mb-4 flex flex-wrap items-end gap-2.5">
+        <div className="mr-auto min-w-0">
+          <h2 translate="no" className="flex min-w-0 items-center gap-2.5 text-heading font-semibold tracking-tight text-fg">
+            <span className="truncate">{view.name}</span>
+            <span translate="yes" className="inline-flex h-5.5 shrink-0 items-center rounded-control border border-dashed border-line-strong px-2 text-label font-normal tracking-normal text-fg-muted">
+              view
+            </span>
+          </h2>
+          <p className="mt-0.5 text-body text-fg-subtle tabular-nums">
+            {n} {n === 1 ? "column" : "columns"} · read-only: its rows come from the query below
+          </p>
+        </div>
+        <Button size="sm" onClick={() => onOpenData(view.name)}>
+          <Table2 aria-hidden />
+          Open data
+        </Button>
+      </header>
+
+      <section aria-labelledby="structure-columns">
+        <Heading title="Columns" count={n} />
+        <Box className="overflow-x-auto">
+          <table className="w-full border-collapse text-body">
+            <caption className="sr-only">Columns of {view.name}</caption>
+            <thead>
+              <tr>
+                <th scope="col" className={TH}>Column</th>
+                <th scope="col" className={TH}>Type</th>
+              </tr>
+            </thead>
+            <tbody>
+              {view.fields.map((f) => (
+                <tr key={f.name} className="hover:bg-sunk">
+                  <th scope="row" translate="no" className={cx(TD, "text-left font-mono leading-5 font-medium whitespace-nowrap text-fg")}>{f.name}</th>
+                  <td translate="no" className={cx(TD, "w-1/2 font-mono text-label leading-5 text-fg-muted")}>{f.nativeType || f.type}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Box>
+      </section>
+
+      <section aria-labelledby="structure-reads-from" className="mt-5">
+        <Heading title="Reads from" count={reads.length} />
+        <Box>
+          {reads.length === 0 ? (
+            <p className="px-3 py-2.5 text-body text-fg-subtle">Its query names no table or view of this schema.</p>
           ) : (
-            <p className="px-3.5 py-3 font-mono text-label text-fg-subtle">{ddl.error ? ddl.error.message : "Loading…"}</p>
+            reads.map((name) => (
+              <div key={name} className="grid grid-cols-[1rem_minmax(0,1fr)] items-baseline gap-2 border-t border-line px-3 py-2.5 first:border-t-0">
+                {viewNames.has(name) ? <Eye aria-hidden className="size-3.5 self-center text-relation" /> : <Table2 aria-hidden className="size-3.5 self-center text-relation" />}
+                <span className="min-w-0">
+                  <TableLink table={name} hrefFor={hrefFor} onSelectTable={onSelectTable} className="font-mono font-medium text-relation hover:underline focus-visible:outline-2 focus-visible:outline-accent">
+                    {name}
+                  </TableLink>
+                  <span className="block text-label text-fg-subtle">{viewNames.has(name) ? "view" : "table"}</span>
+                </span>
+              </div>
+            ))
           )}
         </Box>
       </section>
+
+      <DdlBox table={view.name} title="CREATE VIEW statement" />
     </>
   );
 }

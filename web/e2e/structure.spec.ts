@@ -53,3 +53,28 @@ test("copies one table in any export format", async ({ page, context }) => {
   expect(copied).toContain("model orders {");
   expect(copied).not.toContain("model customers {");
 });
+
+test("a view is listed apart, shows what it reads and its CREATE VIEW, and opens read-only", async ({ page }) => {
+  await connectSqlite(page, `${SHOP};
+INSERT INTO customers (email) VALUES ('a@x.io'), ('b@x.io');
+INSERT INTO orders (customer_id, status, total_cents) VALUES (1, 'paid', 500), (2, 'pending', 900);
+CREATE VIEW paid_orders AS SELECT o.id, c.email, o.total_cents FROM orders o JOIN customers c ON c.id = o.customer_id WHERE o.status = 'paid'`);
+  await page.getByRole("tab", { name: "Structure" }).click();
+  const views = page.getByRole("region", { name: "Views" });
+  await expect(views.getByRole("button")).toHaveText(["paid_orders"]);
+  await expect(page.getByRole("region", { name: "All tables" }).getByRole("button")).toContainText(["customers", "items", "orders"]);
+  await views.getByRole("button", { name: "paid_orders" }).click();
+  await expect(page).toHaveURL(/table=paid_orders/);
+
+  await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveText("paid_ordersview");
+  await expect(page.getByRole("table", { name: "Columns of paid_orders" }).getByRole("rowheader")).toHaveText(["id", "email", "total_cents"]);
+  await expect(page.getByRole("region", { name: /Reads from/ }).getByRole("link")).toHaveText(["customers", "orders"]);
+  await expect(page.getByRole("region", { name: "CREATE VIEW statement" })).toContainText('CREATE VIEW "paid_orders" AS');
+
+  await page.getByRole("button", { name: "Open data" }).click();
+  await expect(page).toHaveURL(/view=data/);
+  await expect(page.getByRole("status").filter({ hasText: "Views are read-only" })).toBeVisible();
+  await expect(page.getByRole("gridcell", { name: "a@x.io" })).toBeVisible();
+  await page.getByRole("gridcell", { name: "a@x.io" }).dblclick();
+  await expect(page.getByRole("textbox", { name: /^Edit / })).toHaveCount(0);
+});

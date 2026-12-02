@@ -115,8 +115,18 @@ export interface EnumType {
   values: string[];
 }
 
+/** A stored query: columns to read, no keys, and nothing writes to it. */
+export interface View {
+  name: string;
+  schema: string;
+  fields: Field[];
+  /** The view's SELECT, as the database prints it. */
+  definition: string;
+}
+
 export interface SchemaResponse {
   tables: Table[];
   relations: Relation[];
   enums: EnumType[];
+  views?: View[];
 }
