@@ -31,6 +31,9 @@ func Prisma(m *Model) string {
 		var block []string
 		ignored := len(t.PK) == 0 && len(t.Unique) == 0
 		for _, f := range t.Fields {
+			for line := range strings.Lines(f.Comment) { // a one-cell row is written as is
+				rows = append(rows, []string{"/// " + strings.TrimRight(line, "\r\n")})
+			}
 			rows = append(rows, prismaField(m, t, f))
 		}
 		for _, r := range t.Out {

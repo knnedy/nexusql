@@ -1290,6 +1290,8 @@ DDL FIDELITY (user chose it 2026-12-02, branch feat/ddl-fidelity). Plan: 1 gener
  Drizzle/Kysely (JSDoc), then Structure shows the comment.
  3c TypeORM comment: option (done). SQLAlchemy comment= (done). GORM comment: tag (done; on
  MySQL backslashes doubled: GORM's driver writes it via Explain, which doubles only quotes).
+ Prisma: /// lines above the field (one-cell rows in align). uncommented() removed: every
+ round-tripping format keeps comments. internal/export/comment_test.go covers doc-comment formats.
 
 ## Stage 2 backlog (found during Stage 1, not yet fixed)
 

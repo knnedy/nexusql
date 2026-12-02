@@ -59,12 +59,6 @@ func declared(s *db.Schema, keep func(db.Index) bool) *db.Schema {
 	return s
 }
 
-// uncommented drops s's column comments, for a format that cannot declare them.
-func uncommented(s *db.Schema) *db.Schema {
-	EachField(s, func(_ *db.Table, f *db.Field) { f.Comment = "" })
-	return s
-}
-
 // ClearCheckNames blanks CHECK names in each schema, for tools that make them up.
 func ClearCheckNames(schemas ...*db.Schema) {
 	for _, s := range schemas {
