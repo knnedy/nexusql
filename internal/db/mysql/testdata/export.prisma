@@ -67,8 +67,7 @@ model post_tags {
   @@index([tag_code], map: "tag_code")
 }
 
-// Prisma cannot declare these indexes; add them in a migration:
-// CREATE INDEX `posts_recent` ON `posts` (`published_on` DESC, `id`);
+// Prisma cannot declare this index; add it in a migration:
 // CREATE UNIQUE INDEX `posts_title_lower` ON `posts` ((lower(`title`)));
 model posts {
   id           BigInt       @id @default(autoincrement())
@@ -86,6 +85,7 @@ model posts {
 
   @@index([author_id, published_on], map: "by_author")
   @@index([editor_id], map: "editor_id")
+  @@index([published_on(sort: Desc), id], map: "posts_recent")
   @@index([title])
 }
 

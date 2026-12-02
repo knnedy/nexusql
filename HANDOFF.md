@@ -1189,7 +1189,9 @@ INDEX SHAPES (user chose it 2026-12-02, branch feat/index-shapes; unsupported sh
  commas as \, (GORM splits settings on them). AutoMigrate round trip recreates all three.
  Step 3d TypeORM: @Index(name, [props], { unique, where }) when every part is an ascending
  column (typeormDeclares); DESC and expressions stay a comment (TypeORM has neither).
- NEXT: native forms where the tool has one (Prisma sort: Desc; Drizzle needs drizzle-kit to verify, else leave as comment; DBML
+ Step 3e Prisma: @@index([field(sort: Desc), …]) for column-only, full indexes (prismaDeclares);
+ expression and partial ones stay a comment (no stable Prisma form). prisma validate green.
+ NEXT: native forms where the tool has one ( Drizzle needs drizzle-kit to verify, else leave as comment; DBML
  expressions in backticks), one commit each.
 Later (not yet agreed): open a file from the command line, e.g. `nexusql ./app.db`; it fits
 how developers work and handles relative paths without a dialog.

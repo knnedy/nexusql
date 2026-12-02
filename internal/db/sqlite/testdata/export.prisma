@@ -57,7 +57,6 @@ model post_tags {
 
 // Prisma cannot declare these indexes; add them in a migration:
 // CREATE UNIQUE INDEX "posts_live_title" ON "posts" ("title") WHERE stamp IS NOT NULL;
-// CREATE INDEX "posts_recent" ON "posts" ("stamp" DESC, "id");
 // CREATE UNIQUE INDEX "posts_title_lower" ON "posts" ((lower(title)));
 model posts {
   id        Int         @id @default(autoincrement())
@@ -74,6 +73,7 @@ model posts {
   post_tags post_tags[]
 
   @@index([author_id, stamp], map: "by_author")
+  @@index([stamp(sort: Desc), id], map: "posts_recent")
   @@index([title])
 }
 

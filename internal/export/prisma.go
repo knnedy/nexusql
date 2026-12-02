@@ -58,10 +58,9 @@ func Prisma(m *Model) string {
 			}
 		}
 		for _, ix := range t.Indexes {
-			if !ix.Plain() {
-				continue
+			if prismaDeclares(ix) {
+				block = append(block, fmt.Sprintf("@@index([%s]%s)", sortedIdents(ix), indexMap(t, ix)))
 			}
-			block = append(block, fmt.Sprintf("@@index([%s]%s)", idents(ix.Fields), indexMap(t, ix)))
 		}
 		if t.Ident != t.Name {
 			block = append(block, fmt.Sprintf("@@map(%s)", prismaString(t.Name)))
@@ -70,7 +69,7 @@ func Prisma(m *Model) string {
 			b.WriteString("\n/// The table has no primary key or unique column, so Prisma Client cannot use it.")
 			block = append(block, "@@ignore")
 		}
-		if note := indexNote(m, t, "//", "Prisma", Index.Plain); note != "" {
+		if note := indexNote(m, t, "//", "Prisma", prismaDeclares); note != "" {
 			b.WriteString("\n" + strings.TrimSuffix(note, "\n"))
 		}
 		fmt.Fprintf(&b, "\nmodel %s {\n%s", t.Ident, align(rows))
@@ -205,6 +204,23 @@ func indexMap(t *Table, ix Index) string {
 		return ""
 	}
 	return ", map: " + prismaString(ix.Name)
+}
+
+// prismaDeclares reports whether @@index can state ix: columns, each either way, over every row.
+func prismaDeclares(ix Index) bool {
+	return ix.Where == "" && len(ix.Fields) == len(ix.Parts)
+}
+
+// sortedIdents lists ix's fields, a descending one as field(sort: Desc).
+func sortedIdents(ix Index) string {
+	names := make([]string, len(ix.Parts))
+	for i, p := range ix.Parts {
+		names[i] = p.Field.Ident
+		if p.Desc {
+			names[i] += "(sort: Desc)"
+		}
+	}
+	return strings.Join(names, ", ")
 }
 
 func relName(r *Relation) string {
