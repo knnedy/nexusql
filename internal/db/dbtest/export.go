@@ -45,7 +45,7 @@ type Export struct {
 // Indexes each ORM declares; the export leaves the rest as a comment with their SQL.
 var (
 	typeormIndexes    = db.Index.Plain
-	sqlalchemyIndexes = db.Index.Plain
+	sqlalchemyIndexes = func(db.Index) bool { return true }
 	gormIndexes       = db.Index.Plain
 )
 

@@ -110,9 +110,6 @@ class PostTags(Base):
     tags: Mapped[Tags] = relationship('Tags', foreign_keys=[tag_code], back_populates='post_tags')
 
 
-# SQLAlchemy cannot declare these indexes; add them in a migration:
-# CREATE INDEX `posts_recent` ON `posts` (`published_on` DESC, `id`);
-# CREATE UNIQUE INDEX `posts_title_lower` ON `posts` ((lower(`title`)));
 class Posts(Base):
     __tablename__ = 'posts'
     __table_args__ = (
@@ -120,7 +117,9 @@ class Posts(Base):
         ForeignKeyConstraint(['editor_id'], ['users.id'], name='posts_ibfk_2'),
         Index('by_author', 'author_id', 'published_on'),
         Index('editor_id', 'editor_id'),
+        Index('posts_recent', text('`published_on` DESC'), 'id'),
         Index('posts_title_idx', 'title'),
+        Index('posts_title_lower', text('(lower(`title`))'), unique=True),
     )
 
     id: Mapped[int] = mapped_column(mysql.BIGINT(), primary_key=True, nullable=False)

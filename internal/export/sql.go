@@ -131,6 +131,19 @@ func IndexSQL(m *Model, t *Table, ix Index) string {
 }
 
 func (w sqlWriter) index(t *Table, ix Index) string {
+	create := "CREATE INDEX"
+	if ix.Unique {
+		create = "CREATE UNIQUE INDEX"
+	}
+	s := fmt.Sprintf("%s %s ON %s (%s)", create, w.q(ix.Name), w.q(t.Name), strings.Join(w.keys(ix), ", "))
+	if ix.Where != "" {
+		s += " WHERE " + ix.Where
+	}
+	return s + ";"
+}
+
+// keys are ix's key parts as CREATE INDEX lists them.
+func (w sqlWriter) keys(ix Index) []string {
 	keys := make([]string, len(ix.Parts))
 	for i, p := range ix.Parts {
 		keys[i] = "(" + p.Expr + ")" // an expression key needs its own parentheses
@@ -141,15 +154,7 @@ func (w sqlWriter) index(t *Table, ix Index) string {
 			keys[i] += " DESC"
 		}
 	}
-	create := "CREATE INDEX"
-	if ix.Unique {
-		create = "CREATE UNIQUE INDEX"
-	}
-	s := fmt.Sprintf("%s %s ON %s (%s)", create, w.q(ix.Name), w.q(t.Name), strings.Join(keys, ", "))
-	if ix.Where != "" {
-		s += " WHERE " + ix.Where
-	}
-	return s + ";"
+	return keys
 }
 
 // foreignKeys are the ALTER TABLE statements adding t's foreign keys, where

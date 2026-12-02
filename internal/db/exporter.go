@@ -48,6 +48,8 @@ type SQLDialect struct {
 	EnumTypes         bool // enums are CREATE TYPE ... AS ENUM
 	// PKNotNull: primary key columns are NOT NULL without saying so.
 	PKNotNull bool
+	// SQLAlchemy is SQLAlchemy's name for the dialect, which prefixes its own options (sqlite_where).
+	SQLAlchemy string
 }
 
 // DrizzleDialect describes one drizzle-orm dialect module.

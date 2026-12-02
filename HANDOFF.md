@@ -1180,9 +1180,13 @@ INDEX SHAPES (user chose it 2026-12-02, branch feat/index-shapes; unsupported sh
  gained posts_recent (DESC), posts_title_lower (unique lower(title)), posts_live_title (partial,
  not MySQL). dbtest typeormIndexes/sqlalchemyIndexes/gormIndexes = what each ORM declares;
  declared() drops the rest from the round trip's want (deepTables now clones Indexes).
- make export-check green. NEXT: native forms where the tool has one (Prisma sort: Desc;
- Drizzle .desc()/sql``/.where/uniqueIndex; SQLAlchemy text()/desc()/<dialect>_where; GORM
- sort:desc/where/unique; TypeORM unique+where; DBML expressions in backticks), one commit each.
+ make export-check green.
+ Step 3b SQLAlchemy: declares every shape: Index(name, 'col' | text('<key as CREATE INDEX lists
+ it>'), unique=True, <SQLDialect.SQLAlchemy>_where=text(...)); sqlWriter.keys shared with SQL.
+ create_all round trip recreates all three on every dialect.
+ NEXT: native forms where the tool has one (Prisma sort: Desc; GORM sort:desc/where/unique;
+ TypeORM unique+where; Drizzle needs drizzle-kit to verify, else leave as comment; DBML
+ expressions in backticks), one commit each.
 Later (not yet agreed): open a file from the command line, e.g. `nexusql ./app.db`; it fits
 how developers work and handles relative paths without a dialog.
 

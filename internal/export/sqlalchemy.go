@@ -268,11 +268,8 @@ func (s *saWriter) tableArgs(t *Table) []string {
 		out = append(out, fk+")")
 	}
 	for _, ix := range t.Indexes {
-		if !ix.Plain() {
-			continue
-		}
 		s.sa["Index"] = true
-		out = append(out, "Index("+pyString(ix.Name)+", "+pyNames(ix.Fields)+")")
+		out = append(out, s.index(ix))
 	}
 	for _, c := range t.Checks {
 		s.sa["CheckConstraint"] = true
@@ -286,9 +283,31 @@ func (s *saWriter) tableArgs(t *Table) []string {
 	return out
 }
 
+// index declares ix; a key other than a plain column is the SQL text CREATE INDEX lists.
+func (s *saWriter) index(ix Index) string {
+	d := s.m.Dialect.SQL()
+	args := []string{pyString(ix.Name)}
+	for i, k := range (sqlWriter{m: s.m, d: d}).keys(ix) {
+		if p := ix.Parts[i]; p.Field != nil && !p.Desc {
+			args = append(args, pyString(p.Field.Name))
+			continue
+		}
+		s.sa["text"] = true
+		args = append(args, "text("+pyString(escapeBinds(k))+")")
+	}
+	if ix.Unique {
+		args = append(args, "unique=True")
+	}
+	if ix.Where != "" {
+		s.sa["text"] = true
+		args = append(args, d.SQLAlchemy+"_where=text("+pyString(escapeBinds(ix.Where))+")")
+	}
+	return "Index(" + strings.Join(args, ", ") + ")"
+}
+
 func (s *saWriter) table(b *strings.Builder, t *Table) {
 	s.sa["Table"], s.sa["Column"] = true, true
-	b.WriteString("\n\n" + indexNote(s.m, t, "#", "SQLAlchemy", Index.Plain))
+	b.WriteString("\n\n")
 	fmt.Fprintf(b, "%s = Table(\n    %s,\n    Base.metadata,\n", s.classes[t], pyString(t.Name))
 	for _, f := range t.Fields {
 		args := append([]string{pyString(f.Name), s.colType(f)}, s.columnArgs(t, f, true)...)
@@ -301,7 +320,7 @@ func (s *saWriter) table(b *strings.Builder, t *Table) {
 }
 
 func (s *saWriter) class(b *strings.Builder, t *Table) {
-	b.WriteString("\n\n" + indexNote(s.m, t, "#", "SQLAlchemy", Index.Plain))
+	b.WriteString("\n\n")
 	fmt.Fprintf(b, "class %s(Base):\n    __tablename__ = %s\n", s.classes[t], pyString(t.Name))
 	args := s.tableArgs(t)
 	if t.PK[0].Monotonic {
