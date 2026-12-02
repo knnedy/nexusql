@@ -31,6 +31,8 @@ CREATE TABLE "order items" (
   "unit price" REAL,
   "qty" INTEGER NOT NULL,
   "tag" VARCHAR(20) DEFAULT 'at :noon',
+  "line total" REAL GENERATED ALWAYS AS ("unit price" * qty) STORED,
+  "label" TEXT GENERATED ALWAYS AS ('x' || qty) VIRTUAL,
   CONSTRAINT "tag_set" CHECK (tag <> ':x')
 );
 

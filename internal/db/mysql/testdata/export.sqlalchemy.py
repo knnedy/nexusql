@@ -94,6 +94,8 @@ class OrderItems(Base):
     qty: Mapped[int] = mapped_column(mysql.INTEGER())
     note: Mapped[Optional[str]] = mapped_column(VARCHAR(20))
     tag: Mapped[Optional[str]] = mapped_column(VARCHAR(20), server_default=text('\'at \\:noon\''))
+    line_total: Mapped[Optional[float]] = mapped_column('line total', mysql.FLOAT())
+    label: Mapped[Optional[str]] = mapped_column(VARCHAR(30))
 
 
 class PostTags(Base):

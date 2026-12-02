@@ -29,6 +29,8 @@ CREATE TABLE `order items` (
   `qty` int NOT NULL,
   `note` varchar(20),
   `tag` varchar(20) DEFAULT 'at :noon',
+  `line total` float GENERATED ALWAYS AS ((`unit price` * `qty`)) STORED,
+  `label` varchar(30) GENERATED ALWAYS AS (concat(_utf8mb4'x',`qty`)) VIRTUAL,
   CONSTRAINT `note_set` CHECK ((`note` <> _utf8mb4'it\'s')),
   CONSTRAINT `order items_chk_1` CHECK ((`qty` > 0)),
   CONSTRAINT `tag_set` CHECK ((`tag` <> _utf8mb4':x'))

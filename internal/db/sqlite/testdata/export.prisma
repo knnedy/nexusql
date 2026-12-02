@@ -42,6 +42,8 @@ model order_items {
   unit_price Float?  @map("unit price")
   qty        Int
   tag        String? @default("at :noon")
+  line_total Float?  @map("line total")
+  label      String?
 
   @@map("order items")
 }

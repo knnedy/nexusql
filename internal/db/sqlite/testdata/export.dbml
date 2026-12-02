@@ -31,6 +31,8 @@ Table "order items" {
   "unit price" REAL
   qty INTEGER [not null]
   tag VARCHAR(20) [default: 'at :noon']
+  "line total" REAL
+  label TEXT
 
   Checks {
     `tag <> ':x'` [name: 'tag_set']

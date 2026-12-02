@@ -72,6 +72,9 @@ export class OrderItems {
 
   @Column({ type: 'character varying', length: 20, nullable: true, default: 'at :noon' })
   tag!: string | null;
+
+  @Column({ name: 'line total', type: 'real', nullable: true })
+  line_total!: number | null;
 }
 
 @Entity({ name: 'post_tags' })

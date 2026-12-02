@@ -43,6 +43,7 @@ export interface OrderItems {
   qty: number;
   note: string | null;
   tag: Generated<string | null>;
+  'line total': number | null;
 }
 
 export interface PostTags {

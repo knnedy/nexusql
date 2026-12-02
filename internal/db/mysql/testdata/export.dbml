@@ -46,6 +46,8 @@ Table "order items" {
   qty int [not null]
   "note" varchar(20)
   tag varchar(20) [default: 'at :noon']
+  "line total" float
+  label varchar(30)
 
   Checks {
     `(note <> _utf8mb4'it\'s')` [name: 'note_set']

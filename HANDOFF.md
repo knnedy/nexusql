@@ -1229,6 +1229,9 @@ DDL FIDELITY (user chose it 2026-12-02, branch feat/ddl-fidelity). Plan: 1 gener
  1b: studio UpdateRow refuses a generated column (ErrInvalid, names the expression); grid
  editable() = not PK and not generated, header sub says "generated"; Structure rule "computed as
  <expr>" (+ "· virtual"). Shots shown to the user.
+ 1c-sql: SQL DDL writes GENERATED ALWAYS AS (expr) STORED|VIRTUAL (same on all 3 dialects);
+ fixtures' "order items" gained "line total" (stored) and label (virtual, not on PG). The ORM
+ round-trips wrap want in uncomputed() until each ORM declares them; remove it per ORM.
  NEXT 1c exports (SQL native; SQLAlchemy Computed; Drizzle generatedAlwaysAs; TypeORM asExpression;
  GORM/Prisma/DBML comment or native where possible).
 

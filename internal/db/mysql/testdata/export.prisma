@@ -53,6 +53,8 @@ model order_items {
   qty        Int
   note       String? @db.VarChar(20)
   tag        String? @default("at :noon") @db.VarChar(20)
+  line_total Float?  @map("line total") @db.Float
+  label      String? @db.VarChar(30)
 
   @@map("order items")
 }

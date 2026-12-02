@@ -43,6 +43,8 @@ type OrderItems struct {
 	UnitPrice *float32 `gorm:"column:unit price;type:REAL"`
 	Qty       int32    `gorm:"column:qty;type:INTEGER;not null"`
 	Tag       *string  `gorm:"column:tag;type:VARCHAR(20);default:('at :noon')"`
+	LineTotal *float32 `gorm:"column:line total;type:REAL"`
+	Label     *string  `gorm:"column:label;type:TEXT"`
 }
 
 func (OrderItems) TableName() string { return "order items" }

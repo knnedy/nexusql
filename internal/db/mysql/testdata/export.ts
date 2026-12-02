@@ -39,6 +39,8 @@ export const order_items = mysqlTable('order items', {
   qty: int('qty').notNull(),
   note: varchar('note', { length: 20 }),
   tag: varchar('tag', { length: 20 }).default('at :noon'),
+  line_total: float('line total'),
+  label: varchar('label', { length: 30 }),
 });
 
 export const post_tags = mysqlTable('post_tags', {

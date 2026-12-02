@@ -27,6 +27,8 @@ export interface OrderItems {
   'unit price': number | null;
   qty: number;
   tag: Generated<string | null>;
+  'line total': number | null;
+  label: string | null;
 }
 
 export interface PostTags {

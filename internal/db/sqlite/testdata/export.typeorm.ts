@@ -65,6 +65,12 @@ export class OrderItems {
 
   @Column({ type: 'varchar', length: 20, nullable: true, default: 'at :noon' })
   tag!: string | null;
+
+  @Column({ name: 'line total', type: 'real', nullable: true })
+  line_total!: number | null;
+
+  @Column({ type: 'text', nullable: true })
+  label!: string | null;
 }
 
 @Entity({ name: 'post_tags' })

@@ -32,6 +32,8 @@ export const order_items = sqliteTable('order items', {
   unit_price: real('unit price'),
   qty: integer('qty').notNull(),
   tag: text('tag').default('at :noon'),
+  line_total: real('line total'),
+  label: text('label'),
 });
 
 export const post_tags = sqliteTable('post_tags', {

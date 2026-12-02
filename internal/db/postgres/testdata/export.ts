@@ -38,6 +38,7 @@ export const order_items = pgTable('order items', {
   qty: integer('qty').notNull(),
   note: varchar('note', { length: 20 }),
   tag: varchar('tag', { length: 20 }).default('at :noon'),
+  line_total: real('line total'),
 });
 
 export const post_tags = pgTable('post_tags', {

@@ -38,6 +38,7 @@ Table "order items" {
   qty integer [not null]
   "note" "character varying(20)"
   tag "character varying(20)" [default: 'at :noon']
+  "line total" real
 
   Checks {
     `((note)::text <> 'it''s'::text)` [name: 'note_set']
