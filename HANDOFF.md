@@ -1213,6 +1213,10 @@ SEED VS CHECKS (user chose it 2026-12-02, branch feat/seed-checks). Probe (50 ro
  bounds date/timestamp columns; seed whenWithin moves when()'s window inside it via within()
  (step a day for DATE), in UTC. Timestamptz values now end +00:00: MySQL rejected +00 (bug was
  hidden because fixture TIMESTAMP columns were nullable or defaulted). Conformance "date bounds".
+ Step 4 order: OrderOf reads col op col; Table.Ordered []Order{Low, High, Strict} (both must be
+ fields: CURRENT_DATE is not); seed order() swaps a reversed pair (numbers as numbers, else text;
+ foreign keys untouched). Probe after: all ten shapes seed 500/500 rows. Equal values under a
+ strict order still rely on the retries.
 
 ## Stage 2 backlog (found during Stage 1, not yet fixed)
 

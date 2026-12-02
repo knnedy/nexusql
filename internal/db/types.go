@@ -38,6 +38,13 @@ const (
 	SortDesc SortDir = "desc"
 )
 
+// Order is one column kept at or below another; Strict when they may not be equal.
+type Order struct {
+	Low    string `json:"low"`
+	High   string `json:"high"`
+	Strict bool   `json:"strict,omitempty"`
+}
+
 // Range is a numeric bound from CHECK constraints; a nil end is unbounded.
 type Range struct {
 	Min          *float64 `json:"min,omitempty"`
@@ -106,6 +113,8 @@ type Table struct {
 	Indexes []Index `json:"indexes,omitempty"`
 	// Checks are the table's CHECK constraints as the database prints them.
 	Checks []Check `json:"checks,omitempty"`
+	// Ordered are the column pairs a CHECK (low < high) or (low <= high) keeps in order.
+	Ordered []Order `json:"ordered,omitempty"`
 }
 
 // Check is a CHECK constraint; Name is "" when SQLite's is unnamed.

@@ -169,6 +169,29 @@ func LengthOf(t []Token) (string, Range, bool) {
 	return RangeOf(out) // with no length() call, a column was refused above or none is bounded
 }
 
+// OrderOf reads a CHECK body comparing two columns: a < b, a <= b, a > b or a >= b.
+func OrderOf(t []Token) (Order, bool) {
+	t = unwrap(t)
+	if len(t) < 3 || !isColumn(t[0]) || !isColumn(t[len(t)-1]) {
+		return Order{}, false
+	}
+	op := ""
+	for _, tk := range t[1 : len(t)-1] {
+		if tk.Kind != '<' && tk.Kind != '>' && tk.Kind != '=' {
+			return Order{}, false
+		}
+		op += string(tk.Kind)
+	}
+	a, b := t[0].Text, t[len(t)-1].Text
+	switch op {
+	case "<", "<=":
+		return Order{Low: a, High: b, Strict: op == "<"}, true
+	case ">", ">=":
+		return Order{Low: b, High: a, Strict: op == ">"}, true
+	}
+	return Order{}, false
+}
+
 // literal reads a signed numeric literal, which the tokenizer splits at '.', or a quoted date
 // or timestamp as Unix seconds (UTC). Postgres quotes negatives ('-100'::integer); MySQL prints -(100).
 func literal(t []Token) (float64, bool) {
@@ -305,8 +328,8 @@ func quoted(s string, i int, q byte, backslashes bool) (string, int) {
 	return b.String(), len(s)
 }
 
-// ApplyChecks sets the field facts t's CHECK constraints give: allowed values, numeric bounds
-// and text lengths. clean strips the dialect's own syntax (casts, charset introducers) from each body.
+// ApplyChecks sets the facts t's CHECK constraints give: allowed values, numeric bounds,
+// text lengths and column order. clean strips the dialect's own syntax (casts, charset introducers) from each body.
 func (t *Table) ApplyChecks(syn sqlscan.Syntax, clean func([]Token) []Token) {
 	for _, c := range t.Checks {
 		body := Tokenize(c.Expr, syn)
@@ -326,6 +349,12 @@ func (t *Table) ApplyChecks(syn sqlscan.Syntax, clean func([]Token) []Token) {
 		if col, r, ok := LengthOf(body); ok {
 			if f := t.fieldNamed(col); f != nil {
 				f.Length = f.Length.Narrow(r)
+			}
+		}
+		if o, ok := OrderOf(body); ok {
+			low, high := t.fieldNamed(o.Low), t.fieldNamed(o.High)
+			if low != nil && high != nil {
+				t.Ordered = append(t.Ordered, Order{Low: low.Name, High: high.Name, Strict: o.Strict})
 			}
 		}
 	}

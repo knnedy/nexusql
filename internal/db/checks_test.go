@@ -1,6 +1,7 @@
 package db_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/knnedy/nexusql/internal/db"
@@ -63,6 +64,24 @@ func TestLengthOf(t *testing.T) {
 	}
 }
 
+func TestOrderOf(t *testing.T) {
+	for expr, want := range map[string]db.Order{
+		"lo <= hi":              {Low: "lo", High: "hi"},
+		"(ends_at > starts_at)": {Low: "starts_at", High: "ends_at", Strict: true},
+		"`a` < `b`":             {Low: "a", High: "b", Strict: true},
+		"b >= a":                {Low: "a", High: "b"},
+	} {
+		if got, ok := db.OrderOf(db.Tokenize(expr, sqlscan.MySQL)); !ok || got != want {
+			t.Errorf("%s: %+v %v, want %+v", expr, got, ok, want)
+		}
+	}
+	for _, expr := range []string{"a > 0", "a <> b", "a = b", "a + 1 < b", "a < b AND b < c", "5 < 6"} {
+		if got, ok := db.OrderOf(db.Tokenize(expr, sqlscan.MySQL)); ok {
+			t.Errorf("%s: read as %+v, want no order", expr, got)
+		}
+	}
+}
+
 func same(a, b db.Range) bool {
 	eq := func(x, y *float64) bool { return (x == nil) == (y == nil) && (x == nil || *x == *y) }
 	return eq(a.Min, b.Min) && eq(a.Max, b.Max) && a.MinExclusive == b.MinExclusive && a.MaxExclusive == b.MaxExclusive
@@ -76,4 +95,16 @@ func show(r db.Range) [4]any {
 		return *p
 	}
 	return [4]any{v(r.Min), r.MinExclusive, v(r.Max), r.MaxExclusive}
+}
+
+// A comparison with a word that is not a column, such as CURRENT_DATE, orders nothing.
+func TestApplyChecksOrdersOnlyColumns(t *testing.T) {
+	tbl := db.Table{
+		Fields: []db.Field{{Name: "born"}, {Name: "Lo"}, {Name: "hi"}},
+		Checks: []db.Check{{Expr: "born < CURRENT_DATE"}, {Expr: "lo <= HI"}},
+	}
+	tbl.ApplyChecks(sqlscan.SQLite, nil)
+	if want := []db.Order{{Low: "Lo", High: "hi"}}; !slices.Equal(tbl.Ordered, want) {
+		t.Fatalf("Ordered = %+v, want %+v", tbl.Ordered, want)
+	}
 }

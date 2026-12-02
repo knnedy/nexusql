@@ -2,6 +2,7 @@ package dbtest
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -108,6 +109,28 @@ func testChecks(t *testing.T, h Harness) {
 		res, err := seed.Run(context.Background(), p, sch, seed.Options{RowsPerTable: 30, NullChance: 0.1, Tables: map[string]int{"dts": 30}})
 		if err != nil || res.RowsInserted["dts"] != 30 {
 			t.Fatalf("seeded %d of 30 rows (err %v, problem %q)", res.RowsInserted["dts"], err, res.Problems["dts"])
+		}
+	})
+
+	t.Run("column order is read, and seeded rows keep to it", func(t *testing.T) {
+		mustExec(t, p, `CREATE TABLE ord (id INTEGER PRIMARY KEY, lo INTEGER NOT NULL, hi INTEGER NOT NULL,
+			starts DATE NOT NULL, ends DATE NOT NULL, CHECK (lo <= hi), CHECK (ends > starts))`)
+		sch, err := p.IntrospectSchema(context.Background(), p.DefaultSchema())
+		if err != nil {
+			t.Fatal(err)
+		}
+		tbl, _ := sch.Table("ord")
+		var got []string
+		for _, o := range tbl.Ordered {
+			got = append(got, fmt.Sprintf("%s<%v %s", o.Low, o.Strict, o.High))
+		}
+		slices.Sort(got)
+		if want := []string{"lo<false hi", "starts<true ends"}; !slices.Equal(got, want) {
+			t.Errorf("Ordered = %v, want %v", got, want)
+		}
+		res, err := seed.Run(context.Background(), p, sch, seed.Options{RowsPerTable: 200, Tables: map[string]int{"ord": 200}})
+		if err != nil || res.RowsInserted["ord"] != 200 {
+			t.Fatalf("seeded %d of 200 rows (err %v, problem %q)", res.RowsInserted["ord"], err, res.Problems["ord"])
 		}
 	})
 

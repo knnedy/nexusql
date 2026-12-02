@@ -7,6 +7,7 @@ import (
 	"math"
 	mrand "math/rand"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -275,7 +276,34 @@ func (g *generator) row(table db.Table) (map[string]*string, error) {
 		}
 		fill(vals, l, parent)
 	}
+	order(table, vals)
 	return vals, nil
+}
+
+// order swaps two generated values a CHECK keeps in order when they came out reversed;
+// foreign keys keep their values, which point at real rows.
+func order(table db.Table, vals map[string]*string) {
+	for _, o := range table.Ordered {
+		lo, hi := vals[o.Low], vals[o.High]
+		low, _ := table.Field(o.Low)
+		high, _ := table.Field(o.High)
+		if lo == nil || hi == nil || low.IsForeignKey || high.IsForeignKey {
+			continue
+		}
+		if less(*hi, *lo) {
+			vals[o.Low], vals[o.High] = hi, lo
+		}
+	}
+}
+
+// less compares two values as numbers when both are, else as text (ISO dates sort as text).
+func less(a, b string) bool {
+	x, err1 := strconv.ParseFloat(a, 64)
+	y, err2 := strconv.ParseFloat(b, 64)
+	if err1 == nil && err2 == nil {
+		return x < y
+	}
+	return a < b
 }
 
 // backfill points the deferred keys of table's seeded rows at parent rows.
