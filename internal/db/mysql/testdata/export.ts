@@ -1,8 +1,11 @@
 import { sql } from 'drizzle-orm';
-import { type AnyMySqlColumn, bigint, boolean, char, customType, date, datetime, decimal, float, foreignKey, index, int, json, mysqlEnum, mysqlTable, primaryKey, text, timestamp, unique, varchar } from 'drizzle-orm/mysql-core';
+import { type AnyMySqlColumn, bigint, boolean, char, customType, date, datetime, decimal, float, foreignKey, index, int, json, mysqlEnum, mysqlTable, mysqlView, primaryKey, text, timestamp, unique, varchar } from 'drizzle-orm/mysql-core';
 
 // blob has no drizzle-orm builder.
 const blobType = customType<{ data: string }>({ dataType: () => 'blob' });
+
+// enum('todo','in progress','done') has no drizzle-orm builder.
+const enum__todo___inType = customType<{ data: string }>({ dataType: () => 'enum(\'todo\',\'in progress\',\'done\')' });
 
 export const audit_log = mysqlTable('audit_log', {
   at: datetime('at'),
@@ -93,3 +96,13 @@ export const users = mysqlTable('users', {
   uid: varchar('uid', { length: 36 }).notNull().default(sql`(uuid())`),
   visits: int('visits', { unsigned: true }).notNull().default(0),
 });
+
+export const b_open_posts = mysqlView('b_open_posts', {
+  id: bigint('id', { mode: 'bigint' }).notNull(),
+  post_title: varchar('post title', { length: 200 }).notNull(),
+  status: enum__todo___inType('status').notNull(),
+}).as(sql`select \`posts\`.\`id\` AS \`id\`,\`posts\`.\`title\` AS \`post title\`,\`posts\`.\`status\` AS \`status\` from \`posts\` where (\`posts\`.\`status\` <> 'done')`);
+
+export const a_open_titles = mysqlView('a_open_titles', {
+  post_title: varchar('post title', { length: 200 }).notNull(),
+}).as(sql`select \`b_open_posts\`.\`post title\` AS \`post title\` from \`b_open_posts\``);

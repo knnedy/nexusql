@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { type AnyPgColumn, bigint, boolean, char, customType, date, foreignKey, index, integer, interval, jsonb, numeric, pgEnum, pgTable, primaryKey, real, serial, smallint, text, timestamp, unique, uuid, varchar } from 'drizzle-orm/pg-core';
+import { type AnyPgColumn, bigint, boolean, char, customType, date, foreignKey, index, integer, interval, jsonb, numeric, pgEnum, pgTable, pgView, primaryKey, real, serial, smallint, text, timestamp, unique, uuid, varchar } from 'drizzle-orm/pg-core';
 
 // bytea has no drizzle-orm builder.
 const byteaType = customType<{ data: string }>({ dataType: () => 'bytea' });
@@ -91,3 +91,18 @@ export const users = pgTable('users', {
   uid: uuid('uid').notNull().default(sql`gen_random_uuid()`),
   visits: smallint('visits').notNull().default(-1),
 });
+
+export const b_open_posts = pgView('b_open_posts', {
+  id: bigint('id', { mode: 'bigint' }),
+  post_title: varchar('post title', { length: 200 }),
+  status: task_statusEnum('status'),
+}).as(sql`SELECT id,
+    title AS "post title",
+    status
+   FROM posts
+  WHERE status <> 'done'::task_status`);
+
+export const a_open_titles = pgView('a_open_titles', {
+  post_title: varchar('post title', { length: 200 }),
+}).as(sql`SELECT "post title"
+   FROM b_open_posts`);

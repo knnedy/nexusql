@@ -56,6 +56,7 @@ type SQLDialect struct {
 type DrizzleDialect struct {
 	Module     string // e.g. "drizzle-orm/pg-core"
 	Table      string // table builder, e.g. "pgTable"
+	View       string // view builder, e.g. "pgView"
 	AnyColumn  string // column type for typed references, e.g. "AnyPgColumn"
 	Enum       string // enum builder; "" when the dialect has none
 	NamedEnums bool   // enums are declared once and shared (pgEnum)

@@ -27,6 +27,7 @@ type drizzle struct {
 	useSQL  bool
 	consts  map[string]bool
 	tables  map[*Table]string
+	views   map[*View]string
 	enums   map[*Enum]string
 	custom  map[string]string // declared type -> customType const
 	order   []string          // custom declarations, in first-use order
@@ -36,7 +37,7 @@ type drizzle struct {
 func Drizzle(m *Model) string {
 	z := &drizzle{
 		m: m, d: m.Dialect.Drizzle(), imports: map[string]bool{}, consts: map[string]bool{},
-		tables: map[*Table]string{}, enums: map[*Enum]string{}, custom: map[string]string{},
+		tables: map[*Table]string{}, views: map[*View]string{}, enums: map[*Enum]string{}, custom: map[string]string{},
 	}
 	z.imports[z.d.Table] = true
 
@@ -44,6 +45,12 @@ func Drizzle(m *Model) string {
 	calls := map[*Field]string{}
 	for _, t := range m.Tables {
 		for _, f := range t.Fields {
+			calls[f] = z.column(f)
+		}
+	}
+	for _, v := range m.Views {
+		z.imports[z.d.View] = true
+		for _, f := range v.Fields {
 			calls[f] = z.column(f)
 		}
 	}
@@ -66,6 +73,13 @@ func Drizzle(m *Model) string {
 		}
 		z.tables[t] = unique(name, z.consts)
 	}
+	for _, v := range m.Views {
+		name := v.Ident
+		if jsReserved[name] || z.consts[name] {
+			name += "View"
+		}
+		z.views[v] = unique(name, z.consts)
+	}
 	for _, native := range z.order {
 		z.custom[native] = unique(ident(strings.Fields(native)[0])+"Type", z.consts)
 	}
@@ -79,6 +93,18 @@ func Drizzle(m *Model) string {
 	}
 	for _, t := range m.Tables {
 		z.table(&body, t, calls)
+	}
+	for _, v := range m.Views {
+		z.useSQL = true
+		fmt.Fprintf(&body, "\nexport const %s = %s(%s, {\n", z.views[v], z.d.View, db.JSString(v.Name))
+		for _, f := range v.Fields {
+			col := z.resolve(calls[f], f)
+			if !f.Nullable {
+				col += ".notNull()"
+			}
+			fmt.Fprintf(&body, "  %s: %s,\n", f.Ident, col)
+		}
+		fmt.Fprintf(&body, "}).as(sql`%s`);\n", sqlTemplate(v.Definition))
 	}
 
 	var head strings.Builder

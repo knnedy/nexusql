@@ -12,7 +12,7 @@ type exporter struct{}
 
 func (exporter) Drizzle() db.DrizzleDialect {
 	return db.DrizzleDialect{
-		Module: "drizzle-orm/pg-core", Table: "pgTable", AnyColumn: "AnyPgColumn",
+		Module: "drizzle-orm/pg-core", Table: "pgTable", View: "pgView", AnyColumn: "AnyPgColumn",
 		Enum: "pgEnum", NamedEnums: true, DefaultNow: true, BigInt: true,
 	}
 }

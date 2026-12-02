@@ -12,7 +12,7 @@ type exporter struct{}
 
 func (exporter) Drizzle() db.DrizzleDialect {
 	return db.DrizzleDialect{
-		Module: "drizzle-orm/mysql-core", Table: "mysqlTable", AnyColumn: "AnyMySqlColumn",
+		Module: "drizzle-orm/mysql-core", Table: "mysqlTable", View: "mysqlView", AnyColumn: "AnyMySqlColumn",
 		Enum: "mysqlEnum", BigInt: true, GeneratedMode: true,
 	}
 }

@@ -1261,7 +1261,8 @@ DDL FIDELITY (user chose it 2026-12-02, branch feat/ddl-fidelity). Plan: 1 gener
  ORM round-trips wrap want in viewless() until each declares views; remove it per ORM.
  2b-typeorm: @ViewEntity({ name, expression, dependsOn: View.Reads }) + @ViewColumn; synchronize
  recreates the views exactly on all 3. Fixture views alias title AS "post title".
- NEXT 2b other formats: Drizzle pgView().as, Kysely types; SQLAlchemy/
+ 2b-drizzle: <dialect>View(name, { columns }).as(sql`...`) (DrizzleDialect.View); tsc passes.
+ NEXT 2b other formats: Kysely types; SQLAlchemy/
  GORM/Prisma/DBML a note with the CREATE VIEW. Then 2c UI (comp first). (SQL native; SQLAlchemy Computed; Drizzle generatedAlwaysAs; TypeORM asExpression;
  GORM/Prisma/DBML comment or native where possible).
 

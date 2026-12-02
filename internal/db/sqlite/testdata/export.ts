@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { type AnySQLiteColumn, blob, foreignKey, index, integer, numeric, primaryKey, real, sqliteTable, text, unique } from 'drizzle-orm/sqlite-core';
+import { type AnySQLiteColumn, blob, foreignKey, index, integer, numeric, primaryKey, real, sqliteTable, sqliteView, text, unique } from 'drizzle-orm/sqlite-core';
 
 export const audit_log = sqliteTable('audit_log', {
   at: text('at'),
@@ -85,3 +85,13 @@ export const users = sqliteTable('users', {
   settings: text('settings', { mode: 'json' }),
   visits: integer('visits').notNull().default(0),
 });
+
+export const b_open_posts = sqliteView('b_open_posts', {
+  id: integer('id'),
+  post_title: text('post title'),
+  status: text('status'),
+}).as(sql`SELECT id, title AS "post title", status FROM posts WHERE status <> 'done'`);
+
+export const a_open_titles = sqliteView('a_open_titles', {
+  post_title: text('post title'),
+}).as(sql`SELECT "post title" FROM b_open_posts`);
