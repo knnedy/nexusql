@@ -176,7 +176,7 @@ export class Users {
   @PrimaryGeneratedColumn('increment', { type: 'int' })
   id!: number;
 
-  @Column({ type: 'varchar', length: 255, unique: true })
+  @Column({ type: 'varchar', length: 255, unique: true, comment: 'Where receipts go; it\'s unique.\nKept lower case, \\ trimmed.' })
   email!: string;
 
   @Column({ type: 'text', nullable: true })
