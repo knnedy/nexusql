@@ -1196,6 +1196,7 @@ INDEX SHAPES (user chose it 2026-12-02, branch feat/index-shapes; unsupported sh
  OPEN: Drizzle can state every shape (.desc(), sql``, .where(), uniqueIndex) but the checker
  only type-checks it; verifying needs drizzle-kit (new dev dependency), user's call. Until
  then Drizzle keeps non-plain indexes as a comment.
+ Notes docs/releases/v0.4.3.md; user OK'd merge, push, tag v0.4.3 (2026-12-02).
 
 ## Stage 2 backlog (found during Stage 1, not yet fixed)
 
