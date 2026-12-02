@@ -19,7 +19,8 @@ SELECT
     c.COLUMN_DEFAULT,
     c.COLUMN_KEY,
     c.EXTRA,
-    c.GENERATION_EXPRESSION
+    c.GENERATION_EXPRESSION,
+    c.COLUMN_COMMENT
 FROM information_schema.columns c
 WHERE c.TABLE_SCHEMA = ?
 ORDER BY c.TABLE_NAME, c.ORDINAL_POSITION
@@ -206,11 +207,12 @@ func (p *provider) introspectColumns(ctx context.Context, schema string, fkCols 
 			columnKey  string
 			extra      string
 			genExpr    string
+			comment    string
 		)
 
 		if err := rows.Scan(
 			&tableName, &columnName, &dataType, &columnType,
-			&isNullable, &columnDef, &columnKey, &extra, &genExpr,
+			&isNullable, &columnDef, &columnKey, &extra, &genExpr, &comment,
 		); err != nil {
 			return nil, nil, fmt.Errorf("scan column: %w", err)
 		}
@@ -256,6 +258,7 @@ func (p *provider) introspectColumns(ctx context.Context, schema string, fkCols 
 			DefaultValue:  defaultValue,
 			NativeType:    columnType,
 			Generated:     generated,
+			Comment:       comment,
 		})
 	}
 	if err := rows.Err(); err != nil {

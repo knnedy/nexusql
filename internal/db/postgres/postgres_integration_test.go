@@ -20,7 +20,11 @@ import (
 func TestConformance(t *testing.T) {
 	dbtest.Run(t, dbtest.Harness{
 		NoVirtualGenerated: true,
-		URI:                func(t *testing.T) string { return dbtest.PostgresDB(t) },
+		Comments: []string{
+			`CREATE TABLE noted (id INTEGER PRIMARY KEY, title VARCHAR(40))`,
+			`COMMENT ON COLUMN noted.title IS 'Shown on the shelf; it''s kept short'`,
+		},
+		URI: func(t *testing.T) string { return dbtest.PostgresDB(t) },
 		Connect: func(t *testing.T, uri string) db.Provider {
 			p, err := postgres.Connect(context.Background(), uri)
 			if err != nil {

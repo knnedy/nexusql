@@ -1281,6 +1281,9 @@ DDL FIDELITY (user chose it 2026-12-02, branch feat/ddl-fidelity). Plan: 1 gener
  items with detail "view · N columns". e2e structure.spec "a view is listed apart...".
  Guidelines review: translate="no" on sidebar names (tables too), notice says what to do.
  STEP 2 (views) COMPLETE. NEXT: step 3 column comments (PG, MySQL), step 4 MySQL ON UPDATE.
+ Step 3 (comments): 3a read: db.Field.Comment (PG col_description, MySQL COLUMN_COMMENT);
+ dbtest "Comments" group from Harness.Comments (empty on SQLite: no comments). NEXT 3b SQL DDL
+ (PG COMMENT ON COLUMN, MySQL inline COMMENT), then the ORM formats, then Structure.
 
 ## Stage 2 backlog (found during Stage 1, not yet fixed)
 

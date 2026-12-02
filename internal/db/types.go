@@ -93,6 +93,8 @@ type Field struct {
 	Monotonic bool `json:"monotonic,omitempty"`
 	// Generated is set on a column the database computes (GENERATED ALWAYS AS); nothing writes it.
 	Generated *Generated `json:"generated,omitempty"`
+	// Comment is the column's comment in the database (COMMENT ON COLUMN, MySQL COMMENT).
+	Comment string `json:"comment,omitempty"`
 }
 
 // Generated is a computed column's expression, as the database prints it, and whether it is

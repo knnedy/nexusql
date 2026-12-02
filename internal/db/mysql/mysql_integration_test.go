@@ -18,7 +18,8 @@ import (
 
 func TestConformance(t *testing.T) {
 	dbtest.Run(t, dbtest.Harness{
-		URI: func(t *testing.T) string { return dbtest.MySQLDB(t) },
+		Comments: []string{"CREATE TABLE noted (id INTEGER PRIMARY KEY, title VARCHAR(40) COMMENT 'Shown on the shelf; it''s kept short')"},
+		URI:      func(t *testing.T) string { return dbtest.MySQLDB(t) },
 		Connect: func(t *testing.T, uri string) db.Provider {
 			p, err := mysql.Connect(context.Background(), uri)
 			if err != nil {

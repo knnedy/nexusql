@@ -33,6 +33,9 @@ type Harness struct {
 	Export Export
 	// NoVirtualGenerated: the database has only STORED generated columns (Postgres before 18).
 	NoVirtualGenerated bool
+	// Comments creates table noted (id, title) with noteComment on title; none when the
+	// dialect has no column comments.
+	Comments []string
 	// URI names a fresh, empty database for outside tools; Connect opens one.
 	URI     func(t *testing.T) string
 	Connect func(t *testing.T, uri string) db.Provider
@@ -60,6 +63,7 @@ func Run(t *testing.T, h Harness) {
 	t.Run("Checks", func(t *testing.T) { testChecks(t, h) })
 	t.Run("Generated", func(t *testing.T) { testGenerated(t, h) })
 	t.Run("Views", func(t *testing.T) { testViews(t, h) })
+	t.Run("Comments", func(t *testing.T) { testComments(t, h) })
 }
 
 // setup opens a fresh database with the fixture schema and rows loaded.
