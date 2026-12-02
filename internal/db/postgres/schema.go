@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/knnedy/nexusql/internal/db"
@@ -88,7 +89,14 @@ func (p *provider) IntrospectSchema(ctx context.Context, schema string) (*db.Sch
 		return nil, fmt.Errorf("introspect tables: %w", err)
 	}
 
-	if err := p.introspectIndexes(ctx, schema, tables); err != nil {
+	mat, err := p.introspectMaterialized(ctx, schema)
+	if err != nil {
+		return nil, fmt.Errorf("introspect materialized views: %w", err)
+	}
+	views = append(views, mat...)
+	slices.SortFunc(views, func(a, b db.View) int { return strings.Compare(a.Name, b.Name) })
+
+	if err := p.introspectIndexes(ctx, schema, tables, views); err != nil {
 		return nil, fmt.Errorf("introspect indexes: %w", err)
 	}
 	if err := p.introspectChecks(ctx, schema, tables); err != nil {

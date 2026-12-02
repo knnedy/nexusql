@@ -219,6 +219,9 @@ type View struct {
 	Fields []Field `json:"fields"`
 	// Definition is the view's SELECT, as the database prints it.
 	Definition string `json:"definition"`
+	// Materialized views store their rows until refreshed (Postgres) and may have indexes.
+	Materialized bool    `json:"materialized,omitempty"`
+	Indexes      []Index `json:"indexes,omitempty"`
 }
 
 // Table returns the introspected table with this exact name.

@@ -27,8 +27,9 @@ GROUP BY t.relname, ic.relname, i.indisunique, i.indisprimary, i.indexrelid, i.i
 ORDER BY t.relname, i.indexrelid
 `
 
-// introspectIndexes fills each table's primary key, plain unique column sets and other indexes.
-func (p *provider) introspectIndexes(ctx context.Context, schema string, tables []db.Table) error {
+// introspectIndexes fills each table's primary key, plain unique column sets and other indexes,
+// and each materialized view's indexes, unique ones included.
+func (p *provider) introspectIndexes(ctx context.Context, schema string, tables []db.Table, views []db.View) error {
 	rows, err := p.pool.Query(ctx, queryIndexes, schema)
 	if err != nil {
 		return err
@@ -38,6 +39,10 @@ func (p *provider) introspectIndexes(ctx context.Context, schema string, tables 
 	for i := range tables {
 		byName[tables[i].Name] = &tables[i]
 	}
+	viewNamed := map[string]*db.View{}
+	for i := range views {
+		viewNamed[views[i].Name] = &views[i]
+	}
 	for rows.Next() {
 		var table, index, where string
 		var unique, primary bool
@@ -45,10 +50,6 @@ func (p *provider) introspectIndexes(ctx context.Context, schema string, tables 
 		var descs []bool
 		if err := rows.Scan(&table, &index, &unique, &primary, &cols, &defs, &descs, &where); err != nil {
 			return err
-		}
-		t := byName[table]
-		if t == nil {
-			continue
 		}
 		ix := db.Index{Name: index, Columns: []string{}, Where: where}
 		for k, col := range cols {
@@ -59,6 +60,15 @@ func (p *provider) introspectIndexes(ctx context.Context, schema string, tables 
 				ix.Columns = append(ix.Columns, col)
 			}
 			ix.Parts = append(ix.Parts, part)
+		}
+		if v := viewNamed[table]; v != nil { // a view has no key or unique sets of its own
+			ix.Unique = unique
+			v.Indexes = append(v.Indexes, ix)
+			continue
+		}
+		t := byName[table]
+		if t == nil {
+			continue
 		}
 		if primary {
 			t.PrimaryKey = ix.Columns
@@ -73,6 +83,9 @@ func (p *provider) introspectIndexes(ctx context.Context, schema string, tables 
 	}
 	for _, t := range byName {
 		slices.SortFunc(t.Indexes, func(a, b db.Index) int { return cmp.Compare(a.Name, b.Name) })
+	}
+	for _, v := range viewNamed {
+		slices.SortFunc(v.Indexes, func(a, b db.Index) int { return cmp.Compare(a.Name, b.Name) })
 	}
 	return rows.Err()
 }

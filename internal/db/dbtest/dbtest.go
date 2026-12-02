@@ -39,6 +39,9 @@ type Harness struct {
 	// OnUpdate creates table stamped (id, made, changed, precise), where changed and precise are
 	// set to the current time on every update; none when the dialect cannot.
 	OnUpdate []string
+	// Materialized creates materialized view top_books (id, title) over books (id, title, price),
+	// with unique index top_books_id on id; none when the dialect has none.
+	Materialized []string
 	// RowStatements are statements on users that return rows though they do not start with SELECT.
 	RowStatements []string
 	// Collation exercises a column collation other than the default; none when not read.
@@ -70,6 +73,7 @@ func Run(t *testing.T, h Harness) {
 	t.Run("Checks", func(t *testing.T) { testChecks(t, h) })
 	t.Run("Generated", func(t *testing.T) { testGenerated(t, h) })
 	t.Run("Views", func(t *testing.T) { testViews(t, h) })
+	t.Run("MaterializedViews", func(t *testing.T) { testMaterialized(t, h) })
 	t.Run("Comments", func(t *testing.T) { testComments(t, h) })
 	t.Run("OnUpdate", func(t *testing.T) { testOnUpdate(t, h) })
 	t.Run("Collation", func(t *testing.T) { testCollation(t, h) })

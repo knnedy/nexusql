@@ -20,7 +20,12 @@ import (
 func TestConformance(t *testing.T) {
 	dbtest.Run(t, dbtest.Harness{
 		NoVirtualGenerated: true,
-		RowStatements:      []string{"(SELECT email FROM users) UNION (SELECT 'x')"},
+		Materialized: []string{
+			`CREATE TABLE books (id INTEGER PRIMARY KEY, title VARCHAR(80) NOT NULL, price INTEGER NOT NULL)`,
+			`CREATE MATERIALIZED VIEW top_books AS SELECT id, title FROM books WHERE price > 20`,
+			`CREATE UNIQUE INDEX top_books_id ON top_books (id)`,
+		},
+		RowStatements: []string{"(SELECT email FROM users) UNION (SELECT 'x')"},
 		Collation: dbtest.Collation{Want: "C", Setup: []string{`CREATE TABLE sorted (id INTEGER PRIMARY KEY,
 			code VARCHAR(20) COLLATE "C", plain VARCHAR(20))`}},
 		Comments: []string{

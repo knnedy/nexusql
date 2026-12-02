@@ -1378,3 +1378,12 @@ CONSOLE ROWS (branch fix/console-rows, backlog "unrecognised row statements run 
  Conformance "statements that report rows show them" from Harness.RowStatements (MySQL four,
  PG a parenthesised UNION). Still open from that backlog line: a MySQL CALL shows only its
  first result set (ADR 0010).
+fix/console-rows fast-forwarded into main and pushed 2026-12-03 (2361799; no tag). Branch kept.
+MATERIALIZED VIEWS (user OK'd 2026-12-03, branch feat/materialized-views; Postgres only).
+ Before: invisible (information_schema.columns leaves them out). Plan: 1 read, 2 exports, 3 UI.
+ 1 read: db.View gains Materialized + Indexes. postgres/matviews.go reads relkind 'm' columns from
+   pg_attribute (+ pg_get_viewdef, comments); introspectIndexes(tables, views) gives a view its
+   indexes by name, unique ones as Index{Unique} (views have no Unique sets). Schema.Views sorted
+   by name. Conformance "MaterializedViews" from Harness.Materialized (top_books + unique index).
+   Until step 2 the SQL export writes them as CREATE VIEW. Unpopulated (WITH NO DATA) ones fail
+   to read rows: check in step 3.
