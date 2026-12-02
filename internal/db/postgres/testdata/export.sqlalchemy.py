@@ -163,7 +163,7 @@ class Users(Base):
     __tablename__ = 'users'
 
     id: Mapped[int] = mapped_column(INTEGER(), primary_key=True, nullable=False)
-    email: Mapped[str] = mapped_column(VARCHAR(255), unique=True)
+    email: Mapped[str] = mapped_column(VARCHAR(255), unique=True, comment='Where receipts go; it\'s unique.\nKept lower case, \\ trimmed.')
     name: Mapped[Optional[str]] = mapped_column(TEXT())
     created_at: Mapped[datetime.datetime] = mapped_column(postgresql.TIMESTAMP(timezone=True), server_default=text('now()'))
     joined: Mapped[Optional[datetime.datetime]] = mapped_column(postgresql.TIMESTAMP(timezone=False, precision=3), server_default=text('CURRENT_TIMESTAMP'))

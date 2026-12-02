@@ -161,7 +161,7 @@ class Users(Base):
     __tablename__ = 'users'
 
     id: Mapped[int] = mapped_column(mysql.INTEGER(), primary_key=True, nullable=False)
-    email: Mapped[str] = mapped_column(VARCHAR(255), unique=True)
+    email: Mapped[str] = mapped_column(VARCHAR(255), unique=True, comment='Where receipts go; it\'s unique.\nKept lower case, \\ trimmed.')
     name: Mapped[Optional[str]] = mapped_column(TEXT())
     created_at: Mapped[datetime.datetime] = mapped_column(mysql.DATETIME(fsp=3), server_default=text('CURRENT_TIMESTAMP(3)'))
     joined: Mapped[Optional[datetime.datetime]] = mapped_column(mysql.TIMESTAMP(), server_default=text('CURRENT_TIMESTAMP'))

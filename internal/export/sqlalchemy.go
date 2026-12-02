@@ -260,6 +260,9 @@ func (s *saWriter) columnArgs(t *Table, f *Field, core bool) []string {
 		s.sa["text"] = true
 		args = append(args, "server_default=text("+pyString(escapeBinds(*f.DefaultValue))+")")
 	}
+	if f.Comment != "" {
+		args = append(args, "comment="+pyString(f.Comment))
+	}
 	return args
 }
 
