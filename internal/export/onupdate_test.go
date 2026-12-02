@@ -38,3 +38,23 @@ func TestDrizzleKeepsOnUpdate(t *testing.T) {
 		t.Errorf("precise: %q, want a comment with its ON UPDATE", l)
 	}
 }
+
+// Prisma's @updatedAt is its form of ON UPDATE CURRENT_TIMESTAMP, set by Prisma Client.
+func TestPrismaMarksOnUpdateColumnsUpdatedAt(t *testing.T) {
+	ex, err := db.ExporterFor(db.ProviderKindMySQL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := export.Build(&db.Schema{Tables: []db.Table{{Name: "stamped", Fields: []db.Field{
+		{Name: "id", Type: db.FieldTypeInteger, NativeType: "int", IsPrimaryKey: true},
+		{Name: "changed", Type: db.FieldTypeTimestamp, NativeType: "timestamp", Nullable: true, OnUpdate: "CURRENT_TIMESTAMP"},
+		{Name: "made", Type: db.FieldTypeTimestamp, NativeType: "timestamp", Nullable: true},
+	}}}}, ex)
+	got := export.Prisma(m)
+	if l := line(got, "changed "); !strings.Contains(l, "@updatedAt") {
+		t.Errorf("changed: %q, want @updatedAt", l)
+	}
+	if l := line(got, "made "); strings.Contains(l, "@updatedAt") {
+		t.Errorf("made: %q, want no @updatedAt", l)
+	}
+}

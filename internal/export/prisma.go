@@ -115,6 +115,10 @@ func prismaField(m *Model, t *Table, f *Field) []string {
 	if d := prismaDefault(m, f, scalar); d != "" {
 		attrs = append(attrs, "@default("+d+")")
 	}
+	// @updatedAt has Prisma Client set it; Prisma's migrations write no ON UPDATE.
+	if scalar == "DateTime" && strings.HasPrefix(strings.ToUpper(f.OnUpdate), "CURRENT_TIMESTAMP") {
+		attrs = append(attrs, "@updatedAt")
+	}
 	if a := mapAttr(f.Ident, f.Name, "@map"); a != "" {
 		attrs = append(attrs, a)
 	}
