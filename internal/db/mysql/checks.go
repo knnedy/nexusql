@@ -20,8 +20,8 @@ WHERE cc.CONSTRAINT_SCHEMA = ? AND tc.CONSTRAINT_TYPE = 'CHECK'
 ORDER BY tc.TABLE_NAME, cc.CONSTRAINT_NAME
 `
 
-// introspectChecks fills Field.Allowed. Servers before 8.0.16 have no
-// CHECK_CONSTRAINTS table (they ignore CHECK), so there is nothing to read.
+// introspectChecks reads CHECK constraints and the field facts they give. Servers before
+// 8.0.16 have no CHECK_CONSTRAINTS table (they ignore CHECK), so there is nothing to read.
 func (p *provider) introspectChecks(ctx context.Context, schema string, tables []db.Table) error {
 	rows, err := p.conn.QueryContext(ctx, queryChecks, schema)
 	var me *mysql.MySQLError
@@ -46,36 +46,26 @@ func (p *provider) introspectChecks(ctx context.Context, schema string, tables [
 			continue
 		}
 		t.Checks = append(t.Checks, db.Check{Name: name, Expr: unescapeClause(clause)})
-		col, vals := allowedFromClause(clause)
-		rcol, r, bounded := db.RangeOf(db.Tokenize(unescapeClause(clause), sqlscan.MySQL))
-		for j := range t.Fields {
-			if vals != nil && strings.EqualFold(t.Fields[j].Name, col) {
-				t.Fields[j].Allowed = vals
-			}
-			if bounded && strings.EqualFold(t.Fields[j].Name, rcol) {
-				t.Fields[j].Range = t.Fields[j].Range.Narrow(r)
-			}
-		}
 	}
-	return rows.Err()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for i := range tables {
+		tables[i].ApplyChecks(sqlscan.MySQL, clean)
+	}
+	return nil
 }
 
-// allowedFromClause reads a CHECK_CLAUSE listing string values. MySQL 8.4
-// stores it with quotes backslash-escaped and adds charset introducers.
-func allowedFromClause(clause string) (string, []string) {
+// clean drops the charset introducers MySQL adds to strings: _utf8mb4'x' is 'x'.
+func clean(toks []db.Token) []db.Token {
 	var t []db.Token
-	toks := db.Tokenize(unescapeClause(clause), sqlscan.MySQL)
 	for i, tk := range toks {
 		if tk.Kind == 'w' && strings.HasPrefix(tk.Text, "_") && i+1 < len(toks) && toks[i+1].Kind == 's' {
-			continue // _utf8mb4'x' is the string 'x'
+			continue
 		}
 		t = append(t, tk)
 	}
-	col, vals, ok := db.AllowedIn(t)
-	if !ok {
-		return "", nil
-	}
-	return col, vals
+	return t
 }
 
 // unescapeClause undoes the backslash escaping MySQL 8.4 stores CHECK_CLAUSE

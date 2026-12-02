@@ -270,3 +270,39 @@ func quoted(s string, i int, q byte, backslashes bool) (string, int) {
 	}
 	return b.String(), len(s)
 }
+
+// ApplyChecks sets the field facts t's CHECK constraints give: allowed values and numeric
+// bounds. clean strips the dialect's own syntax (casts, charset introducers) from each body.
+func (t *Table) ApplyChecks(syn sqlscan.Syntax, clean func([]Token) []Token) {
+	for _, c := range t.Checks {
+		body := Tokenize(c.Expr, syn)
+		if clean != nil {
+			body = clean(body)
+		}
+		if col, vals, ok := AllowedIn(body); ok {
+			if f := t.fieldNamed(col); f != nil {
+				f.Allowed = vals
+			}
+		}
+		if col, r, ok := RangeOf(body); ok {
+			if f := t.fieldNamed(col); f != nil {
+				f.Range = f.Range.Narrow(r)
+			}
+		}
+	}
+}
+
+// fieldNamed finds a field by name, else ignoring case as SQLite and MySQL names do.
+func (t *Table) fieldNamed(name string) *Field {
+	for i := range t.Fields {
+		if t.Fields[i].Name == name {
+			return &t.Fields[i]
+		}
+	}
+	for i := range t.Fields {
+		if strings.EqualFold(t.Fields[i].Name, name) {
+			return &t.Fields[i]
+		}
+	}
+	return nil
+}

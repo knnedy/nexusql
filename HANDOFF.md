@@ -1196,7 +1196,15 @@ INDEX SHAPES (user chose it 2026-12-02, branch feat/index-shapes; unsupported sh
  OPEN: Drizzle can state every shape (.desc(), sql``, .where(), uniqueIndex) but the checker
  only type-checks it; verifying needs drizzle-kit (new dev dependency), user's call. Until
  then Drizzle keeps non-plain indexes as a comment.
- Notes docs/releases/v0.4.3.md; user OK'd merge, push, tag v0.4.3 (2026-12-02).
+ Notes docs/releases/v0.4.3.md. RELEASED v0.4.3 2026-12-02 (tag on 9710ea0, CI all green);
+ checked: released 0.4.2 `nexusql update` -> 0.4.3, then read a partial index (scratch HOME).
+ feat/index-shapes merged; delete only when asked.
+SEED VS CHECKS (user chose it 2026-12-02, branch feat/seed-checks). Probe (50 rows, SQLite):
+ retries already cope with >0, BETWEEN, <> '', IS NOT NULL OR, = lower(); failing: length(code) = 3
+ (every row), date bound born < '2010-01-01' (24%), column order lo <= hi / ends_at > starts_at
+ (rare, grows with rows). Step 1 refactor: Table.ApplyChecks(syntax, clean) sets Allowed/Range
+ from Table.Checks for every dialect (PG clean = casts + ANY(ARRAY) -> IN; MySQL clean =
+ charset introducers; SQLite none); fieldNamed matches exactly, else ignoring case.
 
 ## Stage 2 backlog (found during Stage 1, not yet fixed)
 

@@ -8,15 +8,12 @@ import (
 	"github.com/knnedy/nexusql/internal/sqlscan"
 )
 
-// CHECK constraints with their expression; column is set when the check
-// names a single column, whose allowed values are then read from it.
+// CHECK constraints with their expression, as Postgres prints it.
 const queryChecks = `
-SELECT t.relname, con.conname, pg_get_expr(con.conbin, con.conrelid), pg_get_constraintdef(con.oid),
-    CASE WHEN cardinality(con.conkey) = 1 THEN a.attname::text END
+SELECT t.relname, con.conname, pg_get_expr(con.conbin, con.conrelid)
 FROM pg_constraint con
 JOIN pg_class t ON t.oid = con.conrelid
 JOIN pg_namespace n ON n.oid = t.relnamespace
-LEFT JOIN pg_attribute a ON a.attrelid = con.conrelid AND a.attnum = con.conkey[1]
 WHERE con.contype = 'c' AND n.nspname = $1
 ORDER BY t.relname, con.conname
 `
@@ -32,9 +29,8 @@ func (p *provider) introspectChecks(ctx context.Context, schema string, tables [
 		byName[tables[i].Name] = &tables[i]
 	}
 	for rows.Next() {
-		var table, name, expr, def string
-		var col *string
-		if err := rows.Scan(&table, &name, &expr, &def, &col); err != nil {
+		var table, name, expr string
+		if err := rows.Scan(&table, &name, &expr); err != nil {
 			return err
 		}
 		t := byName[table]
@@ -42,61 +38,30 @@ func (p *provider) introspectChecks(ctx context.Context, schema string, tables [
 			continue
 		}
 		t.Checks = append(t.Checks, db.Check{Name: name, Expr: expr})
-		if col == nil {
-			continue
-		}
-		vals := allowedFromDefinition(def, *col)
-		r, bounded := rangeFromDefinition(def, *col)
-		for j := range t.Fields {
-			if t.Fields[j].Name != *col {
-				continue
-			}
-			if vals != nil {
-				t.Fields[j].Allowed = vals
-			}
-			if bounded {
-				t.Fields[j].Range = t.Fields[j].Range.Narrow(r)
-			}
-		}
 	}
-	return rows.Err()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for i := range tables {
+		tables[i].ApplyChecks(sqlscan.Postgres, clean)
+	}
+	return nil
 }
 
-// allowedFromDefinition reads the values a CHECK on col lists. Postgres prints
-// IN as = ANY (ARRAY[...]) and adds casts, which are removed first.
-func allowedFromDefinition(def, col string) []string {
-	t := db.Tokenize(def, sqlscan.Postgres)
-	if len(t) == 0 || !t[0].IsWord("CHECK") {
-		return nil
-	}
-	t = unwrap(stripCasts(t[1:]))
+// clean strips Postgres's printing from a CHECK body: casts, and IN printed as = ANY (ARRAY[...]).
+func clean(t []db.Token) []db.Token {
+	t = unwrap(stripCasts(t))
 	for k := 0; k+3 < len(t); k++ {
 		if t[k].Kind == '=' && t[k+1].IsWord("ANY") && t[k+2].IsWord("ARRAY") && t[k+3].Kind == '[' {
 			end := slices.IndexFunc(t[k+4:], func(x db.Token) bool { return x.Kind == ']' })
 			if end < 0 {
-				return nil
+				return t
 			}
 			end += k + 4
-			t = slices.Concat(t[:k], []db.Token{{Kind: 'w', Text: "IN"}, {Kind: '('}}, t[k+4:end], []db.Token{{Kind: ')'}}, t[end+1:])
-			break
+			return slices.Concat(t[:k], []db.Token{{Kind: 'w', Text: "IN"}, {Kind: '('}}, t[k+4:end], []db.Token{{Kind: ')'}}, t[end+1:])
 		}
 	}
-	got, vals, ok := db.AllowedIn(t)
-	if !ok || got != col {
-		return nil
-	}
-	return vals
-}
-
-// rangeFromDefinition reads the numeric bounds a CHECK on col sets; Postgres
-// prints BETWEEN as >= AND <=, with casts on the literals.
-func rangeFromDefinition(def, col string) (db.Range, bool) {
-	t := db.Tokenize(def, sqlscan.Postgres)
-	if len(t) == 0 || !t[0].IsWord("CHECK") {
-		return db.Range{}, false
-	}
-	got, r, ok := db.RangeOf(stripCasts(t[1:]))
-	return r, ok && got == col
+	return t
 }
 
 // stripCasts drops ::type suffixes, including multi-word, sized and array types.

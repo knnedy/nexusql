@@ -4,11 +4,14 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/knnedy/nexusql/internal/db"
+	"github.com/knnedy/nexusql/internal/sqlscan"
 )
 
 // CHECK_CLAUSE as MySQL 8.4 stores it: quotes backslash-escaped, with
 // charset introducers; an unescaped clause is read the same way.
-func TestAllowedFromClause(t *testing.T) {
+func TestCleanReadsAllowedValues(t *testing.T) {
 	cases := []struct {
 		clause, col string
 		want        []string
@@ -21,7 +24,7 @@ func TestAllowedFromClause(t *testing.T) {
 		{"((`r` in (_utf8mb4\\'a\\',_utf8mb4\\'b\\')) or (`r` is null))", "r", nil},
 	}
 	for _, c := range cases {
-		col, got := allowedFromClause(c.clause)
+		col, got, _ := db.AllowedIn(clean(db.Tokenize(unescapeClause(c.clause), sqlscan.MySQL)))
 		if c.want != nil && !strings.EqualFold(col, c.col) {
 			t.Errorf("%s: column %q, want %q", c.clause, col, c.col)
 		}
