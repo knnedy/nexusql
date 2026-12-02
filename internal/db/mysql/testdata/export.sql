@@ -71,7 +71,7 @@ CREATE TABLE `users` (
 Kept lower case, \\ trimmed.',
   `name` text,
   `created_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `joined` timestamp DEFAULT CURRENT_TIMESTAMP,
+  `joined` timestamp DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   `active` tinyint(1) NOT NULL DEFAULT 1,
   `settings` json,
   `uid` varchar(36) NOT NULL DEFAULT (uuid()),

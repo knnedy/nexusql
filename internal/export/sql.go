@@ -107,6 +107,9 @@ func (w sqlWriter) create(t *Table) string {
 		if keepDefault && f.DefaultValue != nil {
 			col += " DEFAULT " + *f.DefaultValue
 		}
+		if f.OnUpdate != "" {
+			col += " ON UPDATE " + f.OnUpdate
+		}
 		if len(t.PK) == 1 && t.PK[0] == f {
 			col += " PRIMARY KEY"
 			if f.Monotonic {

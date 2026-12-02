@@ -1303,6 +1303,8 @@ DDL FIDELITY (user chose it 2026-12-02, branch feat/ddl-fidelity). Plan: 1 gener
  NEXT: step 4 MySQL ON UPDATE CURRENT_TIMESTAMP and charset/collation.
  Step 4: 4a read: db.Field.OnUpdate (MySQL EXTRA "on update X"); dbtest "OnUpdate" group from
  Harness.OnUpdate (MySQL only). NEXT 4b SQL DDL ON UPDATE, then the formats, then Structure.
+ 4b SQL DDL: ON UPDATE after DEFAULT; MySQL fixture users.joined has it. ORM round trips use
+ unstamped() until each format declares it.
 
 ## Stage 2 backlog (found during Stage 1, not yet fixed)
 
