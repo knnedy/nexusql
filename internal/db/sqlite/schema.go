@@ -140,6 +140,7 @@ func (p *provider) introspectColumns(ctx context.Context, tableName string, fkRo
 		return nil, nil, fmt.Errorf("read table definition: %w", err)
 	}
 	tableChecks := checks(createSQL.String)
+	exprs := generatedExprs(createSQL.String)
 	// AUTOINCREMENT is only valid on the rowid alias; sqlite_sequence lists the table only after an insert.
 	stmts := sqlscan.Split(createSQL.String, sqlscan.SQLite)
 	autoincrement := len(stmts) == 1 && stmts[0].Has("AUTOINCREMENT")
@@ -161,7 +162,12 @@ func (p *provider) introspectColumns(ctx context.Context, tableName string, fkRo
 			v := defaultExpr(c.dflt.String)
 			defaultValue = &v
 		}
+		var generated *db.Generated
+		if c.hidden >= 2 {
+			generated = &db.Generated{Expr: exprs[strings.ToLower(c.name)], Stored: c.hidden == 3}
+		}
 		fields = append(fields, db.Field{
+			Generated:     generated,
 			Name:          c.name,
 			Type:          normalizeType(c.declType),
 			Nullable:      c.notNull == 0 && !rowid,
@@ -176,15 +182,17 @@ func (p *provider) introspectColumns(ctx context.Context, tableName string, fkRo
 	return fields, tableChecks, nil
 }
 
-// column is one row of PRAGMA table_info.
+// column is one row of PRAGMA table_xinfo.
 type column struct {
 	name, declType string
 	notNull, pk    int // pk is the 1-based position in the primary key, 0 if none
 	dflt           sql.NullString
+	hidden         int // 2: generated virtual, 3: generated stored
 }
 
 func (p *provider) tableInfo(ctx context.Context, tableName string) ([]column, error) {
-	rows, err := p.conn.QueryContext(ctx, fmt.Sprintf("PRAGMA table_info(%s)", quoteIdent(tableName)))
+	// table_xinfo, unlike table_info, lists generated columns.
+	rows, err := p.conn.QueryContext(ctx, fmt.Sprintf("PRAGMA table_xinfo(%s)", quoteIdent(tableName)))
 	if err != nil {
 		return nil, err
 	}
@@ -194,10 +202,12 @@ func (p *provider) tableInfo(ctx context.Context, tableName string) ([]column, e
 	for rows.Next() {
 		var c column
 		var cid int
-		if err := rows.Scan(&cid, &c.name, &c.declType, &c.notNull, &c.dflt, &c.pk); err != nil {
+		if err := rows.Scan(&cid, &c.name, &c.declType, &c.notNull, &c.dflt, &c.pk, &c.hidden); err != nil {
 			return nil, fmt.Errorf("scan column: %w", err)
 		}
-		cols = append(cols, c)
+		if c.hidden != 1 { // 1: a virtual table's hidden column
+			cols = append(cols, c)
+		}
 	}
 	return cols, rows.Err()
 }

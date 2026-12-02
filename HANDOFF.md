@@ -1217,6 +1217,18 @@ SEED VS CHECKS (user chose it 2026-12-02, branch feat/seed-checks). Probe (50 ro
  fields: CURRENT_DATE is not); seed order() swaps a reversed pair (numbers as numbers, else text;
  foreign keys untouched). Probe after: all ten shapes seed 500/500 rows. Equal values under a
  strict order still rely on the retries.
+feat/seed-checks merged to main + pushed 2026-12-02 (195d5ce); NO TAG: user wants releases
+ batched into major changes.
+DDL FIDELITY (user chose it 2026-12-02, branch feat/ddl-fidelity). Plan: 1 generated columns,
+ 2 views (comp first: sidebar), 3 column comments, 4 MySQL ON UPDATE CURRENT_TIMESTAMP.
+ Step 1a: Field.Generated{Expr, Stored}: PG information_schema generation_expression +
+ attgenerated; MySQL EXTRA STORED/VIRTUAL GENERATED + GENERATION_EXPRESSION (unescapeClause);
+ SQLite PRAGMA table_xinfo (hidden 2/3; 1 = virtual table column, skipped) + generatedExprs from
+ CREATE TABLE. Seeder skips them: before, seeding any PG/MySQL table with one failed every row,
+ and SQLite did not list them at all. Harness.NoVirtualGenerated (PG < 18).
+ NEXT 1b: studio refuses editing a generated cell; UI shows it (Structure, grid read-only);
+ 1c exports (SQL native; SQLAlchemy Computed; Drizzle generatedAlwaysAs; TypeORM asExpression;
+ GORM/Prisma/DBML comment or native where possible).
 
 ## Stage 2 backlog (found during Stage 1, not yet fixed)
 

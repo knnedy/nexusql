@@ -31,6 +31,8 @@ type Harness struct {
 	Filters Filters
 	// Export is the schema whose exports are compared with testdata/.
 	Export Export
+	// NoVirtualGenerated: the database has only STORED generated columns (Postgres before 18).
+	NoVirtualGenerated bool
 	// URI names a fresh, empty database for outside tools; Connect opens one.
 	URI     func(t *testing.T) string
 	Connect func(t *testing.T, uri string) db.Provider
@@ -56,6 +58,7 @@ func Run(t *testing.T, h Harness) {
 	t.Run("Keys", func(t *testing.T) { testKeys(t, h) })
 	t.Run("Columns", func(t *testing.T) { testColumns(t, h) })
 	t.Run("Checks", func(t *testing.T) { testChecks(t, h) })
+	t.Run("Generated", func(t *testing.T) { testGenerated(t, h) })
 }
 
 // setup opens a fresh database with the fixture schema and rows loaded.

@@ -91,6 +91,15 @@ type Field struct {
 	Identity Identity `json:"identity,omitempty"`
 	// Monotonic: generated keys are never reused, even after deletes (SQLite AUTOINCREMENT).
 	Monotonic bool `json:"monotonic,omitempty"`
+	// Generated is set on a column the database computes (GENERATED ALWAYS AS); nothing writes it.
+	Generated *Generated `json:"generated,omitempty"`
+}
+
+// Generated is a computed column's expression, as the database prints it, and whether it is
+// stored (else computed when read).
+type Generated struct {
+	Expr   string `json:"expr"`
+	Stored bool   `json:"stored,omitempty"`
 }
 
 // Identity says whether an identity column accepts explicit values.
