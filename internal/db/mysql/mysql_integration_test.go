@@ -18,6 +18,9 @@ import (
 
 func TestConformance(t *testing.T) {
 	dbtest.Run(t, dbtest.Harness{
+		OnUpdate: []string{`CREATE TABLE stamped (id INT PRIMARY KEY, made TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+			changed TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+			precise DATETIME(3) ON UPDATE CURRENT_TIMESTAMP(3))`},
 		Comments: []string{"CREATE TABLE noted (id INTEGER PRIMARY KEY, title VARCHAR(40) COMMENT 'Shown on the shelf; it''s kept short')"},
 		URI:      func(t *testing.T) string { return dbtest.MySQLDB(t) },
 		Connect: func(t *testing.T, uri string) db.Provider {

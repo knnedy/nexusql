@@ -1301,6 +1301,8 @@ DDL FIDELITY (user chose it 2026-12-02, branch feat/ddl-fidelity). Plan: 1 gener
  3d Structure: Comment under the column name (tables and views), wraps at max-w-72, keeps line
  breaks; screenshot from a scratch postgres:17-alpine container. STEP 3 (comments) COMPLETE.
  NEXT: step 4 MySQL ON UPDATE CURRENT_TIMESTAMP and charset/collation.
+ Step 4: 4a read: db.Field.OnUpdate (MySQL EXTRA "on update X"); dbtest "OnUpdate" group from
+ Harness.OnUpdate (MySQL only). NEXT 4b SQL DDL ON UPDATE, then the formats, then Structure.
 
 ## Stage 2 backlog (found during Stage 1, not yet fixed)
 

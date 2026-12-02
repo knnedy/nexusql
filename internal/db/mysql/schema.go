@@ -259,6 +259,7 @@ func (p *provider) introspectColumns(ctx context.Context, schema string, fkCols 
 			NativeType:    columnType,
 			Generated:     generated,
 			Comment:       comment,
+			OnUpdate:      onUpdate(extra),
 		})
 	}
 	if err := rows.Err(); err != nil {
@@ -332,6 +333,18 @@ func enumTypeName(table, column string) string {
 
 // defaultExpr turns COLUMN_DEFAULT, which shows literals unquoted, into the SQL
 // expression a CREATE TABLE would carry.
+// onUpdate is the expression EXTRA's "on update X" sets the column to; "" when there is none.
+func onUpdate(extra string) string {
+	i := strings.Index(strings.ToLower(extra), "on update ")
+	if i < 0 {
+		return ""
+	}
+	if f := strings.Fields(extra[i+len("on update "):]); len(f) > 0 {
+		return f[0]
+	}
+	return ""
+}
+
 func defaultExpr(v, dataType, extra string) string {
 	switch {
 	case strings.Contains(strings.ToUpper(extra), "DEFAULT_GENERATED"):

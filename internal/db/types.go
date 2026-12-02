@@ -95,6 +95,9 @@ type Field struct {
 	Generated *Generated `json:"generated,omitempty"`
 	// Comment is the column's comment in the database (COMMENT ON COLUMN, MySQL COMMENT).
 	Comment string `json:"comment,omitempty"`
+	// OnUpdate is what the database sets the column to on every update of its row (MySQL
+	// ON UPDATE), e.g. CURRENT_TIMESTAMP.
+	OnUpdate string `json:"onUpdate,omitempty"`
 }
 
 // Generated is a computed column's expression, as the database prints it, and whether it is
