@@ -2,7 +2,11 @@
 
 package models
 
-import "time"
+import (
+	"time"
+
+	"gorm.io/gorm"
+)
 
 type AuditLog struct {
 	At  *string `gorm:"column:at;type:TEXT"`
@@ -122,4 +126,17 @@ func Models() []any {
 		&Posts{},
 		&PostTags{},
 	}
+}
+
+// CreateViews creates the views, which AutoMigrate cannot; run it after AutoMigrate.
+func CreateViews(db *gorm.DB) error {
+	for _, stmt := range []string{
+		"CREATE VIEW \"b_open_posts\" AS\nSELECT id, title AS \"post title\", status FROM posts WHERE status <> 'done' AND title NOT LIKE '%draft%';",
+		"CREATE VIEW \"a_open_titles\" AS\nSELECT \"post title\" FROM b_open_posts;",
+	} {
+		if err := db.Exec(stmt).Error; err != nil {
+			return err
+		}
+	}
+	return nil
 }

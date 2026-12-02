@@ -1266,6 +1266,8 @@ DDL FIDELITY (user chose it 2026-12-02, branch feat/ddl-fidelity). Plan: 1 gener
  2b-sqlalchemy: event.listen(Base.metadata, 'after_create'/'before_drop', DDL(...)) so
  create_all makes the views and drop_all drops them first (% doubled for DDL; fixture view has
  LIKE '%draft%'). sqlacheck now runs create_all, drop_all, create_all.
+ 2b-gorm: CreateViews(db) runs the CREATE VIEWs in order, after AutoMigrate; gormcheck.Main
+ takes it (nil without views). viewless() removed: every ORM round-trip checks views.
  NEXT 2b other formats:
  GORM/Prisma/DBML a note with the CREATE VIEW. Then 2c UI (comp first). (SQL native; SQLAlchemy Computed; Drizzle generatedAlwaysAs; TypeORM asExpression;
  GORM/Prisma/DBML comment or native where possible).

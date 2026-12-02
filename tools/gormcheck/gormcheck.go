@@ -15,15 +15,16 @@ import (
 	"gorm.io/gorm/logger"
 )
 
-// Main migrates models into the database named by os.Args[1:] and exits non-zero on failure.
-func Main(models ...any) {
-	if err := run(os.Args[1], os.Args[2], models); err != nil {
+// Main migrates models into the database named by os.Args[1:], then runs views when not nil,
+// and exits non-zero on failure.
+func Main(views func(*gorm.DB) error, models ...any) {
+	if err := run(os.Args[1], os.Args[2], views, models); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
-func run(dialect, uri string, models []any) error {
+func run(dialect, uri string, views func(*gorm.DB) error, models []any) error {
 	var d gorm.Dialector
 	switch dialect {
 	case "postgres":
@@ -44,5 +45,11 @@ func run(dialect, uri string, models []any) error {
 	if err != nil {
 		return err
 	}
-	return db.AutoMigrate(models...)
+	if err := db.AutoMigrate(models...); err != nil {
+		return err
+	}
+	if views != nil {
+		return views(db)
+	}
+	return nil
 }

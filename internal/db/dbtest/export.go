@@ -59,12 +59,6 @@ func declared(s *db.Schema, keep func(db.Index) bool) *db.Schema {
 	return s
 }
 
-// viewless drops s's views, for a format that cannot create them.
-func viewless(s *db.Schema) *db.Schema {
-	s.Views = nil
-	return s
-}
-
 // ClearCheckNames blanks CHECK names in each schema, for tools that make them up.
 func ClearCheckNames(schemas ...*db.Schema) {
 	for _, s := range schemas {
@@ -187,7 +181,11 @@ func testExport(t *testing.T, h Harness) {
 		if err := os.MkdirAll(filepath.Join(dir, "models"), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		mainGo := "package main\n\nimport (\n\t\"gormcheck\"\n\t\"gormcheck/out/" + kind + "/models\"\n)\n\nfunc main() { gormcheck.Main(models.Models()...) }\n"
+		views := "nil"
+		if len(m.Views) > 0 {
+			views = "models.CreateViews"
+		}
+		mainGo := "package main\n\nimport (\n\t\"gormcheck\"\n\t\"gormcheck/out/" + kind + "/models\"\n)\n\nfunc main() { gormcheck.Main(" + views + ", models.Models()...) }\n"
 		for path, src := range map[string]string{"main.go": mainGo, "models/models.go": export.GORM(m)} {
 			if err := os.WriteFile(filepath.Join(dir, path), []byte(src), 0o644); err != nil {
 				t.Fatal(err)
@@ -210,7 +208,7 @@ func testExport(t *testing.T, h Harness) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want, got := viewless(declared(comparable(schema, dialect), gormIndexes)), comparable(again, dialect)
+		want, got := declared(comparable(schema, dialect), gormIndexes), comparable(again, dialect)
 		// GORM names foreign keys itself (fk_<owner>_<field>), with no tag to set them,
 		// and reads a CHECK name other than [\w-]+ as expression: it becomes chk_<table>_<field>.
 		for _, s := range []*db.Schema{want, got} {

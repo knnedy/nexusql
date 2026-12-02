@@ -77,12 +77,19 @@ func TestConformance(t *testing.T) {
 			// GORM trims quotes at either end of a string default, so such defaults go
 			// as expressions.
 			GORMLimits: func(want, _ *db.Schema) {
+				v := `(_utf8mb4\'it\\\'s "new"\')`
 				dbtest.EachField(want, func(t *db.Table, f *db.Field) {
 					if t.Name == "posts" && f.Name == "title" {
-						v := `(_utf8mb4\'it\\\'s "new"\')`
 						f.DefaultValue = &v
 					}
 				})
+				for _, view := range want.Views { // MySQL shows a view column with its table's default
+					for i, f := range view.Fields {
+						if f.Name == "post title" {
+							view.Fields[i].DefaultValue = &v
+						}
+					}
+				}
 			},
 			TypeORMLimits: func(want, _ *db.Schema) {
 				for i := range want.Tables {
