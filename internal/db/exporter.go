@@ -58,14 +58,16 @@ type SQLDialect struct {
 
 // DrizzleDialect describes one drizzle-orm dialect module.
 type DrizzleDialect struct {
-	Module     string // e.g. "drizzle-orm/pg-core"
-	Table      string // table builder, e.g. "pgTable"
-	View       string // view builder, e.g. "pgView"
-	AnyColumn  string // column type for typed references, e.g. "AnyPgColumn"
-	Enum       string // enum builder; "" when the dialect has none
-	NamedEnums bool   // enums are declared once and shared (pgEnum)
-	DefaultNow bool   // timestamp columns take .defaultNow()
-	BigInt     bool   // bigint columns hold JS bigint values
+	Module string // e.g. "drizzle-orm/pg-core"
+	Table  string // table builder, e.g. "pgTable"
+	View   string // view builder, e.g. "pgView"
+	// MaterializedView is the materialized view builder; "" when the dialect has none.
+	MaterializedView string
+	AnyColumn        string // column type for typed references, e.g. "AnyPgColumn"
+	Enum             string // enum builder; "" when the dialect has none
+	NamedEnums       bool   // enums are declared once and shared (pgEnum)
+	DefaultNow       bool   // timestamp columns take .defaultNow()
+	BigInt           bool   // bigint columns hold JS bigint values
 	// AutoIncrementPK: primaryKey({ autoIncrement: true }) marks never-reused keys.
 	AutoIncrementPK bool
 	// GeneratedMode: generatedAlwaysAs takes { mode: 'stored' | 'virtual' } (Postgres: stored only).

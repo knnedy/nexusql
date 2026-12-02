@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { type AnyPgColumn, bigint, boolean, char, customType, date, foreignKey, index, integer, interval, jsonb, numeric, pgEnum, pgTable, pgView, primaryKey, real, serial, smallint, text, timestamp, unique, uuid, varchar } from 'drizzle-orm/pg-core';
+import { type AnyPgColumn, bigint, boolean, char, customType, date, foreignKey, index, integer, interval, jsonb, numeric, pgEnum, pgMaterializedView, pgTable, pgView, primaryKey, real, serial, smallint, text, timestamp, unique, uuid, varchar } from 'drizzle-orm/pg-core';
 
 // bytea has no drizzle-orm builder.
 const byteaType = customType<{ data: string }>({ dataType: () => 'bytea' });
@@ -113,6 +113,16 @@ export const b_open_posts = pgView('b_open_posts', {
     status
    FROM posts
   WHERE status <> 'done'::task_status AND title::text !~~ '%draft%'::text`);
+
+// Drizzle cannot declare this index; add it in a migration:
+// CREATE UNIQUE INDEX "c_open_counts_status" ON "c_open_counts" ("status");
+export const c_open_counts = pgMaterializedView('c_open_counts', {
+  status: task_statusEnum('status'),
+  posts: bigint('posts', { mode: 'bigint' }),
+}).as(sql`SELECT status,
+    count(*) AS posts
+   FROM b_open_posts
+  GROUP BY status`);
 
 export const a_open_titles = pgView('a_open_titles', {
   post_title: varchar('post title', { length: 200 }),

@@ -1387,3 +1387,12 @@ MATERIALIZED VIEWS (user OK'd 2026-12-03, branch feat/materialized-views; Postgr
    by name. Conformance "MaterializedViews" from Harness.Materialized (top_books + unique index).
    Until step 2 the SQL export writes them as CREATE VIEW. Unpopulated (WITH NO DATA) ones fail
    to read rows: check in step 3.
+ 2 exports: export.View gains Materialized + Indexes (built with the table index helpers via
+   View.table()). ViewStatements = CREATE [MATERIALIZED] VIEW + CREATE INDEXes (ViewSQL joins
+   them; GORM CreateViews and SQLAlchemy after_create run them one by one); DropViewSQL drops
+   the right kind (drop_all failed on DROP VIEW of a matview: mutant). TypeORM materialized: true
+   + @Index on the ViewEntity (TypeORM 1.1.2 creates view indexes); Drizzle pgMaterializedView
+   (DrizzleDialect.MaterializedView), indexes as a SQL comment; Prisma/DBML notes via ViewSQL.
+   PG export fixture: c_open_counts (count by status over b_open_posts) + unique index.
+   make export-check green; 5 mutants each fail a round trip. NEXT 3: UI (Structure tag
+   "materialized", its indexes; Data reads rows; unpopulated WITH NO DATA case).

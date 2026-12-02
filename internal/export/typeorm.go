@@ -92,21 +92,9 @@ func (w *typeormTable) write() {
 		}
 	}
 	for _, ix := range t.Indexes {
-		if !typeormDeclares(ix) {
-			continue
+		if typeormDeclares(ix) {
+			fmt.Fprintf(w.b, "@%s(%s)\n", w.use("Index"), typeormIndexArgs(ix))
 		}
-		var opts []string
-		if ix.Unique {
-			opts = append(opts, "unique: true")
-		}
-		if ix.Where != "" {
-			opts = append(opts, "where: "+db.JSString(ix.Where))
-		}
-		args := []string{db.JSString(ix.Name), "[" + typeormProps(ix.Fields) + "]"}
-		if len(opts) > 0 {
-			args = append(args, "{ "+strings.Join(opts, ", ")+" }")
-		}
-		fmt.Fprintf(w.b, "@%s(%s)\n", w.use("Index"), strings.Join(args, ", "))
 	}
 	for _, c := range t.Checks {
 		if c.Name != "" {
@@ -264,6 +252,9 @@ func (w *typeormTable) field(f *Field) {
 func typeormView(m *Model, v *View, class string, enums map[*Enum]string, imports map[string]bool, b *strings.Builder) {
 	imports["ViewEntity"], imports["ViewColumn"] = true, true
 	opts := []string{"name: " + db.JSString(v.Name), "expression: " + db.JSString(v.Definition)}
+	if v.Materialized {
+		opts = append(opts, "materialized: true")
+	}
 	if len(v.Reads) > 0 {
 		deps := make([]string, len(v.Reads))
 		for i, r := range v.Reads {
@@ -271,7 +262,14 @@ func typeormView(m *Model, v *View, class string, enums map[*Enum]string, import
 		}
 		opts = append(opts, "dependsOn: ["+strings.Join(deps, ", ")+"]")
 	}
-	fmt.Fprintf(b, "\n@ViewEntity({ %s })\nexport class %s {\n", strings.Join(opts, ", "), class)
+	b.WriteString("\n" + indexNote(m, v.table(), "//", "TypeORM", typeormDeclares))
+	for _, ix := range v.Indexes {
+		if typeormDeclares(ix) {
+			imports["Index"] = true
+			fmt.Fprintf(b, "@Index(%s)\n", typeormIndexArgs(ix))
+		}
+	}
+	fmt.Fprintf(b, "@ViewEntity({ %s })\nexport class %s {\n", strings.Join(opts, ", "), class)
 	for _, f := range v.Fields {
 		if f.Name != f.Ident {
 			fmt.Fprintf(b, "  @ViewColumn({ name: %s })\n", db.JSString(f.Name))
@@ -386,6 +384,22 @@ func typeormProps(fs []*Field) string {
 }
 
 // typeormDeclares reports whether @Index can state ix: TypeORM has no sort order or expressions.
+// typeormIndexArgs are @Index's arguments for ix: name, columns, then unique and where.
+func typeormIndexArgs(ix Index) string {
+	var opts []string
+	if ix.Unique {
+		opts = append(opts, "unique: true")
+	}
+	if ix.Where != "" {
+		opts = append(opts, "where: "+db.JSString(ix.Where))
+	}
+	args := []string{db.JSString(ix.Name), "[" + typeormProps(ix.Fields) + "]"}
+	if len(opts) > 0 {
+		args = append(args, "{ "+strings.Join(opts, ", ")+" }")
+	}
+	return strings.Join(args, ", ")
+}
+
 func typeormDeclares(ix Index) bool {
 	return !slices.ContainsFunc(ix.Parts, func(p IndexPart) bool { return p.Field == nil || p.Desc })
 }

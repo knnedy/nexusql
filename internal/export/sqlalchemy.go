@@ -51,10 +51,12 @@ func (s *saWriter) views(b *strings.Builder) {
 	ddl := func(sql string) string { return "DDL(" + pyString(strings.ReplaceAll(sql, "%", "%%")) + ")" }
 	b.WriteString("\n\n# Views, which models cannot declare: create_all makes them after the tables.\n")
 	for _, v := range s.m.Views {
-		fmt.Fprintf(b, "event.listen(Base.metadata, 'after_create', %s)\n", ddl(ViewSQL(s.m, v)))
+		for _, stmt := range ViewStatements(s.m, v) {
+			fmt.Fprintf(b, "event.listen(Base.metadata, 'after_create', %s)\n", ddl(stmt))
+		}
 	}
 	for _, v := range slices.Backward(s.m.Views) {
-		fmt.Fprintf(b, "event.listen(Base.metadata, 'before_drop', %s)\n", ddl("DROP VIEW IF EXISTS "+sqlWriter{m: s.m, d: s.m.Dialect.SQL()}.q(v.Name)))
+		fmt.Fprintf(b, "event.listen(Base.metadata, 'before_drop', %s)\n", ddl(DropViewSQL(s.m, v)))
 	}
 }
 

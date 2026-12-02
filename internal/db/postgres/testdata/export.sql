@@ -109,6 +109,13 @@ SELECT id,
    FROM posts
   WHERE status <> 'done'::task_status AND title::text !~~ '%draft%'::text;
 
+CREATE MATERIALIZED VIEW "c_open_counts" AS
+SELECT status,
+    count(*) AS posts
+   FROM b_open_posts
+  GROUP BY status;
+CREATE UNIQUE INDEX "c_open_counts_status" ON "c_open_counts" ("status");
+
 CREATE VIEW "a_open_titles" AS
 SELECT "post title"
    FROM b_open_posts;

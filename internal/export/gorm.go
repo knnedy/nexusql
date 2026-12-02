@@ -38,7 +38,9 @@ func GORM(m *Model) string {
 	if len(m.Views) > 0 {
 		body.WriteString("\n// CreateViews creates the views, which AutoMigrate cannot; run it after AutoMigrate.\nfunc CreateViews(db *gorm.DB) error {\n\tfor _, stmt := range []string{\n")
 		for _, v := range m.Views {
-			fmt.Fprintf(&body, "\t\t%s,\n", strconv.Quote(ViewSQL(m, v)))
+			for _, stmt := range ViewStatements(m, v) {
+				fmt.Fprintf(&body, "\t\t%s,\n", strconv.Quote(stmt))
+			}
 		}
 		body.WriteString("\t} {\n\t\tif err := db.Exec(stmt).Error; err != nil {\n\t\t\treturn err\n\t\t}\n\t}\n\treturn nil\n}\n")
 	}

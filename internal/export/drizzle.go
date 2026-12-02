@@ -49,7 +49,7 @@ func Drizzle(m *Model) string {
 		}
 	}
 	for _, v := range m.Views {
-		z.imports[z.d.View] = true
+		z.imports[z.viewBuilder(v)] = true
 		for _, f := range v.Fields {
 			calls[f] = z.column(f)
 		}
@@ -96,7 +96,8 @@ func Drizzle(m *Model) string {
 	}
 	for _, v := range m.Views {
 		z.useSQL = true
-		fmt.Fprintf(&body, "\nexport const %s = %s(%s, {\n", z.views[v], z.d.View, db.JSString(v.Name))
+		body.WriteString("\n" + indexNote(z.m, v.table(), "//", "Drizzle", func(Index) bool { return false }))
+		fmt.Fprintf(&body, "export const %s = %s(%s, {\n", z.views[v], z.viewBuilder(v), db.JSString(v.Name))
 		for _, f := range v.Fields {
 			col := z.resolve(calls[f], f)
 			if !f.Nullable {
@@ -363,4 +364,12 @@ func enumValues(e *Enum) string {
 		vals[i] = db.JSString(v.Name)
 	}
 	return strings.Join(vals, ", ")
+}
+
+// viewBuilder is the dialect's builder for v: a materialized one has its own.
+func (z *drizzle) viewBuilder(v *View) string {
+	if v.Materialized && z.d.MaterializedView != "" {
+		return z.d.MaterializedView
+	}
+	return z.d.View
 }

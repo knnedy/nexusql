@@ -230,6 +230,15 @@ export class BOpenPosts {
   status!: TaskStatus | null;
 }
 
+@Index('c_open_counts_status', ['status'], { unique: true })
+@ViewEntity({ name: 'c_open_counts', expression: 'SELECT status,\n    count(*) AS posts\n   FROM b_open_posts\n  GROUP BY status', materialized: true, dependsOn: ['b_open_posts'] })
+export class COpenCounts {
+  @ViewColumn()
+  status!: TaskStatus | null;
+  @ViewColumn()
+  posts!: string | null;
+}
+
 @ViewEntity({ name: 'a_open_titles', expression: 'SELECT "post title"\n   FROM b_open_posts', dependsOn: ['b_open_posts'] })
 export class AOpenTitles {
   @ViewColumn({ name: 'post title' })

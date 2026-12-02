@@ -27,6 +27,9 @@ type View struct {
 	Fields     []*Field
 	Definition string
 	Reads      []string // the views its query reads, by name
+	// Materialized views store their rows (Postgres) and may have indexes.
+	Materialized bool
+	Indexes      []Index
 }
 
 type Enum struct {
@@ -160,10 +163,15 @@ func Build(schema *db.Schema, dialect db.Exporter) *Model {
 	nameRelations(m)
 	order, reads := viewOrder(schema.Views)
 	for _, v := range order {
-		vw := &View{Name: v.Name, Ident: unique(ident(v.Name), tableIdents), Definition: v.Definition, Reads: reads[v.Name]}
+		vw := &View{Name: v.Name, Ident: unique(ident(v.Name), tableIdents), Definition: v.Definition, Reads: reads[v.Name], Materialized: v.Materialized}
 		used := map[string]bool{}
 		for _, f := range v.Fields {
 			vw.Fields = append(vw.Fields, &Field{Field: f, Ident: unique(ident(f.Name), used), Enum: enums[string(f.Type)]})
+		}
+		for _, ix := range v.Indexes {
+			if x, ok := vw.table().index(ix); ok {
+				vw.Indexes = append(vw.Indexes, x)
+			}
 		}
 		m.Views = append(m.Views, vw)
 	}
@@ -286,6 +294,9 @@ func (t *Table) index(ix db.Index) (Index, bool) {
 	}
 	return x, len(x.Parts) > 0
 }
+
+// table is v as a Table, for the index helpers tables and materialized views share.
+func (v *View) table() *Table { return &Table{Name: v.Name, Fields: v.Fields, Indexes: v.Indexes} }
 
 func (t *Table) hasUnique(set []*Field) bool {
 	return slices.ContainsFunc(t.Unique, func(u []*Field) bool { return sameSet(u, set) })

@@ -190,6 +190,9 @@ class Users(Base):
 
 # Views, which models cannot declare: create_all makes them after the tables.
 event.listen(Base.metadata, 'after_create', DDL('CREATE VIEW "b_open_posts" AS\nSELECT id,\n    title AS "post title",\n    status\n   FROM posts\n  WHERE status <> \'done\'::task_status AND title::text !~~ \'%%draft%%\'::text;'))
+event.listen(Base.metadata, 'after_create', DDL('CREATE MATERIALIZED VIEW "c_open_counts" AS\nSELECT status,\n    count(*) AS posts\n   FROM b_open_posts\n  GROUP BY status;'))
+event.listen(Base.metadata, 'after_create', DDL('CREATE UNIQUE INDEX "c_open_counts_status" ON "c_open_counts" ("status");'))
 event.listen(Base.metadata, 'after_create', DDL('CREATE VIEW "a_open_titles" AS\nSELECT "post title"\n   FROM b_open_posts;'))
 event.listen(Base.metadata, 'before_drop', DDL('DROP VIEW IF EXISTS "a_open_titles"'))
+event.listen(Base.metadata, 'before_drop', DDL('DROP MATERIALIZED VIEW IF EXISTS "c_open_counts"'))
 event.listen(Base.metadata, 'before_drop', DDL('DROP VIEW IF EXISTS "b_open_posts"'))

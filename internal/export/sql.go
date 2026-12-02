@@ -63,9 +63,30 @@ func TableSQL(m *Model, name string) (string, bool) {
 	return "", false
 }
 
-// ViewSQL is the CREATE VIEW for v.
-func ViewSQL(m *Model, v *View) string {
-	return fmt.Sprintf("CREATE VIEW %s AS\n%s;", sqlWriter{m: m, d: m.Dialect.SQL()}.q(v.Name), v.Definition)
+// ViewSQL is the CREATE VIEW for v, and a materialized view's CREATE INDEXes.
+func ViewSQL(m *Model, v *View) string { return strings.Join(ViewStatements(m, v), "\n") }
+
+// ViewStatements are ViewSQL's statements, one by one, for tools that run one at a time.
+func ViewStatements(m *Model, v *View) []string {
+	w := sqlWriter{m: m, d: m.Dialect.SQL()}
+	kind := "VIEW"
+	if v.Materialized {
+		kind = "MATERIALIZED VIEW"
+	}
+	out := []string{fmt.Sprintf("CREATE %s %s AS\n%s;", kind, w.q(v.Name), v.Definition)}
+	for _, ix := range v.Indexes {
+		out = append(out, w.index(v.table(), ix))
+	}
+	return out
+}
+
+// DropViewSQL drops v if it exists.
+func DropViewSQL(m *Model, v *View) string {
+	kind := "VIEW"
+	if v.Materialized {
+		kind = "MATERIALIZED VIEW"
+	}
+	return fmt.Sprintf("DROP %s IF EXISTS %s", kind, sqlWriter{m: m, d: m.Dialect.SQL()}.q(v.Name))
 }
 
 type sqlWriter struct {

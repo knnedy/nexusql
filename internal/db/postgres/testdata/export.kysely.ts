@@ -102,6 +102,11 @@ export interface BOpenPosts {
   status: TaskStatus | null;
 }
 
+export interface COpenCounts {
+  status: TaskStatus | null;
+  posts: Int8 | null;
+}
+
 export interface AOpenTitles {
   'post title': string | null;
 }
@@ -119,5 +124,6 @@ export interface DB {
   tags: Tags;
   users: Users;
   b_open_posts: BOpenPosts;
+  c_open_counts: COpenCounts;
   a_open_titles: AOpenTitles;
 }

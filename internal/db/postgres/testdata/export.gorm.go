@@ -155,6 +155,8 @@ func Models() []any {
 func CreateViews(db *gorm.DB) error {
 	for _, stmt := range []string{
 		"CREATE VIEW \"b_open_posts\" AS\nSELECT id,\n    title AS \"post title\",\n    status\n   FROM posts\n  WHERE status <> 'done'::task_status AND title::text !~~ '%draft%'::text;",
+		"CREATE MATERIALIZED VIEW \"c_open_counts\" AS\nSELECT status,\n    count(*) AS posts\n   FROM b_open_posts\n  GROUP BY status;",
+		"CREATE UNIQUE INDEX \"c_open_counts_status\" ON \"c_open_counts\" (\"status\");",
 		"CREATE VIEW \"a_open_titles\" AS\nSELECT \"post title\"\n   FROM b_open_posts;",
 	} {
 		if err := db.Exec(stmt).Error; err != nil {
