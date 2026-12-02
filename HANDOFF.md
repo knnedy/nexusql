@@ -1324,6 +1324,8 @@ DDL FIDELITY (user chose it 2026-12-02, branch feat/ddl-fidelity). Plan: 1 gener
  utf8mb4_bin). ORM round trips use uncollated() until each format declares it.
  4g TypeORM collation: (done). SQLAlchemy: collation= inside the type call (done).
  GORM: COLLATE in the type: tag (done); uncollated() removed.
+ sqlWriter.collation: bare when ^[a-z_][a-z0-9_]*$ (MySQL's form), else quoted (PG "C").
+ NEXT: Prisma/Drizzle trailing // comment, DBML note, Structure.
 
 ## Stage 2 backlog (found during Stage 1, not yet fixed)
 

@@ -2,6 +2,7 @@ package export
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/knnedy/nexusql/internal/db"
@@ -99,7 +100,7 @@ func (w sqlWriter) create(t *Table) string {
 		typ, keepDefault := w.m.Dialect.SQLColumnType(f.Field)
 		col := strings.TrimSpace(w.q(f.Name) + " " + typ)
 		if f.Collation != "" {
-			col += " COLLATE " + w.q(f.Collation)
+			col += " COLLATE " + w.collation(f.Collation)
 		}
 		if f.Generated != nil {
 			col += " " + generatedClause(f.Generated)
@@ -150,6 +151,17 @@ func (w sqlWriter) create(t *Table) string {
 	}
 	return s
 }
+
+// collation is a collation name: bare when lower case, as MySQL prints it; else quoted, as
+// Postgres folds bare names to lower case.
+func (w sqlWriter) collation(name string) string {
+	if bareCollation.MatchString(name) {
+		return name
+	}
+	return w.q(name)
+}
+
+var bareCollation = regexp.MustCompile(`^[a-z_][a-z0-9_]*$`)
 
 // str quotes s as a string literal of the dialect.
 func (w sqlWriter) str(s string) string {
