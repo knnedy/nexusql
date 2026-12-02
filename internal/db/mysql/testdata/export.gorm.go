@@ -109,7 +109,7 @@ type Users struct {
 	Email       string     `gorm:"column:email;type:varchar(255);not null;unique;comment:Where receipts go\\; it's unique.\nKept lower case, \\\\ trimmed."`
 	Name        *string    `gorm:"column:name;type:text"`
 	CreatedAt   time.Time  `gorm:"column:created_at;type:datetime(3);not null;default:CURRENT_TIMESTAMP(3)"`
-	Joined      *time.Time `gorm:"column:joined;type:timestamp;default:CURRENT_TIMESTAMP"`
+	Joined      *time.Time `gorm:"column:joined;type:timestamp ON UPDATE CURRENT_TIMESTAMP;default:CURRENT_TIMESTAMP"`
 	Active      bool       `gorm:"column:active;type:tinyint(1);not null;default:1"`
 	Settings    *string    `gorm:"column:settings;type:json"`
 	Uid         string     `gorm:"column:uid;type:varchar(36);not null;default:(uuid())"`

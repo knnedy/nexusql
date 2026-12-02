@@ -191,6 +191,9 @@ func (g *gormWriter) tag(t *Table, f *Field) string {
 	if gen := f.Generated; gen != nil {
 		typ = strings.TrimSpace(typ) + " " + generatedClause(gen)
 	}
+	if f.OnUpdate != "" {
+		typ = strings.TrimSpace(typ) + " ON UPDATE " + f.OnUpdate
+	}
 	parts := []string{"column:" + f.Name, "type:" + gormEscape(typ)}
 	if f.Generated != nil {
 		parts = append(parts, "->")
