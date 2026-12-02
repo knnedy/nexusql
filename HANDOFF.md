@@ -1288,7 +1288,8 @@ DDL FIDELITY (user chose it 2026-12-02, branch feat/ddl-fidelity). Plan: 1 gener
  users.email has ' + newline + backslash. ORM round trips use uncommented() until each format
  declares comments; drop it per format. NEXT 3c: TypeORM, SQLAlchemy, GORM, Prisma ///, DBML note,
  Drizzle/Kysely (JSDoc), then Structure shows the comment.
- 3c TypeORM comment: option (done). SQLAlchemy comment= (done).
+ 3c TypeORM comment: option (done). SQLAlchemy comment= (done). GORM comment: tag (done; on
+ MySQL backslashes doubled: GORM's driver writes it via Explain, which doubles only quotes).
 
 ## Stage 2 backlog (found during Stage 1, not yet fixed)
 

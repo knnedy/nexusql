@@ -232,6 +232,12 @@ func (g *gormWriter) tag(t *Table, f *Field) string {
 		}
 		parts = append(parts, "check:"+gormEscape(expr))
 	}
+	if c := f.Comment; c != "" {
+		if g.m.Dialect.SQL().BackslashEscapes { // GORM puts it in a literal doubling only quotes
+			c = strings.ReplaceAll(c, `\`, `\\`)
+		}
+		parts = append(parts, "comment:"+gormEscape(c))
+	}
 	return strings.Join(parts, ";")
 }
 

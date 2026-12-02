@@ -106,7 +106,7 @@ func (Tags) TableName() string { return "tags" }
 
 type Users struct {
 	ID          int32      `gorm:"column:id;type:int ;primaryKey;autoIncrement;not null"`
-	Email       string     `gorm:"column:email;type:varchar(255);not null;unique"`
+	Email       string     `gorm:"column:email;type:varchar(255);not null;unique;comment:Where receipts go\\; it's unique.\nKept lower case, \\\\ trimmed."`
 	Name        *string    `gorm:"column:name;type:text"`
 	CreatedAt   time.Time  `gorm:"column:created_at;type:datetime(3);not null;default:CURRENT_TIMESTAMP(3)"`
 	Joined      *time.Time `gorm:"column:joined;type:timestamp;default:CURRENT_TIMESTAMP"`
