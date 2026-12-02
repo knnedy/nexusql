@@ -65,6 +65,31 @@ func testChecks(t *testing.T, h Harness) {
 		}
 	})
 
+	t.Run("text lengths are read, and seeded rows keep to them", func(t *testing.T) {
+		mustExec(t, p, `CREATE TABLE lens (id INTEGER PRIMARY KEY,
+			code VARCHAR(10) NOT NULL CHECK (LENGTH(code) = 3),
+			pin VARCHAR(10) NOT NULL CHECK (LENGTH(pin) BETWEEN 4 AND 6),
+			name VARCHAR(40) NOT NULL CHECK (LENGTH(name) > 0))`)
+		sch, err := p.IntrospectSchema(context.Background(), p.DefaultSchema())
+		if err != nil {
+			t.Fatal(err)
+		}
+		tbl, _ := sch.Table("lens")
+		for col, want := range map[string][2]float64{"code": {3, 3}, "pin": {4, 6}} {
+			r := fieldOf(t, tbl, col).Length
+			if r == nil || r.Min == nil || r.Max == nil || *r.Min != want[0] || *r.Max != want[1] {
+				t.Errorf("%s: Length = %+v, want %v..%v", col, r, want[0], want[1])
+			}
+		}
+		if r := fieldOf(t, tbl, "name").Length; r == nil || r.Min == nil || *r.Min != 0 || !r.MinExclusive {
+			t.Errorf("name: Length = %+v, want > 0", r)
+		}
+		res, err := seed.Run(context.Background(), p, sch, seed.Options{RowsPerTable: 30, Tables: map[string]int{"lens": 30}})
+		if err != nil || res.RowsInserted["lens"] != 30 {
+			t.Fatalf("seeded %d of 30 rows (err %v, problem %q)", res.RowsInserted["lens"], err, res.Problems["lens"])
+		}
+	})
+
 	t.Run("every check constraint is listed with its expression", func(t *testing.T) {
 		mustExec(t, p, `CREATE TABLE chk2 (id INTEGER PRIMARY KEY, n INTEGER, m INTEGER CHECK (m < 10),
 			CONSTRAINT positive CHECK (n > 0), CONSTRAINT ordered CHECK (n <= m))`)

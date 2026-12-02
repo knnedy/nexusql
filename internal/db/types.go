@@ -77,6 +77,8 @@ type Field struct {
 	Allowed []string `json:"allowed,omitempty"`
 	// Range bounds the numbers single-column CHECK constraints accept.
 	Range *Range `json:"range,omitempty"`
+	// Length bounds the text length CHECK (length(col) ...) constraints accept.
+	Length *Range `json:"length,omitempty"`
 	// Identity is set on GENERATED ... AS IDENTITY columns.
 	Identity Identity `json:"identity,omitempty"`
 	// Monotonic: generated keys are never reused, even after deletes (SQLite AUTOINCREMENT).

@@ -105,7 +105,7 @@ func bound(t []Token) (string, Range, bool) {
 		return "", Range{}, false
 	}
 	for k := 1; k < len(t); k++ {
-		if t[k].Kind != '<' && t[k].Kind != '>' {
+		if t[k].Kind != '<' && t[k].Kind != '>' && t[k].Kind != '=' {
 			continue
 		}
 		op, rhs := string(t[k].Kind), k+1
@@ -120,7 +120,7 @@ func bound(t []Token) (string, Range, bool) {
 		}
 		if len(right) == 1 && isColumn(right[0]) {
 			if n, ok := literal(left); ok {
-				flip := map[string]string{"<": ">", "<=": ">=", ">": "<", ">=": "<="}
+				flip := map[string]string{"<": ">", "<=": ">=", ">": "<", ">=": "<=", "=": "="}
 				return right[0].Text, compare(flip[op], n), true
 			}
 		}
@@ -138,8 +138,34 @@ func compare(op string, n float64) Range {
 		return Range{Min: &n}
 	case "<":
 		return Range{Max: &n, MaxExclusive: true}
+	case "=":
+		return Range{Min: &n, Max: &n}
 	}
 	return Range{Max: &n}
+}
+
+// LengthOf reads a CHECK body bounding one column's text length: RangeOf's shapes on
+// length(col), char_length(col) or character_length(col), with no bare column beside them.
+func LengthOf(t []Token) (string, Range, bool) {
+	var out []Token
+	for i := 0; i < len(t); i++ {
+		tk := t[i]
+		isLen := tk.IsWord("length") || tk.IsWord("char_length") || tk.IsWord("character_length")
+		if isLen && i+1 < len(t) && t[i+1].Kind == '(' {
+			end := Closing(t, i+1)
+			arg := unwrap(t[i+2 : end])
+			if len(arg) != 1 || !isColumn(arg[0]) {
+				return "", Range{}, false
+			}
+			out, i = append(out, arg[0]), end
+			continue
+		}
+		if isColumn(tk) && !tk.IsWord("AND") && !tk.IsWord("BETWEEN") {
+			return "", Range{}, false // a column outside length(): not a length bound
+		}
+		out = append(out, tk)
+	}
+	return RangeOf(out) // with no length() call, a column was refused above or none is bounded
 }
 
 // literal reads a signed numeric literal, which the tokenizer splits at '.'.
@@ -271,8 +297,8 @@ func quoted(s string, i int, q byte, backslashes bool) (string, int) {
 	return b.String(), len(s)
 }
 
-// ApplyChecks sets the field facts t's CHECK constraints give: allowed values and numeric
-// bounds. clean strips the dialect's own syntax (casts, charset introducers) from each body.
+// ApplyChecks sets the field facts t's CHECK constraints give: allowed values, numeric bounds
+// and text lengths. clean strips the dialect's own syntax (casts, charset introducers) from each body.
 func (t *Table) ApplyChecks(syn sqlscan.Syntax, clean func([]Token) []Token) {
 	for _, c := range t.Checks {
 		body := Tokenize(c.Expr, syn)
@@ -287,6 +313,11 @@ func (t *Table) ApplyChecks(syn sqlscan.Syntax, clean func([]Token) []Token) {
 		if col, r, ok := RangeOf(body); ok {
 			if f := t.fieldNamed(col); f != nil {
 				f.Range = f.Range.Narrow(r)
+			}
+		}
+		if col, r, ok := LengthOf(body); ok {
+			if f := t.fieldNamed(col); f != nil {
+				f.Length = f.Length.Narrow(r)
 			}
 		}
 	}

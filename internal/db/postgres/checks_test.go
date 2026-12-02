@@ -32,3 +32,13 @@ func TestCleanReadsAllowedValues(t *testing.T) {
 		}
 	}
 }
+
+// A function call keeps its parentheses through clean, so length(col) is still read.
+func TestCleanReadsLengths(t *testing.T) {
+	for _, expr := range []string{"(length((code)::text) = 3)", "(char_length((code)::text) = 3)"} {
+		col, r, ok := db.LengthOf(clean(db.Tokenize(expr, sqlscan.Postgres)))
+		if !ok || col != "code" || r.Min == nil || *r.Min != 3 || r.Max == nil || *r.Max != 3 {
+			t.Errorf("%s: %q %+v %v, want code 3..3", expr, col, r, ok)
+		}
+	}
+}

@@ -1205,6 +1205,10 @@ SEED VS CHECKS (user chose it 2026-12-02, branch feat/seed-checks). Probe (50 ro
  (rare, grows with rows). Step 1 refactor: Table.ApplyChecks(syntax, clean) sets Allowed/Range
  from Table.Checks for every dialect (PG clean = casts + ANY(ARRAY) -> IN; MySQL clean =
  charset introducers; SQLite none); fieldNamed matches exactly, else ignoring case.
+ Step 2 lengths: RangeOf reads = (col = n is n..n); LengthOf reads length/char_length/
+ character_length(col) with RangeOf's shapes, refusing a bare column beside them; Field.Length;
+ seed fitLength cuts or pads text into it (not Allowed/enum values). PG unwrap keeps a call's
+ own parentheses (isKeyword lists words that are not calls). Conformance "text lengths".
 
 ## Stage 2 backlog (found during Stage 1, not yet fixed)
 

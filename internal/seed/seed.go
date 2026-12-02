@@ -396,6 +396,27 @@ func generatePKValue(f db.Field) string {
 // GenerateFakeValue returns a fake value for f as text: an allowed or enum value, then a
 // value fitting the column name, then one fitting the type.
 func GenerateFakeValue(f db.Field, enums map[string]db.EnumType) string {
+	_, enum := enums[string(f.Type)]
+	if f.Length != nil && len(f.Allowed) == 0 && !enum && isStringType(f.Type) {
+		return fitLength(fakeValue(f, enums), *f.Length)
+	}
+	return fakeValue(f, enums)
+}
+
+// fitLength cuts s, or pads it with letters, to a length r allows.
+func fitLength(s string, r db.Range) string {
+	lo, hi := within(r, 1, 40, 1)
+	runes := []rune(s)
+	if len(runes) > int(hi) {
+		runes = runes[:int(hi)]
+	}
+	for len(runes) < int(lo) {
+		runes = append(runes, rune(gofakeit.Letter()[0]))
+	}
+	return string(runes)
+}
+
+func fakeValue(f db.Field, enums map[string]db.EnumType) string {
 	if len(f.Allowed) > 0 {
 		return gofakeit.RandomString(f.Allowed)
 	}

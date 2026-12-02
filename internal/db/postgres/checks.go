@@ -92,8 +92,8 @@ func unwrap(t []db.Token) []db.Token {
 	for changed := true; changed; {
 		changed = false
 		for i := range t {
-			if t[i].Kind != '(' {
-				continue
+			if t[i].Kind != '(' || i > 0 && t[i-1].Kind == 'w' && !isKeyword(t[i-1]) {
+				continue // a call's own parentheses stay: length(x)
 			}
 			j := db.Closing(t, i)
 			inner := t[i+1 : j]
@@ -104,4 +104,14 @@ func unwrap(t []db.Token) []db.Token {
 		}
 	}
 	return t
+}
+
+// isKeyword reports a word that can come before a parenthesis without calling it.
+func isKeyword(t db.Token) bool {
+	for _, w := range []string{"AND", "OR", "NOT", "IN", "ANY", "BETWEEN", "IS"} {
+		if t.IsWord(w) {
+			return true
+		}
+	}
+	return false
 }
