@@ -199,6 +199,16 @@ type Schema struct {
 	Tables    []Table    `json:"tables"`
 	Relations []Relation `json:"relations"`
 	Enums     []EnumType `json:"enums"`
+	Views     []View     `json:"views,omitempty"`
+}
+
+// View is a stored query; it has columns to read but no keys, and nothing writes to it.
+type View struct {
+	Name   string  `json:"name"`
+	Schema string  `json:"schema"`
+	Fields []Field `json:"fields"`
+	// Definition is the view's SELECT, as the database prints it.
+	Definition string `json:"definition"`
 }
 
 // Table returns the introspected table with this exact name.

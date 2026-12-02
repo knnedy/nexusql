@@ -1248,7 +1248,14 @@ DDL FIDELITY (user chose it 2026-12-02, branch feat/ddl-fidelity). Plan: 1 gener
  Multi-line SQL: gormEscape escapes \n \r (a raw newline made reflect drop the whole tag, so
  AutoMigrate made a plain column: also hit multi-line CHECKs/defaults); oneLine for the Prisma
  and DBML notes. SQLite fixture label expression spans two lines.
- STEP 1 (generated columns) COMPLETE. NEXT: step 2 views (comp first). (SQL native; SQLAlchemy Computed; Drizzle generatedAlwaysAs; TypeORM asExpression;
+ STEP 1 (generated columns) COMPLETE.
+ Step 2a views read: Schema.Views []View{Name, Schema, Fields, Definition} (a list apart from
+ Tables, so seed/export/relations need no filter). PG: relkind 'v' + pg_get_viewdef in the
+ column query; MySQL splitViews (VIEW_DEFINITION with `db`. prefixes stripped); SQLite
+ sqlite_master type='view' + viewSelect + table_xinfo. Before: PG/MySQL listed views as tables
+ (seed would insert through a simple PG view; SQL export wrote CREATE TABLE); SQLite hid them.
+ Materialized views (PG relkind 'm') not read. UNTIL 2c: PG/MySQL views no longer show in the UI.
+ NEXT 2b export CREATE VIEW (all formats: SQL native; others a note?), 2c UI (comp first). (SQL native; SQLAlchemy Computed; Drizzle generatedAlwaysAs; TypeORM asExpression;
  GORM/Prisma/DBML comment or native where possible).
 
 ## Stage 2 backlog (found during Stage 1, not yet fixed)

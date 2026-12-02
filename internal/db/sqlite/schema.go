@@ -52,10 +52,15 @@ func (p *provider) IntrospectSchema(ctx context.Context, schema string) (*db.Sch
 		relations = append(relations, rels...)
 	}
 
+	views, err := p.introspectViews(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("introspect views: %w", err)
+	}
 	return &db.Schema{
 		Tables:    tables,
 		Relations: relations,
 		Enums:     []db.EnumType{}, // SQLite has no native enum type
+		Views:     views,
 	}, nil
 }
 

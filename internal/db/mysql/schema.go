@@ -59,6 +59,10 @@ func (p *provider) IntrospectSchema(ctx context.Context, schema string) (*db.Sch
 	if err != nil {
 		return nil, fmt.Errorf("introspect columns: %w", err)
 	}
+	tables, views, err := p.splitViews(ctx, schema, tables)
+	if err != nil {
+		return nil, fmt.Errorf("introspect views: %w", err)
+	}
 	if err := p.introspectIndexes(ctx, schema, tables); err != nil {
 		return nil, fmt.Errorf("introspect indexes: %w", err)
 	}
@@ -70,6 +74,7 @@ func (p *provider) IntrospectSchema(ctx context.Context, schema string) (*db.Sch
 		Tables:    tables,
 		Relations: relations,
 		Enums:     enums,
+		Views:     views,
 	}, nil
 }
 

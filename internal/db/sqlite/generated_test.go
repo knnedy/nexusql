@@ -38,3 +38,15 @@ func TestVirtualTableHidesItsHiddenColumns(t *testing.T) {
 		t.Fatalf("columns %+v, want body only", cols)
 	}
 }
+
+func TestViewSelect(t *testing.T) {
+	for in, want := range map[string]string{
+		`CREATE VIEW v AS SELECT 1`:                                         "SELECT 1",
+		`CREATE VIEW IF NOT EXISTS "as" (a, b) AS select x AS a, y FROM t;`: "select x AS a, y FROM t",
+		"CREATE TEMP VIEW v\nAS\n  SELECT CAST(x AS INT) FROM t":            "SELECT CAST(x AS INT) FROM t",
+	} {
+		if got := viewSelect(in); got != want {
+			t.Errorf("viewSelect(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

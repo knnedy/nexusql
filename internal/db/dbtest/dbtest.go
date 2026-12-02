@@ -59,6 +59,7 @@ func Run(t *testing.T, h Harness) {
 	t.Run("Columns", func(t *testing.T) { testColumns(t, h) })
 	t.Run("Checks", func(t *testing.T) { testChecks(t, h) })
 	t.Run("Generated", func(t *testing.T) { testGenerated(t, h) })
+	t.Run("Views", func(t *testing.T) { testViews(t, h) })
 }
 
 // setup opens a fresh database with the fixture schema and rows loaded.

@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/knnedy/nexusql/internal/db"
 )
@@ -29,11 +30,13 @@ SELECT
     format_type(a.atttypid, a.atttypmod) AS native_type,
     COALESCE(c.identity_generation, ''),
     COALESCE(c.generation_expression, ''),
-    a.attgenerated = 's'
+    a.attgenerated = 's',
+    CASE WHEN rel.relkind = 'v' THEN pg_get_viewdef(rel.oid, true) END
 FROM information_schema.columns c
 JOIN pg_attribute a
     ON a.attrelid = format('%I.%I', c.table_schema, c.table_name)::regclass
     AND a.attname = c.column_name
+JOIN pg_class rel ON rel.oid = a.attrelid
 WHERE c.table_schema = $1
 ORDER BY c.table_name, c.ordinal_position
 `
@@ -78,7 +81,7 @@ func (p *provider) IntrospectSchema(ctx context.Context, schema string) (*db.Sch
 		schema = "public"
 	}
 
-	tables, err := p.introspectTables(ctx, schema)
+	tables, views, err := p.introspectTables(ctx, schema)
 	if err != nil {
 		return nil, fmt.Errorf("introspect tables: %w", err)
 	}
@@ -104,18 +107,21 @@ func (p *provider) IntrospectSchema(ctx context.Context, schema string) (*db.Sch
 		Tables:    tables,
 		Relations: relations,
 		Enums:     enums,
+		Views:     views,
 	}, nil
 }
 
-func (p *provider) introspectTables(ctx context.Context, schema string) ([]db.Table, error) {
+// introspectTables reads the tables and views of schema, columns and all.
+func (p *provider) introspectTables(ctx context.Context, schema string) ([]db.Table, []db.View, error) {
 	rows, err := p.pool.Query(ctx, queryTables, schema)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer rows.Close()
 
 	tableMap := make(map[string]*db.Table)
 	tableOrder := []string{}
+	viewDefs := map[string]string{}
 
 	for rows.Next() {
 		var (
@@ -132,6 +138,7 @@ func (p *provider) introspectTables(ctx context.Context, schema string) ([]db.Ta
 			identity      string
 			generatedExpr string
 			stored        bool
+			viewDef       *string
 		)
 
 		if err := rows.Scan(
@@ -148,8 +155,12 @@ func (p *provider) introspectTables(ctx context.Context, schema string) ([]db.Ta
 			&identity,
 			&generatedExpr,
 			&stored,
+			&viewDef,
 		); err != nil {
-			return nil, fmt.Errorf("scan row: %w", err)
+			return nil, nil, fmt.Errorf("scan row: %w", err)
+		}
+		if viewDef != nil {
+			viewDefs[tableName] = strings.TrimSuffix(strings.TrimSpace(*viewDef), ";")
 		}
 
 		if _, exists := tableMap[tableName]; !exists {
@@ -180,15 +191,20 @@ func (p *provider) introspectTables(ctx context.Context, schema string) ([]db.Ta
 	}
 
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	tables := make([]db.Table, 0, len(tableOrder))
+	var views []db.View
 	for _, name := range tableOrder {
-		tables = append(tables, *tableMap[name])
+		t := tableMap[name]
+		if def, ok := viewDefs[name]; ok {
+			views = append(views, db.View{Name: name, Schema: t.Schema, Fields: t.Fields, Definition: def})
+			continue
+		}
+		tables = append(tables, *t)
 	}
-
-	return tables, nil
+	return tables, views, nil
 }
 
 func (p *provider) introspectRelations(ctx context.Context, schema string) ([]db.Relation, error) {
