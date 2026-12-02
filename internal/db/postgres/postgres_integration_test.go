@@ -20,6 +20,8 @@ import (
 func TestConformance(t *testing.T) {
 	dbtest.Run(t, dbtest.Harness{
 		NoVirtualGenerated: true,
+		Collation: dbtest.Collation{Want: "C", Setup: []string{`CREATE TABLE sorted (id INTEGER PRIMARY KEY,
+			code VARCHAR(20) COLLATE "C", plain VARCHAR(20))`}},
 		Comments: []string{
 			`CREATE TABLE noted (id INTEGER PRIMARY KEY, title VARCHAR(40))`,
 			`COMMENT ON COLUMN noted.title IS 'Shown on the shelf; it''s kept short'`,

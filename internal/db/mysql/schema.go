@@ -20,8 +20,10 @@ SELECT
     c.COLUMN_KEY,
     c.EXTRA,
     c.GENERATION_EXPRESSION,
-    c.COLUMN_COMMENT
+    c.COLUMN_COMMENT,
+    CASE WHEN c.COLLATION_NAME <> t.TABLE_COLLATION THEN c.COLLATION_NAME ELSE '' END
 FROM information_schema.columns c
+JOIN information_schema.tables t ON t.TABLE_SCHEMA = c.TABLE_SCHEMA AND t.TABLE_NAME = c.TABLE_NAME
 WHERE c.TABLE_SCHEMA = ?
 ORDER BY c.TABLE_NAME, c.ORDINAL_POSITION
 `
@@ -208,11 +210,12 @@ func (p *provider) introspectColumns(ctx context.Context, schema string, fkCols 
 			extra      string
 			genExpr    string
 			comment    string
+			collation  string
 		)
 
 		if err := rows.Scan(
 			&tableName, &columnName, &dataType, &columnType,
-			&isNullable, &columnDef, &columnKey, &extra, &genExpr, &comment,
+			&isNullable, &columnDef, &columnKey, &extra, &genExpr, &comment, &collation,
 		); err != nil {
 			return nil, nil, fmt.Errorf("scan column: %w", err)
 		}
@@ -260,6 +263,7 @@ func (p *provider) introspectColumns(ctx context.Context, schema string, fkCols 
 			Generated:     generated,
 			Comment:       comment,
 			OnUpdate:      onUpdate(extra),
+			Collation:     collation,
 		})
 	}
 	if err := rows.Err(); err != nil {

@@ -1317,6 +1317,9 @@ DDL FIDELITY (user chose it 2026-12-02, branch feat/ddl-fidelity). Plan: 1 gener
  4d Structure: onUpdate rule "set to X on every update" (dashed tag, like computed); screenshot
  from a scratch mysql:8.4 container. ON UPDATE COMPLETE. NEXT 4e: charset/collation (decide scope:
  MySQL column CHARACTER SET/COLLATE and PG column COLLATE when they differ from the default).
+ 4e read: db.Field.Collation, only when not the default: MySQL vs TABLE_COLLATION (collation names
+ the charset), PG information_schema collation_name (null for default). SQLite out: COLLATE is
+ only in the table SQL. dbtest "Collation" group. NEXT 4f SQL DDL COLLATE, then formats.
 
 ## Stage 2 backlog (found during Stage 1, not yet fixed)
 

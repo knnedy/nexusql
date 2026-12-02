@@ -32,7 +32,8 @@ SELECT
     COALESCE(c.generation_expression, ''),
     a.attgenerated = 's',
     CASE WHEN rel.relkind = 'v' THEN pg_get_viewdef(rel.oid, true) END,
-    COALESCE(col_description(a.attrelid, a.attnum), '')
+    COALESCE(col_description(a.attrelid, a.attnum), ''),
+    COALESCE(c.collation_name, '')
 FROM information_schema.columns c
 JOIN pg_attribute a
     ON a.attrelid = format('%I.%I', c.table_schema, c.table_name)::regclass
@@ -141,6 +142,7 @@ func (p *provider) introspectTables(ctx context.Context, schema string) ([]db.Ta
 			stored        bool
 			viewDef       *string
 			comment       string
+			collation     string
 		)
 
 		if err := rows.Scan(
@@ -159,6 +161,7 @@ func (p *provider) introspectTables(ctx context.Context, schema string) ([]db.Ta
 			&stored,
 			&viewDef,
 			&comment,
+			&collation,
 		); err != nil {
 			return nil, nil, fmt.Errorf("scan row: %w", err)
 		}
@@ -191,6 +194,7 @@ func (p *provider) introspectTables(ctx context.Context, schema string) ([]db.Ta
 			Identity:      db.Identity(identity),
 			Generated:     generated,
 			Comment:       comment,
+			Collation:     collation,
 		})
 	}
 

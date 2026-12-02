@@ -98,6 +98,9 @@ type Field struct {
 	// OnUpdate is what the database sets the column to on every update of its row (MySQL
 	// ON UPDATE), e.g. CURRENT_TIMESTAMP.
 	OnUpdate string `json:"onUpdate,omitempty"`
+	// Collation is the column's collation when it is not the default of its table (MySQL)
+	// or database (Postgres); on MySQL it also names the character set.
+	Collation string `json:"collation,omitempty"`
 }
 
 // Generated is a computed column's expression, as the database prints it, and whether it is

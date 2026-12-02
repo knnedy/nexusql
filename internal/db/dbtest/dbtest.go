@@ -39,6 +39,8 @@ type Harness struct {
 	// OnUpdate creates table stamped (id, made, changed, precise), where changed and precise are
 	// set to the current time on every update; none when the dialect cannot.
 	OnUpdate []string
+	// Collation exercises a column collation other than the default; none when not read.
+	Collation Collation
 	// URI names a fresh, empty database for outside tools; Connect opens one.
 	URI     func(t *testing.T) string
 	Connect func(t *testing.T, uri string) db.Provider
@@ -68,6 +70,7 @@ func Run(t *testing.T, h Harness) {
 	t.Run("Views", func(t *testing.T) { testViews(t, h) })
 	t.Run("Comments", func(t *testing.T) { testComments(t, h) })
 	t.Run("OnUpdate", func(t *testing.T) { testOnUpdate(t, h) })
+	t.Run("Collation", func(t *testing.T) { testCollation(t, h) })
 }
 
 // setup opens a fresh database with the fixture schema and rows loaded.
