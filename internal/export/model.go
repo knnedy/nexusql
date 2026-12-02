@@ -300,6 +300,20 @@ func (t *Table) field(name string) *Field {
 	return nil
 }
 
+// keyOutOfOrder reports whether t's primary key lists its columns in another order than the
+// table does, which formats that mark each key column cannot say.
+func (t *Table) keyOutOfOrder() bool {
+	last := -1
+	for _, f := range t.PK {
+		i := slices.Index(t.Fields, f)
+		if i < last {
+			return true
+		}
+		last = i
+	}
+	return false
+}
+
 func sameSet(a, b []*Field) bool {
 	if len(a) != len(b) || len(a) == 0 {
 		return false

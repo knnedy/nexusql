@@ -82,6 +82,16 @@ Table regions {
   }
 }
 
+Table standings {
+  season INTEGER [not null]
+  team INTEGER [not null]
+  points INTEGER
+
+  Indexes {
+    (team, season) [pk]
+  }
+}
+
 Table tags {
   code VARCHAR(20) [pk]
   label TEXT

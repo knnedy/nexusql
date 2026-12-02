@@ -80,6 +80,14 @@ export const regions = mysqlTable('regions', {
   primaryKey({ columns: [t.country, t.code] }),
 ]);
 
+export const standings = mysqlTable('standings', {
+  season: int('season').notNull(),
+  team: int('team').notNull(),
+  points: int('points'),
+}, (t) => [
+  primaryKey({ columns: [t.team, t.season] }),
+]);
+
 export const tags = mysqlTable('tags', {
   code: varchar('code', { length: 20 }).primaryKey(),
   label: text('label'),

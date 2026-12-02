@@ -87,6 +87,16 @@ Table regions {
   }
 }
 
+Table standings {
+  season integer [not null]
+  team integer [not null]
+  points integer
+
+  Indexes {
+    (team, season) [pk]
+  }
+}
+
 Table tags {
   code "character varying(20)" [pk]
   label text

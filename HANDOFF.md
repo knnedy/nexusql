@@ -1358,3 +1358,9 @@ PK ORDER (branch fix/pk-order, backlog "composite primary keys follow column ord
    (pk_test.go). SQLAlchemy, GORM, TypeORM flag each column, so their key is column order.
    NEXT 2b: export fixture with PRIMARY KEY (b, a), round trips; SQLAlchemy
    PrimaryKeyConstraint; GORM/TypeORM can they? else a comment.
+ 2b fixtures (all 3): standings(season, team, points, PRIMARY KEY (team, season)). SQLAlchemy
+   adds PrimaryKeyConstraint(...) to __table_args__ when Table.keyOutOfOrder(). GORM and TypeORM
+   cannot (both key in field order, no option): keyNote comment above the model; dbtest
+   columnOrderKeys() puts their round trip's want in column order. SQLite PrimaryKey is nil
+   without a key (was [], DeepEqual caught it). make export-check green.
+   NEXT 3: web table-keys.ts uses table.primaryKey.

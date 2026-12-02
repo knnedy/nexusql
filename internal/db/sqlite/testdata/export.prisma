@@ -90,6 +90,14 @@ model regions {
   @@id([country, code])
 }
 
+model standings {
+  season Int
+  team   Int
+  points Int?
+
+  @@id([team, season])
+}
+
 model tags {
   code      String      @id
   label     String?

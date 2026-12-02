@@ -53,6 +53,12 @@ export interface Regions {
   code: string | null;
 }
 
+export interface Standings {
+  season: number;
+  team: number;
+  points: number | null;
+}
+
 export interface Tags {
   code: string | null;
   label: string | null;
@@ -88,6 +94,7 @@ export interface DB {
   post_tags: PostTags;
   posts: Posts;
   regions: Regions;
+  standings: Standings;
   tags: Tags;
   users: Users;
   b_open_posts: BOpenPosts;

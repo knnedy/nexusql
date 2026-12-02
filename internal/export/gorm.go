@@ -123,7 +123,7 @@ func (g *gormWriter) name() {
 }
 
 func (g *gormWriter) table(b *strings.Builder, t *Table) {
-	fmt.Fprintf(b, "\ntype %s struct {\n", g.structs[t])
+	fmt.Fprintf(b, "\n%stype %s struct {\n", keyNote(g.m, t, "GORM"), g.structs[t])
 	for _, f := range t.Fields {
 		fmt.Fprintf(b, "\t%s %s %s\n", g.fields[f], g.goType(f), gormTag(g.tag(t, f)))
 	}

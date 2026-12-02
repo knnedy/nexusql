@@ -62,6 +62,13 @@ CREATE TABLE "regions" (
   PRIMARY KEY ("country", "code")
 );
 
+CREATE TABLE "standings" (
+  "season" integer,
+  "team" integer,
+  "points" integer,
+  PRIMARY KEY ("team", "season")
+);
+
 CREATE TABLE "tags" (
   "code" character varying(20) PRIMARY KEY,
   "label" text

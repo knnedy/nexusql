@@ -75,6 +75,14 @@ export const regions = pgTable('regions', {
   primaryKey({ columns: [t.country, t.code] }),
 ]);
 
+export const standings = pgTable('standings', {
+  season: integer('season').notNull(),
+  team: integer('team').notNull(),
+  points: integer('points'),
+}, (t) => [
+  primaryKey({ columns: [t.team, t.season] }),
+]);
+
 export const tags = pgTable('tags', {
   code: varchar('code', { length: 20 }).primaryKey(),
   label: text('label'),

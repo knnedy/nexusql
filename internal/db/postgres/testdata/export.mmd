@@ -55,6 +55,12 @@ erDiagram
     character_varying(10) code PK
   }
 
+  standings {
+    integer season PK
+    integer team PK
+    integer points
+  }
+
   tags {
     character_varying(20) code PK
     text label

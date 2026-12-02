@@ -96,6 +96,15 @@ type Regions struct {
 
 func (Regions) TableName() string { return "regions" }
 
+// The database's primary key is (`team`, `season`); GORM writes key columns in column order.
+type Standings struct {
+	Season int32  `gorm:"column:season;type:int ;primaryKey;autoIncrement:false;not null"`
+	Team   int32  `gorm:"column:team;type:int ;primaryKey;autoIncrement:false;not null"`
+	Points *int32 `gorm:"column:points;type:int "`
+}
+
+func (Standings) TableName() string { return "standings" }
+
 type Tags struct {
 	Code     string     `gorm:"column:code;type:varchar(20);primaryKey;autoIncrement:false;not null"`
 	Label    *string    `gorm:"column:label;type:text"`
@@ -135,6 +144,7 @@ func Models() []any {
 		&Posts{},
 		&Tags{},
 		&PostTags{},
+		&Standings{},
 	}
 }
 

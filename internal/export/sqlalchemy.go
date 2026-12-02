@@ -282,6 +282,10 @@ func (s *saWriter) columnArgs(t *Table, f *Field, core bool) []string {
 
 func (s *saWriter) tableArgs(t *Table) []string {
 	var out []string
+	if t.keyOutOfOrder() {
+		s.sa["PrimaryKeyConstraint"] = true
+		out = append(out, "PrimaryKeyConstraint("+pyNames(t.PK)+")")
+	}
 	for _, u := range t.DeclaredUnique {
 		if len(u) > 1 {
 			s.sa["UniqueConstraint"] = true

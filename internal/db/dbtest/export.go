@@ -51,6 +51,21 @@ var (
 	gormIndexes       = func(db.Index) bool { return true }
 )
 
+// columnOrderKeys puts each primary key of s in column order, as GORM and TypeORM write it;
+// the export notes the database's order above the model.
+func columnOrderKeys(s *db.Schema) *db.Schema {
+	for i, t := range s.Tables {
+		var key []string
+		for _, f := range t.Fields {
+			if slices.Contains(t.PrimaryKey, f.Name) {
+				key = append(key, f.Name)
+			}
+		}
+		s.Tables[i].PrimaryKey = key
+	}
+	return s
+}
+
 // declared drops from s the indexes a format leaves as a comment (keep is false).
 func declared(s *db.Schema, keep func(db.Index) bool) *db.Schema {
 	for i := range s.Tables {
@@ -137,7 +152,7 @@ func testExport(t *testing.T, h Harness) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want, got := declared(comparable(keyed(schema), dialect), typeormIndexes), comparable(again, dialect)
+		want, got := columnOrderKeys(declared(comparable(keyed(schema), dialect), typeormIndexes)), comparable(again, dialect)
 		if h.Export.TypeORMLimits != nil {
 			h.Export.TypeORMLimits(want, got)
 		}
@@ -208,7 +223,7 @@ func testExport(t *testing.T, h Harness) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want, got := declared(comparable(schema, dialect), gormIndexes), comparable(again, dialect)
+		want, got := columnOrderKeys(declared(comparable(schema, dialect), gormIndexes)), comparable(again, dialect)
 		// GORM names foreign keys itself (fk_<owner>_<field>), with no tag to set them,
 		// and reads a CHECK name other than [\w-]+ as expression: it becomes chk_<table>_<field>.
 		for _, s := range []*db.Schema{want, got} {

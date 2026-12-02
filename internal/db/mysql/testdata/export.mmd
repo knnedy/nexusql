@@ -55,6 +55,12 @@ erDiagram
     varchar(10) code PK
   }
 
+  standings {
+    int season PK
+    int team PK
+    int points
+  }
+
   tags {
     varchar(20) code PK
     text label

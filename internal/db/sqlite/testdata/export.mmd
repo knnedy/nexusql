@@ -54,6 +54,12 @@ erDiagram
     VARCHAR(10) code PK
   }
 
+  standings {
+    INTEGER season PK
+    INTEGER team PK
+    INTEGER points
+  }
+
   tags {
     VARCHAR(20) code PK
     TEXT label

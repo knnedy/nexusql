@@ -22,6 +22,7 @@ from sqlalchemy import (
     Index,
     INTEGER,
     NUMERIC,
+    PrimaryKeyConstraint,
     REAL,
     SMALLINT,
     Table,
@@ -149,6 +150,17 @@ class Regions(Base):
     country: Mapped[str] = mapped_column(CHAR(2), primary_key=True, nullable=False)
     code: Mapped[str] = mapped_column(VARCHAR(10), primary_key=True, nullable=False)
     offices: Mapped[list[Offices]] = relationship('Offices', foreign_keys='[Offices.country, Offices.code]', back_populates='regions')
+
+
+class Standings(Base):
+    __tablename__ = 'standings'
+    __table_args__ = (
+        PrimaryKeyConstraint('team', 'season'),
+    )
+
+    season: Mapped[int] = mapped_column(INTEGER(), primary_key=True, nullable=False)
+    team: Mapped[int] = mapped_column(INTEGER(), primary_key=True, nullable=False)
+    points: Mapped[Optional[int]] = mapped_column(INTEGER())
 
 
 class Tags(Base):

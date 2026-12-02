@@ -96,6 +96,16 @@ Table regions {
   }
 }
 
+Table standings {
+  season int [not null]
+  team int [not null]
+  points int
+
+  Indexes {
+    (team, season) [pk]
+  }
+}
+
 Table tags {
   code varchar(20) [pk]
   label text

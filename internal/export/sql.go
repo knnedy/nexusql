@@ -292,6 +292,16 @@ func oneLine(s string) string {
 
 func sqlString(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
 
+// keyNote is a // comment naming t's primary key, for a format that writes key columns in
+// column order, when the database's key has another order; "" when it does not.
+func keyNote(m *Model, t *Table, format string) string {
+	if !t.keyOutOfOrder() {
+		return ""
+	}
+	w := sqlWriter{m: m, d: m.Dialect.SQL()}
+	return fmt.Sprintf("// The database's primary key is (%s); %s writes key columns in column order.\n", w.cols(t.PK), format)
+}
+
 // indexNote is a comment, in the format's syntax, holding the SQL for t's indexes the format
 // cannot declare (keep reports those it can), so a migration can add them; "" when none.
 func indexNote(m *Model, t *Table, comment, format string, keep func(Index) bool) string {

@@ -156,7 +156,10 @@ func (p *provider) introspectColumns(ctx context.Context, tableName string, fkRo
 			pkCount++
 		}
 	}
-	pk := make([]string, pkCount)
+	var pk []string // nil without a key, as on the other databases
+	if pkCount > 0 {
+		pk = make([]string, pkCount)
+	}
 	for _, c := range cols {
 		if c.pk > 0 && c.pk <= pkCount {
 			pk[c.pk-1] = c.name

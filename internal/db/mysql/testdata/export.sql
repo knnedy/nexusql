@@ -60,6 +60,13 @@ CREATE TABLE `regions` (
   PRIMARY KEY (`country`, `code`)
 );
 
+CREATE TABLE `standings` (
+  `season` int,
+  `team` int,
+  `points` int,
+  PRIMARY KEY (`team`, `season`)
+);
+
 CREATE TABLE `tags` (
   `code` varchar(20) PRIMARY KEY,
   `label` text

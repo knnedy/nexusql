@@ -128,6 +128,7 @@ func TestConformance(t *testing.T) {
 				`CREATE TABLE post_tags (post_id BIGINT NOT NULL, tag_code VARCHAR(20) NOT NULL, PRIMARY KEY (post_id, tag_code),
 					FOREIGN KEY (post_id) REFERENCES posts (id) ON DELETE CASCADE, FOREIGN KEY (tag_code) REFERENCES tags (code))`,
 				`CREATE TABLE regions (country CHAR(2), code VARCHAR(10), PRIMARY KEY (country, code))`,
+				`CREATE TABLE standings (season INTEGER NOT NULL, team INTEGER NOT NULL, points INTEGER, PRIMARY KEY (team, season))`,
 				`CREATE TABLE offices (id INT PRIMARY KEY, country CHAR(2) NOT NULL, code VARCHAR(10) NOT NULL,
 					FOREIGN KEY (country, code) REFERENCES regions (country, code) ON DELETE CASCADE ON UPDATE CASCADE)`,
 				`CREATE TABLE invites (id INT AUTO_INCREMENT PRIMARY KEY, email VARCHAR(255),

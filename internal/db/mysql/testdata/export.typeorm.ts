@@ -159,6 +159,19 @@ export class Regions {
   offices!: Offices[];
 }
 
+// The database's primary key is (`team`, `season`); TypeORM writes key columns in column order.
+@Entity({ name: 'standings' })
+export class Standings {
+  @PrimaryColumn({ type: 'int' })
+  season!: number;
+
+  @PrimaryColumn({ type: 'int' })
+  team!: number;
+
+  @Column({ type: 'int', nullable: true })
+  points!: number | null;
+}
+
 @Entity({ name: 'tags' })
 export class Tags {
   @PrimaryColumn({ type: 'varchar', length: 20 })

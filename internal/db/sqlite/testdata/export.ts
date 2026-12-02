@@ -70,6 +70,14 @@ export const regions = sqliteTable('regions', {
   primaryKey({ columns: [t.country, t.code] }),
 ]);
 
+export const standings = sqliteTable('standings', {
+  season: integer('season').notNull(),
+  team: integer('team').notNull(),
+  points: integer('points'),
+}, (t) => [
+  primaryKey({ columns: [t.team, t.season] }),
+]);
+
 export const tags = sqliteTable('tags', {
   code: text('code').primaryKey(),
   label: text('label'),
