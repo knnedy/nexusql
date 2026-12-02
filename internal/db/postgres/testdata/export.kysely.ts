@@ -76,6 +76,10 @@ export interface Tags {
 
 export interface Users {
   id: Generated<number>;
+  /**
+   * Where receipts go; it's unique.
+   * Kept lower case, \ trimmed.
+   */
   email: string;
   name: string | null;
   created_at: Generated<Timestamp>;

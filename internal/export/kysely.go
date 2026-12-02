@@ -80,7 +80,7 @@ func Kysely(m *Model) string {
 				imports["Generated"] = true
 				typ = "Generated<" + typ + ">"
 			}
-			fmt.Fprintf(&body, "  %s: %s;\n", jsKey(f.Name), typ)
+			fmt.Fprintf(&body, "%s  %s: %s;\n", jsDoc(f.Comment), jsKey(f.Name), typ)
 		}
 		body.WriteString("}\n")
 	}
@@ -144,4 +144,21 @@ func pascal(ident string) string {
 		return "T" + b.String()
 	}
 	return b.String()
+}
+
+// jsDoc is a JSDoc comment holding a column's comment, indented for a member; "" when none.
+func jsDoc(comment string) string {
+	if comment == "" {
+		return ""
+	}
+	comment = strings.ReplaceAll(comment, "*/", `*\/`)
+	if !strings.ContainsAny(comment, "\r\n") {
+		return "  /** " + comment + " */\n"
+	}
+	var b strings.Builder
+	b.WriteString("  /**\n")
+	for line := range strings.Lines(comment) {
+		b.WriteString(strings.TrimRight("   * "+strings.TrimRight(line, "\r\n"), " ") + "\n")
+	}
+	return b.String() + "   */\n"
 }

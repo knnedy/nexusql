@@ -32,6 +32,8 @@ func TestAColumnCommentBecomesTheFormatsDocComment(t *testing.T) {
 		{"Prisma", export.Prisma(m), "  /// Where receipts go.\n  /// Never */ empty.\n  email "},
 		{"DBML", export.DBML(m), "email text [not null, note: '''Where receipts go.\nNever */ empty.''']\n" +
 			"  label text [note: '''Shown name\nGENERATED ALWAYS AS (upper(email)) STORED''']\n"},
+		{"Drizzle", export.Drizzle(m), "  /**\n   * Where receipts go.\n   * Never *\\/ empty.\n   */\n  email: text('email').notNull(),\n  /** Shown name */\n  label: "},
+		{"Kysely", export.Kysely(m), "  /**\n   * Where receipts go.\n   * Never *\\/ empty.\n   */\n  email: string;\n  /** Shown name */\n  label: "},
 	} {
 		if !strings.Contains(c.got, c.want) {
 			t.Errorf("%s lacks\n%s\nin:\n%s", c.format, c.want, c.got)

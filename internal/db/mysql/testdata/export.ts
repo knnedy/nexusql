@@ -87,6 +87,10 @@ export const tags = mysqlTable('tags', {
 
 export const users = mysqlTable('users', {
   id: int('id').autoincrement().primaryKey(),
+  /**
+   * Where receipts go; it's unique.
+   * Kept lower case, \ trimmed.
+   */
   email: varchar('email', { length: 255 }).notNull().unique(),
   name: text('name'),
   created_at: datetime('created_at', { fsp: 3 }).notNull().default(sql`CURRENT_TIMESTAMP(3)`),

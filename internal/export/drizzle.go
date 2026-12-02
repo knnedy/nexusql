@@ -233,7 +233,7 @@ func (z *drizzle) table(b *strings.Builder, t *Table, calls map[*Field]string) {
 			}
 			col += ".references(" + ref + ")"
 		}
-		fmt.Fprintf(b, "  %s: %s,\n", f.Ident, col)
+		fmt.Fprintf(b, "%s  %s: %s,\n", jsDoc(f.Comment), f.Ident, col)
 	}
 	if len(extra) == 0 {
 		b.WriteString("});\n")

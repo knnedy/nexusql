@@ -82,6 +82,10 @@ export const tags = pgTable('tags', {
 
 export const users = pgTable('users', {
   id: serial('id').primaryKey(),
+  /**
+   * Where receipts go; it's unique.
+   * Kept lower case, \ trimmed.
+   */
   email: varchar('email', { length: 255 }).notNull().unique(),
   name: text('name'),
   created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

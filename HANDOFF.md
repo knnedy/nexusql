@@ -1295,6 +1295,8 @@ DDL FIDELITY (user chose it 2026-12-02, branch feat/ddl-fidelity). Plan: 1 gener
  fix: dbmlString: @dbml/core 11.1.0 reads \ in '...' as itself (only \' escapes) but in '''...'''
  as an escape; text with \ or a newline now goes in ''' (string defaults with \ were doubled).
  DBML: comment in the column note, then the generated clause (one note per column).
+ Drizzle + Kysely: JSDoc above the column (jsDoc in kysely.go, */ escaped; Drizzle has no
+ comment API). Mermaid left as is. NEXT 3d: Structure shows the comment under the column name.
 
 ## Stage 2 backlog (found during Stage 1, not yet fixed)
 
