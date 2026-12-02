@@ -58,3 +58,21 @@ func TestPrismaMarksOnUpdateColumnsUpdatedAt(t *testing.T) {
 		t.Errorf("made: %q, want no @updatedAt", l)
 	}
 }
+
+// DBML has no ON UPDATE; the column note keeps it, after any comment.
+func TestDBMLNotesOnUpdate(t *testing.T) {
+	ex, err := db.ExporterFor(db.ProviderKindMySQL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := export.Build(&db.Schema{Tables: []db.Table{{Name: "stamped", Fields: []db.Field{
+		{Name: "id", Type: db.FieldTypeInteger, NativeType: "int", IsPrimaryKey: true},
+		{Name: "changed", Type: db.FieldTypeTimestamp, NativeType: "timestamp", Nullable: true, OnUpdate: "CURRENT_TIMESTAMP", Comment: "Last edit"},
+	}}}}, ex)
+	if l := line(export.DBML(m), "changed "); !strings.HasSuffix(l, "[note: '''Last edit") {
+		t.Errorf("changed: %q, want the comment opening its note", l)
+	}
+	if got := export.DBML(m); !strings.Contains(got, "Last edit\nON UPDATE CURRENT_TIMESTAMP''']") {
+		t.Errorf("DBML lacks the ON UPDATE note:\n%s", got)
+	}
+}

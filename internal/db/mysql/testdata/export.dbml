@@ -107,7 +107,7 @@ Table users {
 Kept lower case, \\ trimmed.''']
   name text
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
-  joined timestamp [default: `CURRENT_TIMESTAMP`]
+  joined timestamp [default: `CURRENT_TIMESTAMP`, note: 'ON UPDATE CURRENT_TIMESTAMP']
   active tinyint(1) [not null, default: 1]
   settings json
   uid varchar(36) [not null, default: `(uuid())`]

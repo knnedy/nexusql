@@ -1312,6 +1312,8 @@ DDL FIDELITY (user chose it 2026-12-02, branch feat/ddl-fidelity). Plan: 1 gener
  trailing // comment (done).
  Prisma: @updatedAt on DateTime with ON UPDATE CURRENT_TIMESTAMP (Prisma Client sets it; Prisma
  migrations write no ON UPDATE: the user's trade-off to know) (done).
+ DBML: note = comment, generated clause, ON UPDATE x, one per line (done). Kysely: nothing (the
+ column stays writable). NEXT 4d: Structure rule "set to X on every update".
 
 ## Stage 2 backlog (found during Stage 1, not yet fixed)
 
