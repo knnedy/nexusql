@@ -103,7 +103,8 @@ Table tags {
 
 Table users {
   id int [pk, increment]
-  email varchar(255) [not null, unique]
+  email varchar(255) [not null, unique, note: '''Where receipts go; it's unique.
+Kept lower case, \\ trimmed.''']
   name text
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   joined timestamp [default: `CURRENT_TIMESTAMP`]

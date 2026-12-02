@@ -94,7 +94,8 @@ Table tags {
 
 Table users {
   id integer [pk, increment]
-  email "character varying(255)" [not null, unique]
+  email "character varying(255)" [not null, unique, note: '''Where receipts go; it's unique.
+Kept lower case, \\ trimmed.''']
   name text
   created_at "timestamp with time zone" [not null, default: `now()`]
   joined "timestamp(3) without time zone" [default: `CURRENT_TIMESTAMP`]

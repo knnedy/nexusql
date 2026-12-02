@@ -20,6 +20,8 @@ func commented(t *testing.T) *export.Model {
 	return export.Build(&db.Schema{Tables: []db.Table{{Name: "users", Fields: []db.Field{
 		{Name: "id", Type: db.FieldTypeInteger, NativeType: "integer", IsPrimaryKey: true},
 		{Name: "email", Type: db.FieldTypeText, NativeType: "text", Comment: "Where receipts go.\nNever */ empty."},
+		{Name: "label", Type: db.FieldTypeText, NativeType: "text", Nullable: true, Comment: "Shown name",
+			Generated: &db.Generated{Expr: "upper(email)", Stored: true}},
 	}}}}, ex)
 }
 
@@ -27,7 +29,9 @@ func commented(t *testing.T) *export.Model {
 func TestAColumnCommentBecomesTheFormatsDocComment(t *testing.T) {
 	m := commented(t)
 	for _, c := range []struct{ format, got, want string }{
-		{"Prisma", export.Prisma(m), "  id    Int    @id\n  /// Where receipts go.\n  /// Never */ empty.\n  email String\n"},
+		{"Prisma", export.Prisma(m), "  /// Where receipts go.\n  /// Never */ empty.\n  email "},
+		{"DBML", export.DBML(m), "email text [not null, note: '''Where receipts go.\nNever */ empty.''']\n" +
+			"  label text [note: '''Shown name\nGENERATED ALWAYS AS (upper(email)) STORED''']\n"},
 	} {
 		if !strings.Contains(c.got, c.want) {
 			t.Errorf("%s lacks\n%s\nin:\n%s", c.format, c.want, c.got)

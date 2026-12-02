@@ -115,8 +115,13 @@ func dbmlSettings(m *Model, t *Table, f *Field) string {
 	if d := dbmlDefault(m, f); d != "" {
 		s = append(s, "default: "+d)
 	}
-	if f.Generated != nil { // DBML has no generated columns; a note shows it in the diagram
-		s = append(s, "note: "+dbmlString(oneLine(generatedClause(f.Generated))))
+	// A column has one note: its comment, then the generated clause DBML cannot declare.
+	note := f.Comment
+	if f.Generated != nil {
+		note = strings.TrimPrefix(note+"\n"+oneLine(generatedClause(f.Generated)), "\n")
+	}
+	if note != "" {
+		s = append(s, "note: "+dbmlString(note))
 	}
 	if len(s) == 0 {
 		return ""
