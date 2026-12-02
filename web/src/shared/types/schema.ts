@@ -56,6 +56,8 @@ export interface Field {
   identity?: "ALWAYS" | "BY DEFAULT";
   /** Generated keys are never reused, even after deletes (SQLite AUTOINCREMENT). */
   monotonic?: boolean;
+  /** A column the database computes (GENERATED ALWAYS AS); nothing writes it. */
+  generated?: { expr: string; stored?: boolean };
 }
 
 export interface Table {

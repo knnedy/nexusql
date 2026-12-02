@@ -142,6 +142,22 @@ describe("DataGrid editing", () => {
   });
 });
 
+describe("DataGrid generated columns", () => {
+  it("opens no editor on a column the database computes, by mouse or keyboard", async () => {
+    const computed = fields.map((f) => (f.name === "name" ? { ...f, generated: { expr: "upper(nick)", stored: true } } : f));
+    const { user } = renderGrid({ fields: computed });
+    await user.dblClick(screen.getByText("Tom"));
+    expect(screen.queryByRole("textbox")).toBeNull();
+    for (let i = 0; i < 20 && document.activeElement?.getAttribute("role") !== "gridcell"; i++) await user.tab();
+    await user.keyboard("{Home}{ArrowRight}{Enter}"); // onto name
+    expect(screen.queryByRole("textbox")).toBeNull();
+    await user.dblClick(screen.getByText("Rex"));
+    expect(screen.queryByRole("textbox")).toBeNull();
+    await user.dblClick(screen.getAllByText("null")[0]); // nick stays editable
+    expect(screen.getByRole("textbox", { name: "Edit nick" })).toBeInTheDocument();
+  });
+});
+
 describe("DataGrid keyboard", () => {
   const cell = (row: number, col: number) => within(screen.getAllByRole("row")[row + 1]).getAllByRole("gridcell")[col];
   async function tabIn(user: ReturnType<typeof userEvent.setup>) {

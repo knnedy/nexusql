@@ -280,11 +280,15 @@ function ColumnHeader({ field, target, numeric, sortCol, sortDir, onSort }: { fi
       <span className="mt-0.5 max-w-full truncate font-mono text-caption font-normal text-fg-subtle">
         {field.type}
         {field.isPrimaryKey && " · PK"}
+        {field.generated && " · generated"}
         {target && <span className="text-relation"> · → {target}</span>}
       </span>
     </button>
   );
 }
+
+/** A cell can be edited unless it keys the row or the database computes it. */
+const editable = (f: Field) => !f.isPrimaryKey && !f.generated;
 
 export default function DataGrid({
   tableName,
@@ -369,7 +373,7 @@ export default function DataGrid({
           : canonical === "boolean"
             ? BOOLEAN_OPTIONS
             : null;
-        const canEdit = !!field && !lockedReason && !field.isPrimaryKey;
+        const canEdit = !!field && !lockedReason && editable(field);
         const relation = relationMap.get(col);
         const numeric = !!canonical && NUMERIC_TYPES.has(canonical);
         return {
@@ -477,7 +481,7 @@ export default function DataGrid({
           .map((col) => {
             const field = fieldMap.get(col);
             const target = relationMap.get(col)?.targetTable;
-            const sub = field ? `${field.type}${field.isPrimaryKey ? " · PK" : ""}${target ? ` · → ${target}` : ""}` : "";
+            const sub = field ? `${field.type}${field.isPrimaryKey ? " · PK" : ""}${field.generated ? " · generated" : ""}${target ? ` · → ${target}` : ""}` : "";
             return { name: col, type: field ? normalizeFieldType(field.type, provider) : null, sub };
           }),
         room,
@@ -532,7 +536,7 @@ export default function DataGrid({
       moveTo(...moves[e.key]);
     } else if (e.key === "Enter" || e.key === "F2") {
       const field = fieldMap.get(activeColumn);
-      if (!field || lockedReason || field.isPrimaryKey) return;
+      if (!field || lockedReason || !editable(field)) return;
       e.preventDefault();
       setEditingCell({ rowId: table.getRowModel().rows[row].id, columnId: activeColumn });
     }

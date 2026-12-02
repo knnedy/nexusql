@@ -1226,8 +1226,10 @@ DDL FIDELITY (user chose it 2026-12-02, branch feat/ddl-fidelity). Plan: 1 gener
  SQLite PRAGMA table_xinfo (hidden 2/3; 1 = virtual table column, skipped) + generatedExprs from
  CREATE TABLE. Seeder skips them: before, seeding any PG/MySQL table with one failed every row,
  and SQLite did not list them at all. Harness.NoVirtualGenerated (PG < 18).
- NEXT 1b: studio refuses editing a generated cell; UI shows it (Structure, grid read-only);
- 1c exports (SQL native; SQLAlchemy Computed; Drizzle generatedAlwaysAs; TypeORM asExpression;
+ 1b: studio UpdateRow refuses a generated column (ErrInvalid, names the expression); grid
+ editable() = not PK and not generated, header sub says "generated"; Structure rule "computed as
+ <expr>" (+ "· virtual"). Shots shown to the user.
+ NEXT 1c exports (SQL native; SQLAlchemy Computed; Drizzle generatedAlwaysAs; TypeORM asExpression;
  GORM/Prisma/DBML comment or native where possible).
 
 ## Stage 2 backlog (found during Stage 1, not yet fixed)

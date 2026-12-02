@@ -21,6 +21,8 @@ const orders: Table = {
     field("placed_at"),
     field("code", { type: "text" }),
     field("note", { type: "text" }),
+    field("total", { generated: { expr: "price * qty", stored: true } }),
+    field("half", { generated: { expr: "qty / 2" } }),
   ],
   unique: [["code"], ["customer_id", "placed_at"]],
   indexes: [
@@ -59,6 +61,11 @@ describe("columnRules", () => {
     expect(rules.note).toEqual([]);
   });
 
+  it("says what a computed column is computed as", () => {
+    expect(rules.total).toEqual([{ kind: "computed", expr: "price * qty", stored: true }]);
+    expect(rules.half).toEqual([{ kind: "computed", expr: "qty / 2", stored: false }]);
+  });
+
   it("marks a column unique on its own, but not for a key it shares", () => {
     expect(rules.code).toEqual([{ kind: "unique" }]);
   });
@@ -80,7 +87,7 @@ describe("tableOverview", () => {
     expect(tableOverview([orders, items, customers], all)).toEqual([
       { name: "customers", columns: 1, pointsTo: 0, pointedToBy: 1 },
       { name: "items", columns: 3, pointsTo: 1, pointedToBy: 0 },
-      { name: "orders", columns: 7, pointsTo: 1, pointedToBy: 1 },
+      { name: "orders", columns: 9, pointsTo: 1, pointedToBy: 1 },
     ]);
   });
 });
