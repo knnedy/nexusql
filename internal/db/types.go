@@ -138,9 +138,32 @@ const (
 )
 
 // Index is a non-unique index on columns, in key order.
+// Index is an index other than the primary key and the plain unique ones in Table.Unique.
 type Index struct {
-	Name    string   `json:"name"`
-	Columns []string `json:"columns"`
+	Name string `json:"name"`
+	// Columns are the column parts, in order; an expression part adds none.
+	Columns []string    `json:"columns"`
+	Parts   []IndexPart `json:"parts"`
+	// Unique marks a unique index that is partial or has expressions: unique only in that shape.
+	Unique bool   `json:"unique,omitempty"`
+	Where  string `json:"where,omitempty"` // a partial index's predicate, as the database prints it
+}
+
+// IndexPart is one key of an index: a column, or an expression as the database prints it.
+type IndexPart struct {
+	Column string `json:"column,omitempty"`
+	Expr   string `json:"expr,omitempty"`
+	Desc   bool   `json:"desc,omitempty"`
+}
+
+// Plain reports an index on columns alone, ascending, over every row.
+func (ix Index) Plain() bool {
+	for _, p := range ix.Parts {
+		if p.Column == "" || p.Desc {
+			return false
+		}
+	}
+	return ix.Where == "" && !ix.Unique
 }
 
 // IsComposite reports whether the foreign key spans several columns.

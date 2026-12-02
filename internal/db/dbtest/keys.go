@@ -17,9 +17,10 @@ import (
 // plus the tables named in Auto, whose "table.column" entries say whether the
 // database assigns that primary key itself.
 type Keys struct {
-	Setup []string
-	Auto  map[string]bool
-	PK    map[string]bool // optional extra "table.column" primary-key expectations
+	Setup            []string
+	Auto             map[string]bool
+	PK               map[string]bool // optional extra "table.column" primary-key expectations
+	NoPartialIndexes bool            // the database has no CREATE INDEX … WHERE (MySQL)
 	// Identity and Monotonic are optional "table.column" expectations for those fields.
 	Identity  map[string]db.Identity
 	Monotonic map[string]bool
@@ -80,8 +81,63 @@ func testKeys(t *testing.T, h Harness) {
 		for _, ix := range tbl.Indexes {
 			got = append(got, ix.Name+":"+strings.Join(ix.Columns, ","))
 		}
-		if want := []string{"idx_ab:a,b", "idx_c:c"}; !slices.Equal(got, want) {
-			t.Fatalf("indexes = %v, want %v (unique and expression indexes left out)", got, want)
+		if want := []string{"idx_ab:a,b", "idx_c:c", "idx_expr:c"}; !slices.Equal(got, want) {
+			t.Fatalf("indexes = %v, want %v (plain unique ones are unique sets; an expression adds no column)", got, want)
+		}
+	})
+
+	t.Run("indexes keep their sort order, expressions and WHERE", func(t *testing.T) {
+		stmts := []string{
+			`CREATE TABLE shp (id INTEGER PRIMARY KEY, email VARCHAR(100), a INTEGER, b INTEGER, gone INTEGER)`,
+			`CREATE INDEX shp_desc ON shp (a DESC, b)`,
+			`CREATE UNIQUE INDEX shp_lower ON shp ((lower(email)))`,
+			`CREATE INDEX shp_mixed ON shp (a, (b + 1))`,
+		}
+		if !h.Keys.NoPartialIndexes {
+			stmts = append(stmts, `CREATE UNIQUE INDEX shp_live ON shp (email) WHERE gone IS NULL`)
+		}
+		for _, stmt := range stmts {
+			mustExec(t, p, stmt)
+		}
+		s, err := p.IntrospectSchema(context.Background(), p.DefaultSchema())
+		if err != nil {
+			t.Fatal(err)
+		}
+		tbl, _ := s.Table("shp")
+		if len(tbl.Unique) != 0 {
+			t.Errorf("unique sets = %v: a unique index on an expression or some rows makes no column unique", tbl.Unique)
+		}
+		got := map[string]db.Index{}
+		for _, ix := range tbl.Indexes {
+			got[ix.Name] = ix
+		}
+		has := func(text string, words ...string) bool {
+			for _, w := range words {
+				if !strings.Contains(strings.ToLower(text), w) {
+					return false
+				}
+			}
+			return true
+		}
+
+		if ix := got["shp_desc"]; !slices.Equal(ix.Parts, []db.IndexPart{{Column: "a", Desc: true}, {Column: "b"}}) || ix.Unique || ix.Plain() {
+			t.Errorf("shp_desc = %+v, want a DESC then b", ix)
+		}
+		if ix := got["shp_lower"]; !ix.Unique || len(ix.Parts) != 1 || ix.Parts[0].Column != "" || !has(ix.Parts[0].Expr, "lower", "email") || strings.HasPrefix(ix.Parts[0].Expr, "(") || len(ix.Columns) != 0 {
+			t.Errorf("shp_lower = %+v, want unique on the expression lower(email), without its parens", ix)
+		}
+		if ix := got["shp_mixed"]; len(ix.Parts) != 2 || ix.Parts[0] != (db.IndexPart{Column: "a"}) || !has(ix.Parts[1].Expr, "b", "1") || !slices.Equal(ix.Columns, []string{"a"}) {
+			t.Errorf("shp_mixed = %+v, want a then the expression b + 1", ix)
+		}
+		want := []string{"shp_desc", "shp_lower", "shp_mixed"}
+		if !h.Keys.NoPartialIndexes {
+			if ix := got["shp_live"]; !ix.Unique || !slices.Equal(ix.Parts, []db.IndexPart{{Column: "email"}}) || !has(ix.Where, "gone", "null") {
+				t.Errorf("shp_live = %+v, want unique on email WHERE gone IS NULL", ix)
+			}
+			want = []string{"shp_desc", "shp_live", "shp_lower", "shp_mixed"}
+		}
+		if names := slices.Sorted(maps.Keys(got)); !slices.Equal(names, want) {
+			t.Errorf("indexes %v, want %v", names, want)
 		}
 	})
 

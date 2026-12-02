@@ -1157,7 +1157,20 @@ OPEN A FILE (user chose it 2026-12-02, branch feat/open-file): `nexusql ./app.db
  Web: useOpenFromLink(id, projects, connect.mutate) in ConnectView (errors use ConnectFailure);
  app/page.tsx wraps the view in Suspense. e2e "a link naming a saved project opens it".
  Verified with the built binary + headless Chromium. Not tested: auto-open on a real desktop.
- Notes docs/releases/v0.4.2.md. Next: merge, push, CI, tag v0.4.2 (user's call).
+ Notes docs/releases/v0.4.2.md.
+RELEASED v0.4.2 2026-12-02 (tag on d473307; CI all green). Checked: a released 0.4.1 ran
+`nexusql update` -> 0.4.2, then opened ./notes.db as project "notes" (scratch HOME, -browser=false).
+feat/open-file merged; delete only when asked.
+INDEX SHAPES (user chose it 2026-12-02, branch feat/index-shapes; unsupported shapes in an export
+ become a comment holding the SQL, user's call). Step 1 introspection: db.Index gains Parts
+ ([]IndexPart{Column|Expr, Desc}), Unique, Where; Columns keeps column parts only. Table.Unique
+ holds only full, column-only unique sets; other unique indexes are Indexes with Unique=true.
+ PG pg_get_indexdef per key + indoption + pg_get_expr(indpred); MySQL STATISTICS.EXPRESSION +
+ COLLATION; SQLite index_xinfo + texts split from sqlite_master.sql (indexText). Conformance
+ "indexes keep their sort order, expressions and WHERE" (Keys.NoPartialIndexes for MySQL);
+ expressions are bare (no outer parens). Exports skip non-plain shapes for now (model.go TODO).
+ NEXT: step 2 web (details card / Structure show DESC, expressions, WHERE, unique); step 3
+ exports (SQL DDL native per dialect, ORMs where they can, else a comment with the SQL).
 Later (not yet agreed): open a file from the command line, e.g. `nexusql ./app.db`; it fits
 how developers work and handles relative paths without a dialog.
 

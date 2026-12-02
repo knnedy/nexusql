@@ -110,6 +110,9 @@ func Build(schema *db.Schema, dialect db.Exporter) *Model {
 		}
 		tb.Checks = t.Checks
 		for _, ix := range t.Indexes {
+			if ix.Where != "" || ix.Unique || len(ix.Columns) != len(ix.Parts) {
+				continue // TODO(index shapes): exports learn partial and expression indexes next
+			}
 			var fs []*Field
 			for _, c := range ix.Columns {
 				fs = append(fs, tb.field(c))

@@ -150,6 +150,7 @@ func TestConformance(t *testing.T) {
 			},
 		},
 		Keys: dbtest.Keys{
+			NoPartialIndexes: true,
 			Setup: []string{
 				`CREATE TABLE parent (a INTEGER, b INTEGER, PRIMARY KEY (a, b))`,
 				`CREATE TABLE child (id INTEGER PRIMARY KEY, pa INTEGER, pb INTEGER,

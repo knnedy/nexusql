@@ -8,14 +8,14 @@ import (
 )
 
 const queryIndexes = `
-SELECT TABLE_NAME, INDEX_NAME, NON_UNIQUE, COLUMN_NAME
+SELECT TABLE_NAME, INDEX_NAME, NON_UNIQUE, COLUMN_NAME, EXPRESSION, COALESCE(COLLATION, 'A')
 FROM information_schema.STATISTICS
 WHERE TABLE_SCHEMA = ? AND INDEX_NAME <> 'PRIMARY'
 ORDER BY TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX
 `
 
-// introspectIndexes fills each table's Unique sets and plain Indexes, in
-// index name order. An index with an expression part (no column name) is left out.
+// introspectIndexes fills each table's plain unique column sets and its other indexes, in
+// index name order. MySQL has no partial indexes, so Where stays empty.
 func (p *provider) introspectIndexes(ctx context.Context, schema string, tables []db.Table) error {
 	rows, err := p.conn.QueryContext(ctx, queryIndexes, schema)
 	if err != nil {
@@ -24,25 +24,29 @@ func (p *provider) introspectIndexes(ctx context.Context, schema string, tables 
 	defer rows.Close()
 	type key struct{ table, index string }
 	var order []key
-	cols := map[key][]string{}
-	unique := map[key]bool{}
-	skip := map[key]bool{}
+	found := map[key]*db.Index{}
 	for rows.Next() {
 		var k key
 		var nonUnique int
-		var col sql.NullString
-		if err := rows.Scan(&k.table, &k.index, &nonUnique, &col); err != nil {
+		var col, expr sql.NullString
+		var coll string
+		if err := rows.Scan(&k.table, &k.index, &nonUnique, &col, &expr, &coll); err != nil {
 			return err
 		}
-		if _, seen := cols[k]; !seen && !skip[k] {
+		ix := found[k]
+		if ix == nil {
+			ix = &db.Index{Name: k.index, Columns: []string{}, Unique: nonUnique == 0}
+			found[k] = ix
 			order = append(order, k)
 		}
-		unique[k] = nonUnique == 0
-		if !col.Valid {
-			skip[k] = true
-			continue
+		part := db.IndexPart{Desc: coll == "D"}
+		if col.Valid {
+			part.Column = col.String
+			ix.Columns = append(ix.Columns, col.String)
+		} else {
+			part.Expr = expr.String
 		}
-		cols[k] = append(cols[k], col.String)
+		ix.Parts = append(ix.Parts, part)
 	}
 	if err := rows.Err(); err != nil {
 		return err
@@ -52,13 +56,13 @@ func (p *provider) introspectIndexes(ctx context.Context, schema string, tables 
 		byName[tables[i].Name] = &tables[i]
 	}
 	for _, k := range order {
-		t := byName[k.table]
+		t, ix := byName[k.table], found[k]
 		switch {
-		case t == nil || skip[k]:
-		case unique[k]:
-			t.Unique = append(t.Unique, cols[k])
+		case t == nil:
+		case ix.Unique && len(ix.Columns) == len(ix.Parts):
+			t.Unique = append(t.Unique, ix.Columns)
 		default:
-			t.Indexes = append(t.Indexes, db.Index{Name: k.index, Columns: cols[k]})
+			t.Indexes = append(t.Indexes, *ix)
 		}
 	}
 	return nil
