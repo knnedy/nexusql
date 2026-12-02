@@ -63,6 +63,8 @@ type DrizzleDialect struct {
 	BigInt     bool   // bigint columns hold JS bigint values
 	// AutoIncrementPK: primaryKey({ autoIncrement: true }) marks never-reused keys.
 	AutoIncrementPK bool
+	// GeneratedMode: generatedAlwaysAs takes { mode: 'stored' | 'virtual' } (Postgres: stored only).
+	GeneratedMode bool
 }
 
 // SQLAlchemyColumn is a field as SQLAlchemy writes it.

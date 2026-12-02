@@ -38,7 +38,7 @@ export const order_items = pgTable('order items', {
   qty: integer('qty').notNull(),
   note: varchar('note', { length: 20 }),
   tag: varchar('tag', { length: 20 }).default('at :noon'),
-  line_total: real('line total'),
+  line_total: real('line total').generatedAlwaysAs(sql`("unit price" * (qty)::double precision)`),
 });
 
 export const post_tags = pgTable('post_tags', {

@@ -39,8 +39,8 @@ export const order_items = mysqlTable('order items', {
   qty: int('qty').notNull(),
   note: varchar('note', { length: 20 }),
   tag: varchar('tag', { length: 20 }).default('at :noon'),
-  line_total: float('line total'),
-  label: varchar('label', { length: 30 }),
+  line_total: float('line total').generatedAlwaysAs(sql`(\`unit price\` * \`qty\`)`, { mode: 'stored' }),
+  label: varchar('label', { length: 30 }).generatedAlwaysAs(sql`concat(_utf8mb4'x',\`qty\`)`, { mode: 'virtual' }),
 });
 
 export const post_tags = mysqlTable('post_tags', {

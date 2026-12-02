@@ -20,7 +20,7 @@ import (
 func TestConformance(t *testing.T) {
 	dbtest.Run(t, dbtest.Harness{
 		NoVirtualGenerated: true,
-		URI: func(t *testing.T) string { return dbtest.PostgresDB(t) },
+		URI:                func(t *testing.T) string { return dbtest.PostgresDB(t) },
 		Connect: func(t *testing.T, uri string) db.Provider {
 			p, err := postgres.Connect(context.Background(), uri)
 			if err != nil {

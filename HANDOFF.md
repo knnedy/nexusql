@@ -1240,6 +1240,8 @@ DDL FIDELITY (user chose it 2026-12-02, branch feat/ddl-fidelity). Plan: 1 gener
  1c-typeorm: generatedType + asExpression (works on all 3 with typeorm 1.1.2); TypeORM then
  creates typeorm_metadata, now a tool table (IsUserTable), and dbtest comparable drops tool
  tables. uncomputed() removed: every ORM round-trip checks generated columns.
+ 1c-drizzle: .generatedAlwaysAs(sql`...`), with { mode } where DrizzleDialect.GeneratedMode
+ (MySQL, SQLite; Postgres takes none: tsc fails with one, checked). sqlTemplate shared with defaults.
  NEXT 1c exports (SQL native; SQLAlchemy Computed; Drizzle generatedAlwaysAs; TypeORM asExpression;
  GORM/Prisma/DBML comment or native where possible).
 

@@ -184,6 +184,17 @@ func (z *drizzle) table(b *strings.Builder, t *Table, calls map[*Field]string) {
 			}
 		}
 		col += z.defaultValue(f)
+		if g := f.Generated; g != nil {
+			z.useSQL = true
+			col += ".generatedAlwaysAs(sql`" + sqlTemplate(g.Expr) + "`"
+			switch {
+			case z.d.GeneratedMode && g.Stored:
+				col += ", { mode: 'stored' }"
+			case z.d.GeneratedMode:
+				col += ", { mode: 'virtual' }"
+			}
+			col += ")"
+		}
 		if r := single[f]; r != nil {
 			z.imports[z.d.AnyColumn] = true
 			ref := fmt.Sprintf("(): %s => %s.%s", z.d.AnyColumn, z.tables[r.To], r.ToFields[0].Ident)
@@ -283,7 +294,12 @@ func (z *drizzle) defaultValue(f *Field) string {
 		return ".default(" + db.JSString(d.Value) + ")"
 	}
 	z.useSQL = true
-	return ".default(sql`" + strings.NewReplacer("\\", "\\\\", "`", "\\`", "${", "\\${").Replace(*f.DefaultValue) + "`)"
+	return ".default(sql`" + sqlTemplate(*f.DefaultValue) + "`)"
+}
+
+// sqlTemplate escapes SQL for a sql`...` template literal.
+func sqlTemplate(s string) string {
+	return strings.NewReplacer("\\", "\\\\", "`", "\\`", "${", "\\${").Replace(s)
 }
 
 // drizzleActions are r's actions other than drizzle's default, no action.
