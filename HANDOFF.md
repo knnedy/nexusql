@@ -1255,7 +1255,12 @@ DDL FIDELITY (user chose it 2026-12-02, branch feat/ddl-fidelity). Plan: 1 gener
  sqlite_master type='view' + viewSelect + table_xinfo. Before: PG/MySQL listed views as tables
  (seed would insert through a simple PG view; SQL export wrote CREATE TABLE); SQLite hid them.
  Materialized views (PG relkind 'm') not read. UNTIL 2c: PG/MySQL views no longer show in the UI.
- NEXT 2b export CREATE VIEW (all formats: SQL native; others a note?), 2c UI (comp first). (SQL native; SQLAlchemy Computed; Drizzle generatedAlwaysAs; TypeORM asExpression;
+ 2b-sql: export Model.Views in viewOrder (by name, then after views their SELECT names, word
+ match; cycle keeps name order); SQL writes CREATE VIEW after the FKs. Fixtures: b_open_posts,
+ a_open_titles (reads b_). MySQL view enum columns become text + Allowed (no stray enum type).
+ ORM round-trips wrap want in viewless() until each declares views; remove it per ORM.
+ NEXT 2b other formats: TypeORM @ViewEntity, Drizzle pgView().as, Kysely types; SQLAlchemy/
+ GORM/Prisma/DBML a note with the CREATE VIEW. Then 2c UI (comp first). (SQL native; SQLAlchemy Computed; Drizzle generatedAlwaysAs; TypeORM asExpression;
  GORM/Prisma/DBML comment or native where possible).
 
 ## Stage 2 backlog (found during Stage 1, not yet fixed)

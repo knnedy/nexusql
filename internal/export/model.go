@@ -4,6 +4,7 @@
 package export
 
 import (
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -16,6 +17,15 @@ type Model struct {
 	Dialect db.Exporter
 	Tables  []*Table
 	Enums   []*Enum
+	Views   []*View // each after the views its query reads
+}
+
+// View is a stored query: columns to read, and the SELECT that makes them.
+type View struct {
+	Name       string // database name
+	Ident      string
+	Fields     []*Field
+	Definition string
 }
 
 type Enum struct {
@@ -145,7 +155,46 @@ func Build(schema *db.Schema, dialect db.Exporter) *Model {
 		to.In = append(to.In, rel)
 	}
 	nameRelations(m)
+	for _, v := range viewOrder(schema.Views) {
+		vw := &View{Name: v.Name, Ident: unique(ident(v.Name), tableIdents), Definition: v.Definition}
+		used := map[string]bool{}
+		for _, f := range v.Fields {
+			vw.Fields = append(vw.Fields, &Field{Field: f, Ident: unique(ident(f.Name), used), Enum: enums[string(f.Type)]})
+		}
+		m.Views = append(m.Views, vw)
+	}
 	return m
+}
+
+// viewOrder sorts views by name, then moves each after the views its query names, so each
+// can be created in turn; a cycle, which no database allows, keeps name order.
+func viewOrder(views []db.View) []db.View {
+	views = slices.Clone(views)
+	slices.SortFunc(views, func(a, b db.View) int { return strings.Compare(a.Name, b.Name) })
+	named := map[string]*regexp.Regexp{}
+	for _, v := range views {
+		named[v.Name] = regexp.MustCompile(`(?i)(^|[^\w$])` + regexp.QuoteMeta(v.Name) + `([^\w$]|$)`)
+	}
+	reads := func(v db.View, name string) bool { return v.Name != name && named[name].MatchString(v.Definition) }
+	var out []db.View
+	done := map[string]bool{}
+	for len(out) < len(views) {
+		progress := false
+		for _, v := range views {
+			if done[v.Name] || slices.ContainsFunc(views, func(o db.View) bool { return !done[o.Name] && reads(v, o.Name) }) {
+				continue
+			}
+			out, done[v.Name], progress = append(out, v), true, true
+		}
+		if !progress {
+			for _, v := range views {
+				if !done[v.Name] {
+					out, done[v.Name] = append(out, v), true
+				}
+			}
+		}
+	}
+	return out
 }
 
 // nameRelations gives relation fields their names, and the relations

@@ -59,6 +59,12 @@ func declared(s *db.Schema, keep func(db.Index) bool) *db.Schema {
 	return s
 }
 
+// viewless drops s's views, for a format that cannot create them.
+func viewless(s *db.Schema) *db.Schema {
+	s.Views = nil
+	return s
+}
+
 // ClearCheckNames blanks CHECK names in each schema, for tools that make them up.
 func ClearCheckNames(schemas ...*db.Schema) {
 	for _, s := range schemas {
@@ -137,7 +143,7 @@ func testExport(t *testing.T, h Harness) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want, got := declared(comparable(keyed(schema), dialect), typeormIndexes), comparable(again, dialect)
+		want, got := viewless(declared(comparable(keyed(schema), dialect), typeormIndexes)), comparable(again, dialect)
 		if h.Export.TypeORMLimits != nil {
 			h.Export.TypeORMLimits(want, got)
 		}
@@ -162,7 +168,7 @@ func testExport(t *testing.T, h Harness) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want, got := declared(comparable(schema, dialect), sqlalchemyIndexes), comparable(again, dialect)
+		want, got := viewless(declared(comparable(schema, dialect), sqlalchemyIndexes)), comparable(again, dialect)
 		if h.Export.SQLAlchemyLimits != nil {
 			h.Export.SQLAlchemyLimits(want, got)
 		}
@@ -204,7 +210,7 @@ func testExport(t *testing.T, h Harness) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want, got := declared(comparable(schema, dialect), gormIndexes), comparable(again, dialect)
+		want, got := viewless(declared(comparable(schema, dialect), gormIndexes)), comparable(again, dialect)
 		// GORM names foreign keys itself (fk_<owner>_<field>), with no tag to set them,
 		// and reads a CHECK name other than [\w-]+ as expression: it becomes chk_<table>_<field>.
 		for _, s := range []*db.Schema{want, got} {
@@ -257,6 +263,10 @@ func comparable(s *db.Schema, dialect db.Exporter) *db.Schema {
 	c.Tables = slices.DeleteFunc(deepTables(s.Tables), func(t db.Table) bool { return !db.IsUserTable(t.Name) })
 	for i := range c.Tables {
 		c.Tables[i].Schema = ""
+	}
+	c.Views = slices.Clone(s.Views)
+	for i := range c.Views {
+		c.Views[i].Schema = ""
 	}
 	c.Relations = slices.Clone(s.Relations)
 	if dialect.SQL().InlineForeignKeys {

@@ -92,3 +92,14 @@ ALTER TABLE "post_tags" ADD CONSTRAINT "post_tags_post_id_fkey" FOREIGN KEY ("po
 ALTER TABLE "post_tags" ADD CONSTRAINT "post_tags_tag_code_fkey" FOREIGN KEY ("tag_code") REFERENCES "tags" ("code");
 ALTER TABLE "posts" ADD CONSTRAINT "posts_author_id_fkey" FOREIGN KEY ("author_id") REFERENCES "users" ("id");
 ALTER TABLE "posts" ADD CONSTRAINT "posts_editor_id_fkey" FOREIGN KEY ("editor_id") REFERENCES "users" ("id");
+
+CREATE VIEW "b_open_posts" AS
+SELECT id,
+    title,
+    status
+   FROM posts
+  WHERE status <> 'done'::task_status;
+
+CREATE VIEW "a_open_titles" AS
+SELECT title
+   FROM b_open_posts;

@@ -29,7 +29,7 @@ func (p *provider) introspectViews(ctx context.Context) ([]db.View, error) {
 		return nil, err
 	}
 
-	views := make([]db.View, 0, len(defs))
+	var views []db.View
 	for _, d := range defs {
 		cols, err := p.tableInfo(ctx, d.name)
 		if err != nil {

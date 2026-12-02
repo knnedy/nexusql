@@ -37,6 +37,12 @@ func SQL(m *Model) string {
 			b.WriteString(s)
 		}
 	}
+	if len(m.Views) > 0 {
+		b.WriteString("\n")
+	}
+	for _, v := range m.Views {
+		b.WriteString("\n" + ViewSQL(m, v) + "\n")
+	}
 	return strings.TrimRight(b.String(), "\n") + "\n"
 }
 
@@ -49,6 +55,11 @@ func TableSQL(m *Model, name string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// ViewSQL is the CREATE VIEW for v.
+func ViewSQL(m *Model, v *View) string {
+	return fmt.Sprintf("CREATE VIEW %s AS\n%s;", sqlWriter{m: m, d: m.Dialect.SQL()}.q(v.Name), v.Definition)
 }
 
 type sqlWriter struct {
@@ -214,7 +225,9 @@ func generatedNote(m *Model, t *Table) string {
 }
 
 // oneLine puts SQL on one line, for a line comment or a one-line string.
-func oneLine(s string) string { return strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ").Replace(s) }
+func oneLine(s string) string {
+	return strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ").Replace(s)
+}
 
 func sqlString(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
 

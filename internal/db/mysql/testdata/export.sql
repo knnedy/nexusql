@@ -93,3 +93,9 @@ ALTER TABLE `post_tags` ADD CONSTRAINT `post_tags_ibfk_1` FOREIGN KEY (`post_id`
 ALTER TABLE `post_tags` ADD CONSTRAINT `post_tags_ibfk_2` FOREIGN KEY (`tag_code`) REFERENCES `tags` (`code`);
 ALTER TABLE `posts` ADD CONSTRAINT `posts_ibfk_1` FOREIGN KEY (`author_id`) REFERENCES `users` (`id`);
 ALTER TABLE `posts` ADD CONSTRAINT `posts_ibfk_2` FOREIGN KEY (`editor_id`) REFERENCES `users` (`id`);
+
+CREATE VIEW `b_open_posts` AS
+select `posts`.`id` AS `id`,`posts`.`title` AS `title`,`posts`.`status` AS `status` from `posts` where (`posts`.`status` <> 'done');
+
+CREATE VIEW `a_open_titles` AS
+select `b_open_posts`.`title` AS `title` from `b_open_posts`;

@@ -59,7 +59,7 @@ func (p *provider) IntrospectSchema(ctx context.Context, schema string) (*db.Sch
 	if err != nil {
 		return nil, fmt.Errorf("introspect columns: %w", err)
 	}
-	tables, views, err := p.splitViews(ctx, schema, tables)
+	tables, views, enums, err := p.splitViews(ctx, schema, tables, enums)
 	if err != nil {
 		return nil, fmt.Errorf("introspect views: %w", err)
 	}
