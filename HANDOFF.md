@@ -1435,3 +1435,4 @@ SQLITE COLLATE (branch feat/sqlite-collate): SQLite keeps a column's COLLATE onl
  SQLite export fixture categories.slug COLLATE NOCASE; every ORM round trip keeps it.
  SQLDialect.FoldsNames (PG): collation names go bare unless the dialect folds them and they are
  not lower case, so SQLite writes COLLATE NOCASE, Postgres still COLLATE "C". export-check green.
+RELEASE v0.5.1 (user, 2026-12-04: patch tag; working up to v1.0.0): PG 18 virtual + SQLite collate. Notes docs/releases/v0.5.1.md.
