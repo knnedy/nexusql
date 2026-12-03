@@ -11,7 +11,7 @@ export class Categories {
   @Column({ type: 'integer', nullable: true })
   parent_id!: number | null;
 
-  @Column({ type: 'varchar', length: 40 })
+  @Column({ type: 'varchar', length: 40, collation: 'NOCASE' })
   slug!: string;
 
   @ManyToOne(() => Categories, (t) => t.categories_parent)

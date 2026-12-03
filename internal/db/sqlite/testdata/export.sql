@@ -8,7 +8,7 @@ CREATE TABLE "audit_log" (
 CREATE TABLE "categories" (
   "id" INTEGER PRIMARY KEY,
   "parent_id" INTEGER,
-  "slug" VARCHAR(40) NOT NULL,
+  "slug" VARCHAR(40) COLLATE NOCASE NOT NULL,
   UNIQUE ("parent_id", "slug"),
   FOREIGN KEY ("parent_id") REFERENCES "categories" ("id")
 );

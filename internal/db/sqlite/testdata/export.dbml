@@ -8,7 +8,7 @@ Table audit_log {
 Table categories {
   id INTEGER [pk, increment]
   parent_id INTEGER
-  slug VARCHAR(40) [not null]
+  slug VARCHAR(40) [not null, note: 'COLLATE NOCASE']
 
   Indexes {
     (parent_id, slug) [unique]

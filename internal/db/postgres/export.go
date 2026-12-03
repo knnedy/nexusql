@@ -187,7 +187,7 @@ func (exporter) Default(f db.Field) db.Default {
 }
 
 func (exporter) SQL() db.SQLDialect {
-	return db.SQLDialect{Quote: '"', EnumTypes: true, PKNotNull: true, VirtualOnlyByDefault: true, SQLAlchemy: "postgresql"}
+	return db.SQLDialect{Quote: '"', EnumTypes: true, PKNotNull: true, FoldsNames: true, VirtualOnlyByDefault: true, SQLAlchemy: "postgresql"}
 }
 
 func (exporter) SQLColumnType(f db.Field) (string, bool) {

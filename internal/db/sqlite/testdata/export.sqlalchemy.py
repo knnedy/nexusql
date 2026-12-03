@@ -63,7 +63,7 @@ class Categories(Base):
 
     id: Mapped[int] = mapped_column(INTEGER(), primary_key=True, nullable=False)
     parent_id: Mapped[Optional[int]] = mapped_column(INTEGER())
-    slug: Mapped[str] = mapped_column(VARCHAR(40))
+    slug: Mapped[str] = mapped_column(VARCHAR(40, collation='NOCASE'))
     parent: Mapped[Optional[Categories]] = relationship('Categories', foreign_keys=[parent_id], remote_side=[id], back_populates='categories_parent')
     categories_parent: Mapped[list[Categories]] = relationship('Categories', foreign_keys=[parent_id], back_populates='parent')
 

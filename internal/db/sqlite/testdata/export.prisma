@@ -17,7 +17,7 @@ model audit_log {
 model categories {
   id                Int          @id @default(autoincrement())
   parent_id         Int?
-  slug              String
+  slug              String       // COLLATE NOCASE in the database
   parent            categories?  @relation("categories_parent", fields: [parent_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   categories_parent categories[] @relation("categories_parent")
 

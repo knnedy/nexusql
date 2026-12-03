@@ -20,6 +20,8 @@ import (
 
 func TestConformance(t *testing.T) {
 	dbtest.Run(t, dbtest.Harness{
+		Collation: dbtest.Collation{Want: "NOCASE", Setup: []string{`CREATE TABLE sorted (id INTEGER PRIMARY KEY,
+			code TEXT COLLATE NOCASE, plain TEXT COLLATE BINARY CHECK (plain COLLATE NOCASE <> 'x'), UNIQUE (plain COLLATE NOCASE))`}},
 		URI: func(t *testing.T) string { return dbtest.SQLiteFile(t, "test.db") },
 		Connect: func(t *testing.T, uri string) db.Provider {
 			p, err := sqlite.Connect(context.Background(), uri)
@@ -108,7 +110,7 @@ func TestConformance(t *testing.T) {
 				`CREATE INDEX posts_recent ON posts (stamp DESC, id)`,
 				`CREATE UNIQUE INDEX posts_title_lower ON posts ((lower(title)))`,
 				`CREATE UNIQUE INDEX posts_live_title ON posts (title) WHERE stamp IS NOT NULL`,
-				`CREATE TABLE categories (id INTEGER PRIMARY KEY, parent_id INTEGER REFERENCES categories (id), slug VARCHAR(40) NOT NULL,
+				`CREATE TABLE categories (id INTEGER PRIMARY KEY, parent_id INTEGER REFERENCES categories (id), slug VARCHAR(40) COLLATE NOCASE NOT NULL,
 					UNIQUE (parent_id, slug))`,
 				`CREATE TABLE tags (code VARCHAR(20) PRIMARY KEY, label TEXT)`,
 				`CREATE TABLE post_tags (post_id INTEGER NOT NULL REFERENCES posts (id) ON DELETE CASCADE,

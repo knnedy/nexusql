@@ -5,11 +5,12 @@ import (
 	"testing"
 
 	"github.com/knnedy/nexusql/internal/db"
+	_ "github.com/knnedy/nexusql/internal/db/sqlite"
 	"github.com/knnedy/nexusql/internal/export"
 )
 
-// A lower-case collation name goes bare, as MySQL prints it; any other is quoted, as Postgres
-// folds a bare name to lower case.
+// A collation name that is a plain word goes bare, as each database prints it, except an upper
+// case one on Postgres, which folds a bare name to lower case.
 func TestCollationNamesAreQuotedOnlyWhenNeeded(t *testing.T) {
 	for _, c := range []struct {
 		kind db.ProviderKind
@@ -19,6 +20,7 @@ func TestCollationNamesAreQuotedOnlyWhenNeeded(t *testing.T) {
 		{db.ProviderKindMySQL, "utf8mb4_bin", "`code` varchar(20) COLLATE utf8mb4_bin"},
 		{db.ProviderKindPostgres, "C", `"code" varchar(20) COLLATE "C"`},
 		{db.ProviderKindPostgres, "en-x-icu", `"code" varchar(20) COLLATE "en-x-icu"`},
+		{db.ProviderKindSQLite, "NOCASE", `"code" varchar(20) COLLATE NOCASE`},
 	} {
 		ex, err := db.ExporterFor(c.kind)
 		if err != nil {

@@ -9,7 +9,7 @@ export const audit_log = sqliteTable('audit_log', {
 export const categories = sqliteTable('categories', {
   id: integer('id').primaryKey(),
   parent_id: integer('parent_id').references((): AnySQLiteColumn => categories.id),
-  slug: text('slug').notNull(),
+  slug: text('slug').notNull(), // COLLATE NOCASE in the database
 }, (t) => [
   unique().on(t.parent_id, t.slug),
 ]);

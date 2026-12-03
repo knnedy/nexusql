@@ -1423,3 +1423,15 @@ PG 18 VIRTUAL (branch fix/pg18-virtual): a one-off run of the PG suite on postgr
  SQLDialect.VirtualOnlyByDefault (PG): TypeORM generatedType STORED + // note, SQLAlchemy
  persisted=True + # note, Drizzle trailing note (storedOnlyNote); dbtest storedVirtuals() for the
  TypeORM/SQLAlchemy want. SQL/GORM recreate VIRTUAL exactly. make export-check green.
+fix/pg18-virtual fast-forwarded into main and pushed 2026-12-04 (902ba2b; no tag). Branch kept.
+DECIDED (user, 2026-12-04): no drizzle-kit in the project, ever. Drizzle stays tsc-checked only;
+ non-plain indexes stay a SQL comment. Item CLOSED; do not propose it again.
+Merged local branches deleted 2026-12-04 (user asked): feat/ddl-fidelity, feat/index-shapes, feat/materialized-views, feat/open-file, feat/seed-checks, fix/console-rows, fix/pg18-virtual, fix/pk-order. Only main remains.
+SQLITE COLLATE (branch feat/sqlite-collate): SQLite keeps a column's COLLATE only in its CREATE
+ TABLE text, so COLLATE NOCASE was lost (exports compared case-sensitively). sqlite/checks.go:
+ columnDefs() splits the body at top-level commas (generatedExprs now uses it); collations() takes
+ a column's own depth-0 COLLATE, BINARY (the default) left out. Conformance Collation on SQLite
+ (NOCASE; BINARY plain column with a CHECK holding COLLATE NOCASE, which the depth rule must skip).
+ SQLite export fixture categories.slug COLLATE NOCASE; every ORM round trip keeps it.
+ SQLDialect.FoldsNames (PG): collation names go bare unless the dialect folds them and they are
+ not lower case, so SQLite writes COLLATE NOCASE, Postgres still COLLATE "C". export-check green.

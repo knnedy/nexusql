@@ -173,10 +173,10 @@ func (w sqlWriter) create(t *Table) string {
 	return s
 }
 
-// collation is a collation name: bare when lower case, as MySQL prints it; else quoted, as
-// Postgres folds bare names to lower case.
+// collation is a collation name: bare when a plain word, as each database prints it, unless
+// the dialect folds it to lower case and it is not; else quoted.
 func (w sqlWriter) collation(name string) string {
-	if bareCollation.MatchString(name) {
+	if bareCollation.MatchString(name) && (!w.d.FoldsNames || name == strings.ToLower(name)) {
 		return name
 	}
 	return w.q(name)
@@ -187,7 +187,7 @@ func collation(m *Model, name string) string {
 	return sqlWriter{m: m, d: m.Dialect.SQL()}.collation(name)
 }
 
-var bareCollation = regexp.MustCompile(`^[a-z_][a-z0-9_]*$`)
+var bareCollation = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
 // str quotes s as a string literal of the dialect.
 func (w sqlWriter) str(s string) string {

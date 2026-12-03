@@ -18,7 +18,7 @@ func (AuditLog) TableName() string { return "audit_log" }
 type Categories struct {
 	ID               int32        `gorm:"column:id;type:INTEGER;primaryKey;autoIncrement;not null"`
 	ParentID         *int32       `gorm:"column:parent_id;type:INTEGER;uniqueIndex:categories_parent_id_slug_key,priority:1"`
-	Slug             string       `gorm:"column:slug;type:VARCHAR(40);not null;uniqueIndex:categories_parent_id_slug_key,priority:2"`
+	Slug             string       `gorm:"column:slug;type:VARCHAR(40) COLLATE NOCASE;not null;uniqueIndex:categories_parent_id_slug_key,priority:2"`
 	Parent           *Categories  `gorm:"foreignKey:ParentID;references:ID"`
 	CategoriesParent []Categories `gorm:"foreignKey:ParentID;references:ID"`
 }

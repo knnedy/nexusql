@@ -52,6 +52,8 @@ type SQLDialect struct {
 	InlineComments bool
 	// BackslashEscapes: a backslash in a string literal escapes the next character.
 	BackslashEscapes bool
+	// FoldsNames: an unquoted name is folded to lower case (Postgres), so others need quotes.
+	FoldsNames bool
 	// VirtualOnlyByDefault: VIRTUAL is the default for GENERATED (Postgres 18), and TypeORM and
 	// SQLAlchemy can only make generated columns STORED there.
 	VirtualOnlyByDefault bool
