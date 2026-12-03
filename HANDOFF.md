@@ -1436,3 +1436,5 @@ SQLITE COLLATE (branch feat/sqlite-collate): SQLite keeps a column's COLLATE onl
  SQLDialect.FoldsNames (PG): collation names go bare unless the dialect folds them and they are
  not lower case, so SQLite writes COLLATE NOCASE, Postgres still COLLATE "C". export-check green.
 RELEASE v0.5.1 (user, 2026-12-04: patch tag; working up to v1.0.0): PG 18 virtual + SQLite collate. Notes docs/releases/v0.5.1.md.
+RELEASED v0.5.1 2026-12-04 (tag on 593137f; release + CI green, first CI run on postgres:18). Released 0.5.0 updated itself to 0.5.1 in a scratch HOME. feat/sqlite-collate merged, kept.
+V1 CHECKLIST docs/v1-checklist.md (user asked 2026-12-04): stable CLI + projects.json format version, Windows/macOS on real machines, supported DB versions stated (run suite on PG 14-17, MySQL 8.0, MariaDB), schema gaps (triggers, sequences, cross-schema keys, MySQL table charset), -expose security review, README. Pick next work from it. On branch docs/v1-checklist, not merged.
