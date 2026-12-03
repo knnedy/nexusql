@@ -209,8 +209,12 @@ func (w *typeormTable) field(f *Field) {
 	}
 	if g := f.Generated; g != nil {
 		mode := "VIRTUAL"
-		if g.Stored {
+		switch {
+		case g.Stored:
 			mode = "STORED"
+		case w.m.Dialect.SQL().VirtualOnlyByDefault: // TypeORM refuses VIRTUAL here
+			mode = "STORED"
+			fmt.Fprintf(w.b, "  // %s\n", storedOnlyNote("TypeORM"))
 		}
 		opts = append(opts, "generatedType: "+db.JSString(mode), "asExpression: "+db.JSString(g.Expr))
 	}

@@ -35,7 +35,7 @@ func PostgresDB(t *testing.T) string {
 	t.Helper()
 	ctx := context.Background()
 	pg.once.Do(func() {
-		ctr, err := tcpostgres.Run(ctx, "postgres:17-alpine",
+		ctr, err := tcpostgres.Run(ctx, "postgres:18-alpine",
 			tcpostgres.WithUsername("nexusql"), tcpostgres.WithPassword("nexusql"),
 			tcpostgres.BasicWaitStrategies())
 		if err != nil {

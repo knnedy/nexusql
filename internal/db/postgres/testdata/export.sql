@@ -32,6 +32,7 @@ CREATE TABLE "order items" (
   "note" character varying(20),
   "tag" character varying(20) DEFAULT 'at :noon'::character varying,
   "line total" real GENERATED ALWAYS AS (("unit price" * (qty)::double precision)) STORED,
+  "doubled" integer GENERATED ALWAYS AS ((qty * 2)) VIRTUAL,
   CONSTRAINT "note_set" CHECK (((note)::text <> 'it''s'::text)),
   CONSTRAINT "order items_qty_check" CHECK ((qty > 0)),
   CONSTRAINT "tag_set" CHECK (((tag)::text <> ':x'::text))

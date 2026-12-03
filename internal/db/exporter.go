@@ -52,6 +52,9 @@ type SQLDialect struct {
 	InlineComments bool
 	// BackslashEscapes: a backslash in a string literal escapes the next character.
 	BackslashEscapes bool
+	// VirtualOnlyByDefault: VIRTUAL is the default for GENERATED (Postgres 18), and TypeORM and
+	// SQLAlchemy can only make generated columns STORED there.
+	VirtualOnlyByDefault bool
 	// SQLAlchemy is SQLAlchemy's name for the dialect, which prefixes its own options (sqlite_where).
 	SQLAlchemy string
 }

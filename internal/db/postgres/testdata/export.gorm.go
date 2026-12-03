@@ -60,6 +60,7 @@ type OrderItems struct {
 	Note      *string  `gorm:"column:note;type:character varying(20)"`
 	Tag       *string  `gorm:"column:tag;type:character varying(20);default:('at :noon'::character varying)"`
 	LineTotal *float32 `gorm:"column:line total;type:real GENERATED ALWAYS AS ((\"unit price\" * (qty)::double precision)) STORED;->"`
+	Doubled   *int32   `gorm:"column:doubled;type:integer GENERATED ALWAYS AS ((qty * 2)) VIRTUAL;->"`
 }
 
 func (OrderItems) TableName() string { return "order items" }

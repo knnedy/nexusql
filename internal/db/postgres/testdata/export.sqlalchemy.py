@@ -102,6 +102,8 @@ class OrderItems(Base):
     note: Mapped[Optional[str]] = mapped_column(VARCHAR(20))
     tag: Mapped[Optional[str]] = mapped_column(VARCHAR(20), server_default=text('\'at \\:noon\'::character varying'))
     line_total: Mapped[Optional[float]] = mapped_column('line total', REAL(), Computed('("unit price" * (qty)::double precision)', persisted=True))
+    # the database's column is VIRTUAL; SQLAlchemy can only make it STORED
+    doubled: Mapped[Optional[int]] = mapped_column(INTEGER(), Computed('(qty * 2)', persisted=True))
 
 
 class PostTags(Base):

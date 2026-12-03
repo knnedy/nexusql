@@ -44,6 +44,7 @@ export interface OrderItems {
   note: string | null;
   tag: Generated<string | null>;
   'line total': GeneratedAlways<number | null>;
+  doubled: GeneratedAlways<number | null>;
 }
 
 export interface PostTags {

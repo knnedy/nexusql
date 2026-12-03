@@ -39,6 +39,7 @@ Table "order items" {
   "note" "character varying(20)"
   tag "character varying(20)" [default: 'at :noon']
   "line total" real [note: 'GENERATED ALWAYS AS (("unit price" * (qty)::double precision)) STORED']
+  doubled integer [note: 'GENERATED ALWAYS AS ((qty * 2)) VIRTUAL']
 
   Checks {
     `((note)::text <> 'it''s'::text)` [name: 'note_set']

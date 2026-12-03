@@ -270,6 +270,11 @@ func generatedClause(g *db.Generated) string {
 	return "GENERATED ALWAYS AS (" + g.Expr + ") VIRTUAL"
 }
 
+// storedOnlyNote says a virtual column comes out STORED from a tool that cannot declare VIRTUAL.
+func storedOnlyNote(tool string) string {
+	return "the database's column is VIRTUAL; " + tool + " can only make it STORED"
+}
+
 // generatedNote is a // comment holding the SQL for t's generated columns, which Prisma cannot
 // declare, so a migration can create them; "" when t has none.
 func generatedNote(m *Model, t *Table) string {

@@ -39,6 +39,7 @@ export const order_items = pgTable('order items', {
   note: varchar('note', { length: 20 }),
   tag: varchar('tag', { length: 20 }).default('at :noon'),
   line_total: real('line total').generatedAlwaysAs(sql`("unit price" * (qty)::double precision)`),
+  doubled: integer('doubled').generatedAlwaysAs(sql`(qty * 2)`), // the database's column is VIRTUAL; Drizzle can only make it STORED
 });
 
 export const post_tags = pgTable('post_tags', {

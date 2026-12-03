@@ -244,7 +244,8 @@ func (s *saWriter) columnArgs(t *Table, f *Field, core bool) []string {
 	}
 	if g := f.Generated; g != nil {
 		s.sa["Computed"] = true
-		args = append(args, fmt.Sprintf("Computed(%s, persisted=%s)", pyString(escapeBinds(g.Expr)), pyBool(g.Stored)))
+		stored := g.Stored || s.storedOnly(f) // SQLAlchemy writes STORED on Postgres, whatever persisted says
+		args = append(args, fmt.Sprintf("Computed(%s, persisted=%s)", pyString(escapeBinds(g.Expr)), pyBool(stored)))
 	}
 	pk := slices.Contains(t.PK, f)
 	if pk {
@@ -356,6 +357,7 @@ func (s *saWriter) table(b *strings.Builder, t *Table) {
 	fmt.Fprintf(b, "%s = Table(\n    %s,\n    Base.metadata,\n", s.classes[t], pyString(t.Name))
 	for _, f := range t.Fields {
 		args := append([]string{pyString(f.Name), s.colType(f)}, s.columnArgs(t, f, true)...)
+		b.WriteString(s.storedOnlyNote(f))
 		fmt.Fprintf(b, "    Column(%s),\n", strings.Join(args, ", "))
 	}
 	for _, a := range s.tableArgs(t) {
@@ -390,6 +392,7 @@ func (s *saWriter) class(b *strings.Builder, t *Table) {
 			args = append([]string{pyString(f.Name)}, args...)
 		}
 		args = append(args, s.columnArgs(t, f, false)...)
+		b.WriteString(s.storedOnlyNote(f))
 		fmt.Fprintf(b, "    %s: Mapped[%s] = mapped_column(%s)\n", s.attrs[f], py, strings.Join(args, ", "))
 	}
 	for _, r := range t.Out {
@@ -484,4 +487,17 @@ func escapeBinds(sql string) string {
 
 func isWord(c byte) bool {
 	return c == '_' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
+}
+
+// storedOnly reports whether f is a virtual column SQLAlchemy can only create STORED.
+func (s *saWriter) storedOnly(f *Field) bool {
+	return f.Generated != nil && !f.Generated.Stored && s.m.Dialect.SQL().VirtualOnlyByDefault
+}
+
+// storedOnlyNote is a comment line above such a column; "" for any other.
+func (s *saWriter) storedOnlyNote(f *Field) string {
+	if !s.storedOnly(f) {
+		return ""
+	}
+	return "    # " + storedOnlyNote("SQLAlchemy") + "\n"
 }

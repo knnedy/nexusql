@@ -223,6 +223,9 @@ func (z *drizzle) table(b *strings.Builder, t *Table, calls map[*Field]string) {
 			col += ")"
 		}
 		var notes []string // Drizzle has ON UPDATE only as a timestamp's onUpdateNow(), and no collations
+		if g := f.Generated; g != nil && !g.Stored && !z.d.GeneratedMode {
+			notes = append(notes, storedOnlyNote("Drizzle"))
+		}
 		switch {
 		case f.OnUpdate == "":
 		case strings.HasPrefix(calls[f], "timestamp(") && strings.HasPrefix(strings.ToUpper(f.OnUpdate), "CURRENT_TIMESTAMP"):

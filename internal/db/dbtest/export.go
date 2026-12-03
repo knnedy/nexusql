@@ -51,6 +51,18 @@ var (
 	gormIndexes       = func(db.Index) bool { return true }
 )
 
+// storedVirtuals marks virtual generated columns STORED, as TypeORM and SQLAlchemy make them
+// where they cannot declare VIRTUAL; the export notes the database's kind.
+func storedVirtuals(s *db.Schema) {
+	EachField(s, func(_ *db.Table, f *db.Field) {
+		if f.Generated != nil {
+			g := *f.Generated
+			g.Stored = true
+			f.Generated = &g
+		}
+	})
+}
+
 // columnOrderKeys puts each primary key of s in column order, as GORM and TypeORM write it;
 // the export notes the database's order above the model.
 func columnOrderKeys(s *db.Schema) *db.Schema {
@@ -153,6 +165,9 @@ func testExport(t *testing.T, h Harness) {
 			t.Fatal(err)
 		}
 		want, got := columnOrderKeys(declared(comparable(keyed(schema), dialect), typeormIndexes)), comparable(again, dialect)
+		if dialect.SQL().VirtualOnlyByDefault {
+			storedVirtuals(want)
+		}
 		if h.Export.TypeORMLimits != nil {
 			h.Export.TypeORMLimits(want, got)
 		}
@@ -178,6 +193,9 @@ func testExport(t *testing.T, h Harness) {
 			t.Fatal(err)
 		}
 		want, got := declared(comparable(schema, dialect), sqlalchemyIndexes), comparable(again, dialect)
+		if dialect.SQL().VirtualOnlyByDefault {
+			storedVirtuals(want)
+		}
 		if h.Export.SQLAlchemyLimits != nil {
 			h.Export.SQLAlchemyLimits(want, got)
 		}

@@ -1411,3 +1411,15 @@ RELEASE v0.5.0 (user OK'd tagging 2026-12-03; batch since v0.4.3: seed checks, D
  PK order, console rows, materialized views). Notes docs/releases/v0.5.0.md written, awaiting the
  user's OK; then tag v0.5.0 on main, push main + tag, check CI/release, then verify a released
  0.4.3 `nexusql update` -> 0.5.0 in a scratch HOME (-keychain=false).
+RELEASED v0.5.0 2026-12-03 (tag on 4b2e3af; release + CI green). Checked in a scratch HOME: released
+ 0.4.3 `nexusql update` -> 0.5.0, update then says latest, server answers /api/health 0.5.0.
+ Merged branches kept (delete only when asked). Open: Drizzle index shapes need drizzle-kit
+ (user's call); MySQL CALL shows only its first result set (ADR 0010).
+PG 18 VIRTUAL (branch fix/pg18-virtual): a one-off run of the PG suite on postgres:18 passed, but a
+ virtual column in the export fixture broke TypeORM synchronize (refuses VIRTUAL on Postgres) and
+ SQLAlchemy create_all (refuses persisted=False; its PG compiler always writes STORED), and Drizzle's
+ pg builder has no mode (makes it STORED silently). Fix: test container postgres:18-alpine (CI too;
+ 17-only coverage dropped), NoVirtualGenerated removed, PG fixture "order items".doubled VIRTUAL;
+ SQLDialect.VirtualOnlyByDefault (PG): TypeORM generatedType STORED + // note, SQLAlchemy
+ persisted=True + # note, Drizzle trailing note (storedOnlyNote); dbtest storedVirtuals() for the
+ TypeORM/SQLAlchemy want. SQL/GORM recreate VIRTUAL exactly. make export-check green.

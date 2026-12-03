@@ -31,8 +31,6 @@ type Harness struct {
 	Filters Filters
 	// Export is the schema whose exports are compared with testdata/.
 	Export Export
-	// NoVirtualGenerated: the database has only STORED generated columns (Postgres before 18).
-	NoVirtualGenerated bool
 	// Comments creates table noted (id, title) with noteComment on title; none when the
 	// dialect has no column comments.
 	Comments []string

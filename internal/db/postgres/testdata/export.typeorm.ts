@@ -75,6 +75,10 @@ export class OrderItems {
 
   @Column({ name: 'line total', type: 'real', nullable: true, generatedType: 'STORED', asExpression: '("unit price" * (qty)::double precision)' })
   line_total!: number | null;
+
+  // the database's column is VIRTUAL; TypeORM can only make it STORED
+  @Column({ type: 'integer', nullable: true, generatedType: 'STORED', asExpression: '(qty * 2)' })
+  doubled!: number | null;
 }
 
 @Entity({ name: 'post_tags' })

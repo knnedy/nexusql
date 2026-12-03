@@ -43,8 +43,9 @@ model offices {
   regions regions @relation(fields: [country, code], references: [country, code], onDelete: Cascade)
 }
 
-// Prisma cannot declare this generated column; create it in a migration as below, and never write to it:
+// Prisma cannot declare these generated columns; create them in a migration as below, and never write to them:
 // "line total" real GENERATED ALWAYS AS (("unit price" * (qty)::double precision)) STORED
+// "doubled" integer GENERATED ALWAYS AS ((qty * 2)) VIRTUAL
 model order_items {
   id         Int     @id @default(autoincrement())
   unit_price Float?  @map("unit price") @db.Real
@@ -52,6 +53,7 @@ model order_items {
   note       String? @db.VarChar(20)
   tag        String? @default("at :noon") @db.VarChar(20)
   line_total Float?  @map("line total") @db.Real
+  doubled    Int?
 
   @@map("order items")
 }

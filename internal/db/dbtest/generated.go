@@ -32,16 +32,14 @@ func testGenerated(t *testing.T, h Harness) {
 	if price, _ := tbl.Field("price"); price.Generated != nil {
 		t.Errorf("price.Generated = %+v, want nil", price.Generated)
 	}
-	if !h.NoVirtualGenerated {
-		mustExec(t, p, `CREATE TABLE gen2 (id INTEGER PRIMARY KEY, qty INTEGER, twice INTEGER GENERATED ALWAYS AS (qty * 2) VIRTUAL)`)
-		sch, err := p.IntrospectSchema(ctx, p.DefaultSchema())
-		if err != nil {
-			t.Fatal(err)
-		}
-		tb, _ := sch.Table("gen2")
-		if f, _ := tb.Field("twice"); f.Generated == nil || f.Generated.Stored {
-			t.Errorf("twice.Generated = %+v, want virtual", f.Generated)
-		}
+	mustExec(t, p, `CREATE TABLE gen2 (id INTEGER PRIMARY KEY, qty INTEGER, twice INTEGER GENERATED ALWAYS AS (qty * 2) VIRTUAL)`)
+	sch2, err := p.IntrospectSchema(ctx, p.DefaultSchema())
+	if err != nil {
+		t.Fatal(err)
+	}
+	tb, _ := sch2.Table("gen2")
+	if f, _ := tb.Field("twice"); f.Generated == nil || f.Generated.Stored {
+		t.Errorf("twice.Generated = %+v, want virtual", f.Generated)
 	}
 
 	res, err := seed.Run(ctx, p, sch, seed.Options{RowsPerTable: 10, Tables: map[string]int{"gen": 10}})
