@@ -9,9 +9,9 @@ Fixes ship as patch releases (0.5.1), features as minor ones (0.6.0).
 - [ ] **Command line frozen.** `nexusql`, `nexusql <file>`, `nexusql update`, `nexusql uninstall`
       and the flags `-host -port -expose -sqlite-dir -query-timeout -keychain -browser -version`
       keep their meaning in 1.x; a change needs a deprecation first.
-- [ ] **`~/.nexusql/projects.json` gets a format version.** Today it is a bare list, so a later
-      change has nothing to migrate from. Add the version (and a test that a 0.x file loads)
-      before 1.0, while changing it is still free.
+- [x] **`~/.nexusql/projects.json` has a format version** (`{"version": 1, "projects": [...]}`).
+      0.x files (a bare list) still open; a file from a newer NexusQL is never overwritten.
+      NexusQL 0.5.1 and older cannot read the new format: say so in the release notes.
 - [x] Passwords live in the system keychain, with `-keychain=false` to keep them in the file
       (0.4.0).
 - [x] `nexusql update` verifies checksums and rolls back on failure; checked on every release.

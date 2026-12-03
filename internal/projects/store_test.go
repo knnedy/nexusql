@@ -1,7 +1,9 @@
 package projects_test
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -44,8 +46,8 @@ func TestSavesNeverLeaveAHalfWrittenFile(t *testing.T) {
 			default:
 			}
 			data, err := os.ReadFile(path)
-			var list []json.RawMessage
-			if err == nil && json.Unmarshal(data, &list) != nil {
+			var v any
+			if err == nil && json.Unmarshal(data, &v) != nil {
 				bad <- fmt.Sprintf("read %d bytes that do not parse", len(data))
 				return
 			}
@@ -171,4 +173,88 @@ func TestTwoRunningCopiesKeepEachOthersChanges(t *testing.T) {
 			t.Fatalf("saved: %v", names)
 		}
 	})
+}
+
+// The file names its format, so a later NexusQL knows what it is reading.
+func TestTheFileSaysItsFormat(t *testing.T) {
+	s, path := newStore(t)
+	if _, err := s.Create("shop", "postgres://u@localhost/shop", db.ProviderKindPostgres); err != nil {
+		t.Fatal(err)
+	}
+	var file struct {
+		Version  int               `json:"version"`
+		Projects []json.RawMessage `json:"projects"`
+	}
+	data, _ := os.ReadFile(path)
+	if err := json.Unmarshal(data, &file); err != nil || file.Version != 1 || len(file.Projects) != 1 {
+		t.Fatalf("file = %s (err %v), want version 1 with one project", data, err)
+	}
+}
+
+// writeFile puts data at HOME/.nexusql/projects.json before a store opens it.
+func writeFile(t *testing.T, data string) (home, path string) {
+	t.Helper()
+	home = t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	path = filepath.Join(home, ".nexusql", "projects.json")
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return home, path
+}
+
+const oldProject = `{"id":"p1","name":"shop","uri":"sqlite:///tmp/shop.db","provider":"sqlite",` +
+	`"createdAt":"2026-11-01T10:00:00Z","lastOpenedAt":"2026-11-02T10:00:00Z"}`
+
+// Files from 0.x, a bare list, still open, and are saved in the current format.
+func TestAFileFromBeforeFormatVersionsStillOpens(t *testing.T) {
+	_, path := writeFile(t, "["+oldProject+"]")
+	s, err := projects.NewStore(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l := s.List(); len(l) != 1 || l[0].Name != "shop" || l[0].URI != "sqlite:///tmp/shop.db" {
+		t.Fatalf("projects = %+v, want shop", l)
+	}
+	if err := s.Rename("p1", "store"); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(path); !bytes.Contains(data, []byte(`"version": 1`)) {
+		t.Fatalf("saved %s, want the current format", data)
+	}
+}
+
+// A file a newer NexusQL wrote is never overwritten: its format may hold what this one drops.
+func TestAFileFromANewerNexusQLIsLeftAlone(t *testing.T) {
+	newer := `{"version": 2, "projects": [` + oldProject + `]}`
+	_, path := writeFile(t, newer)
+	if _, err := projects.NewStore(nil); !errors.Is(err, projects.ErrNewerFormat) {
+		t.Fatalf("NewStore err = %v, want ErrNewerFormat", err)
+	}
+	if data, _ := os.ReadFile(path); string(data) != newer {
+		t.Fatalf("file changed to %s", data)
+	}
+}
+
+// Nor when a newer NexusQL saves it while this one runs.
+func TestAFileANewerNexusQLSavesMeanwhileIsLeftAlone(t *testing.T) {
+	s, path := newStore(t)
+	p, err := s.Create("shop", "postgres://u@localhost/shop", db.ProviderKindPostgres)
+	if err != nil {
+		t.Fatal(err)
+	}
+	newer := `{"version": 2, "projects": []}`
+	if err := os.WriteFile(path, []byte(newer), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Rename(p.ID, "store"); !errors.Is(err, projects.ErrNewerFormat) {
+		t.Fatalf("Rename err = %v, want ErrNewerFormat", err)
+	}
+	if data, _ := os.ReadFile(path); string(data) != newer {
+		t.Fatalf("file changed to %s", data)
+	}
 }

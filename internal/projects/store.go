@@ -1,6 +1,7 @@
 package projects
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/json"
 	"errors"
@@ -47,7 +48,21 @@ type Project struct {
 	Secret string `json:"secret,omitempty"`
 }
 
+// formatVersion is the projects.json format this build writes: {"version": 1, "projects": [...]}.
+// 0.x wrote a bare list, which it still reads.
+const formatVersion = 1
+
+// ErrNewerFormat: a newer NexusQL wrote projects.json in a format this one does not know, so it
+// is not overwritten.
+var ErrNewerFormat = errors.New("projects.json was saved by a newer NexusQL; update this one with `nexusql update`")
+
+type projectsFile struct {
+	Version  int        `json:"version"`
+	Projects []*Project `json:"projects"`
+}
+
 type store struct {
+	newer    bool // the file on disk is in a newer format: never write it
 	mu       sync.Mutex
 	projects map[string]*Project
 	path     string
@@ -268,10 +283,19 @@ func (s *store) load() error {
 		return err
 	}
 
-	var list []*Project
-	if err := json.Unmarshal(data, &list); err != nil {
+	var file projectsFile
+	if trimmed := bytes.TrimSpace(data); len(trimmed) > 0 && trimmed[0] == '[' {
+		err = json.Unmarshal(data, &file.Projects) // 0.x: a bare list
+	} else {
+		err = json.Unmarshal(data, &file)
+	}
+	if err != nil {
 		return err
 	}
+	if s.newer = file.Version > formatVersion; s.newer {
+		return fmt.Errorf("%w (format %d; this one knows %d)", ErrNewerFormat, file.Version, formatVersion)
+	}
+	list := file.Projects
 
 	fresh := make(map[string]*Project, len(list))
 	for _, p := range list {
@@ -305,6 +329,9 @@ func (s *store) secretURI(p *Project) string {
 func (s *store) refresh() { _ = s.load() }
 
 func (s *store) persist() error {
+	if s.newer {
+		return ErrNewerFormat
+	}
 	list := make([]Project, 0, len(s.projects))
 	for _, p := range s.projects {
 		saved := *p
@@ -314,7 +341,10 @@ func (s *store) persist() error {
 		list = append(list, saved)
 	}
 
-	data, err := json.MarshalIndent(list, "", "  ")
+	data, err := json.MarshalIndent(struct {
+		Version  int       `json:"version"`
+		Projects []Project `json:"projects"`
+	}{formatVersion, list}, "", "  ")
 	if err != nil {
 		return err
 	}

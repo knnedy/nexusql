@@ -1438,3 +1438,11 @@ SQLITE COLLATE (branch feat/sqlite-collate): SQLite keeps a column's COLLATE onl
 RELEASE v0.5.1 (user, 2026-12-04: patch tag; working up to v1.0.0): PG 18 virtual + SQLite collate. Notes docs/releases/v0.5.1.md.
 RELEASED v0.5.1 2026-12-04 (tag on 593137f; release + CI green, first CI run on postgres:18). Released 0.5.0 updated itself to 0.5.1 in a scratch HOME. feat/sqlite-collate merged, kept.
 V1 CHECKLIST docs/v1-checklist.md (user asked 2026-12-04): stable CLI + projects.json format version, Windows/macOS on real machines, supported DB versions stated (run suite on PG 14-17, MySQL 8.0, MariaDB), schema gaps (triggers, sequences, cross-schema keys, MySQL table charset), -expose security review, README. Pick next work from it. On branch docs/v1-checklist, not merged.
+v1 checklist merged + pushed 2026-12-04 (69012c2).
+PROJECTS FORMAT VERSION (branch feat/projects-format-version; v1 checklist item): projects.json is
+ {"version": 1, "projects": [...]}. load reads 0.x bare lists; version > 1 sets store.newer and
+ fails (ErrNewerFormat: "saved by a newer NexusQL; update this one"), and persist refuses while
+ newer is set, so neither startup nor a file replaced mid-run is overwritten. Tests: format,
+ 0.x file opens + resaves, newer file at start and mid-run left alone (mutants killed).
+ DOWNGRADE: released 0.5.1 cannot start on the new file ("cannot unmarshal object into
+ []*projects.Project"); it writes nothing. Must go in the next release notes (Before you upgrade).
