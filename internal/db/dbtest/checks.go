@@ -92,6 +92,25 @@ func testChecks(t *testing.T, h Harness) {
 		}
 	})
 
+	t.Run("each table keeps its own checks when their names match", func(t *testing.T) {
+		for _, stmt := range []string{ // MariaDB names a column's check after the column
+			`CREATE TABLE twin_a (id INTEGER PRIMARY KEY, code VARCHAR(10) CHECK (LENGTH(code) = 2))`,
+			`CREATE TABLE twin_b (id INTEGER PRIMARY KEY, code VARCHAR(10) CHECK (LENGTH(code) = 5))`,
+		} {
+			mustExec(t, p, stmt)
+		}
+		sch, err := p.IntrospectSchema(context.Background(), p.DefaultSchema())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for table, n := range map[string]float64{"twin_a": 2, "twin_b": 5} {
+			tbl, _ := sch.Table(table)
+			if r := fieldOf(t, tbl, "code").Length; len(tbl.Checks) != 1 || r == nil || r.Min == nil || *r.Min != n || *r.Max != n {
+				t.Errorf("%s: checks %+v, code length %+v, want its own LENGTH(code) = %v", table, tbl.Checks, r, n)
+			}
+		}
+	})
+
 	t.Run("date bounds are read, and seeded rows keep to them", func(t *testing.T) {
 		mustExec(t, p, `CREATE TABLE dts (id INTEGER PRIMARY KEY,
 			born DATE CHECK (born < '2000-01-01'),

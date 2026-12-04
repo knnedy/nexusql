@@ -1468,3 +1468,12 @@ MARIADB (user, 2026-12-04: "support mariadb"; branch feat/mariadb on top of test
  NEXT: step 2 JSON (LONGTEXT + CHECK json_valid -> json) and Checks (length clauses read nil;
  seeded datetime '...+00:00' rejected); step 3 Export (no expression index fixture; goldens);
  step 4 CI job on mariadb.
+ Step 2 DONE (MariaDB JSON + checks): MariaDB checks read with their own TABLE_NAME
+ (queryChecksMaria; names are per table there, a column's check is named after the column, so
+ the old join by name crossed tables: new conformance test "each table keeps its own checks").
+ LONGTEXT + CHECK (json_valid(`c`)) -> JSON column, check dropped (jsonColumn). octet_length is a
+ length bound. clean() strips TIMESTAMP/DATE/DATETIME/TIME before a string (MariaDB 11.4 writes
+ TIMESTAMP/*WITH LOCAL TIME ZONE*/'...'). editArg also parses "2006-01-02 15:04:05Z07:00"
+ (seeded timestamptz; MariaDB rejects offsets). FetchRows decodes JSON fields (jsonFields); the
+ SQL console has no schema, so on MariaDB JSON shows as text there (Values.Console override).
+ Collation fixture uses utf8mb4_unicode_ci on MariaDB. All but Export pass on 10.11 + 11.4.

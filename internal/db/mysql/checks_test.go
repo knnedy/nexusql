@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/knnedy/nexusql/internal/db"
 	"github.com/knnedy/nexusql/internal/sqlscan"
@@ -30,6 +31,20 @@ func TestCleanReadsAllowedValues(t *testing.T) {
 		}
 		if !slices.Equal(got, c.want) {
 			t.Errorf("%s: got %q, want %q", c.clause, got, c.want)
+		}
+	}
+}
+
+// MariaDB 11.4 writes a date bound as TIMESTAMP/*WITH LOCAL TIME ZONE*/'...'.
+func TestCleanReadsTypedDateLiterals(t *testing.T) {
+	for _, clause := range []string{
+		"`at` > TIMESTAMP/*WITH LOCAL TIME ZONE*/'2031-06-01 12:00:00'",
+		"`at` > '2031-06-01 12:00:00'",
+	} {
+		col, r, ok := db.RangeOf(clean(db.Tokenize(clause, sqlscan.MySQL)))
+		want := float64(time.Date(2031, 6, 1, 12, 0, 0, 0, time.UTC).Unix())
+		if !ok || col != "at" || r.Min == nil || *r.Min != want || !r.MinExclusive {
+			t.Errorf("%s: %s %+v %v, want at > 2031-06-01 12:00", clause, col, r, ok)
 		}
 	}
 }

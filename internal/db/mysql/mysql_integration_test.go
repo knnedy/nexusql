@@ -3,6 +3,7 @@
 package mysql_test
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -20,7 +21,7 @@ func TestConformance(t *testing.T) {
 	dbtest.Run(t, dbtest.Harness{
 		RowStatements: []string{"CHECK TABLE users", "CHECKSUM TABLE users", "ANALYZE TABLE users", "OPTIMIZE TABLE users"},
 		Collation: dbtest.Collation{Want: "utf8mb4_bin", Setup: []string{`CREATE TABLE sorted (id INT PRIMARY KEY,
-			code VARCHAR(20) COLLATE utf8mb4_bin, plain VARCHAR(20)) DEFAULT CHARSET utf8mb4 COLLATE utf8mb4_0900_ai_ci`}},
+			code VARCHAR(20) COLLATE utf8mb4_bin, plain VARCHAR(20)) DEFAULT CHARSET utf8mb4 COLLATE ` + cmp.Or(maria("utf8mb4_unicode_ci"), "utf8mb4_0900_ai_ci")}},
 		OnUpdate: []string{`CREATE TABLE stamped (id INT PRIMARY KEY, made TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 			changed TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 			precise DATETIME(3) ON UPDATE CURRENT_TIMESTAMP(3))`},
@@ -62,6 +63,7 @@ func TestConformance(t *testing.T) {
 			},
 		},
 		Values: dbtest.Values{
+			Console: maria(map[string]string{"js": `"{\"a\": 1}"`}), // MariaDB JSON is text to the driver
 			Setup: []string{
 				`CREATE TABLE vals (id INT PRIMARY KEY, big BIGINT, small INT, amount DECIMAL(30,6),
 					fl DOUBLE, ts DATETIME(1), tstz TIMESTAMP, d DATE, js JSON, bin VARBINARY(8),

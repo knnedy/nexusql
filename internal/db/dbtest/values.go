@@ -1,6 +1,7 @@
 package dbtest
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"testing"
@@ -16,6 +17,8 @@ type Values struct {
 	// Stored maps SQL expressions to their value after edits, for dialects whose
 	// storage class is invisible in the JSON (SQLite typeof).
 	Stored map[string]string
+	// Console overrides Want in the SQL console, which has no schema to read (MariaDB JSON).
+	Console map[string]string
 }
 
 func testValues(t *testing.T, h Harness) {
@@ -27,9 +30,12 @@ func testValues(t *testing.T, h Harness) {
 		mustExec(t, p, stmt)
 	}
 
-	check := func(t *testing.T, row map[string]any) {
+	check := func(t *testing.T, row map[string]any, override ...map[string]string) {
 		t.Helper()
 		for col, want := range h.Values.Want {
+			for _, o := range override {
+				want = cmp.Or(o[col], want)
+			}
 			got, err := json.Marshal(row[col])
 			if err != nil {
 				t.Errorf("%s: cannot encode %#v: %v", col, row[col], err)
@@ -53,7 +59,7 @@ func testValues(t *testing.T, h Harness) {
 		if err != nil || len(res.Rows) != 1 {
 			t.Fatalf("rows %v err %v", res.Rows, err)
 		}
-		check(t, res.Records()[0])
+		check(t, res.Records()[0], h.Values.Console)
 	})
 	t.Run("edits round-trip the shown text", func(t *testing.T) {
 		tbl := tableOf(t, p, "vals")

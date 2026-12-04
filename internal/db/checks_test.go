@@ -47,6 +47,7 @@ func TestLengthOf(t *testing.T) {
 	}{
 		{"length(code) = 3", "code", db.Range{Min: f(3), Max: f(3)}},
 		{"(char_length(`code`) = 3)", "code", db.Range{Min: f(3), Max: f(3)}}, // MySQL
+		{"octet_length(`code`) = 3", "code", db.Range{Min: f(3), Max: f(3)}},  // MariaDB
 		{"(length((code)) = 3)", "code", db.Range{Min: f(3), Max: f(3)}},      // Postgres, after its casts are stripped
 		{"length(name) > 0", "name", db.Range{Min: f(0), MinExclusive: true}},
 		{"CHARACTER_LENGTH(pin) BETWEEN 4 AND 6", "pin", db.Range{Min: f(4), Max: f(6)}},

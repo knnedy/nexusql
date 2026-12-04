@@ -146,12 +146,13 @@ func compare(op string, n float64) Range {
 }
 
 // LengthOf reads a CHECK body bounding one column's text length: RangeOf's shapes on
-// length(col), char_length(col) or character_length(col), with no bare column beside them.
+// length(col), char_length(col), character_length(col) or octet_length(col), and no bare column.
 func LengthOf(t []Token) (string, Range, bool) {
 	var out []Token
 	for i := 0; i < len(t); i++ {
 		tk := t[i]
-		isLen := tk.IsWord("length") || tk.IsWord("char_length") || tk.IsWord("character_length")
+		isLen := tk.IsWord("length") || tk.IsWord("char_length") || tk.IsWord("character_length") ||
+			tk.IsWord("octet_length") // MariaDB stores LENGTH as octet_length; both count bytes
 		if isLen && i+1 < len(t) && t[i+1].Kind == '(' {
 			end := Closing(t, i+1)
 			arg := unwrap(t[i+2 : end])

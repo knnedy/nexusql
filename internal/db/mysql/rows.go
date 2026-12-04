@@ -39,7 +39,25 @@ func (p *provider) FetchRows(ctx context.Context, req db.RowsRequest) ([]string,
 		return nil, nil, fmt.Errorf("query rows: %w", err)
 	}
 	defer rows.Close()
-	return scanRows(rows)
+	cols, records, err := scanRows(rows)
+	if err == nil {
+		jsonFields(req.Table, records)
+	}
+	return cols, records, err
+}
+
+// jsonFields decodes t's JSON columns, which MariaDB sends as text the driver cannot tell apart.
+func jsonFields(t db.Table, records []map[string]any) {
+	for _, f := range t.Fields {
+		if f.Type != db.FieldTypeJSON {
+			continue
+		}
+		for _, r := range records {
+			if s, ok := r[f.Name].(string); ok {
+				r[f.Name] = db.JSONValue([]byte(s))
+			}
+		}
+	}
 }
 
 func (p *provider) CountRows(ctx context.Context, req db.RowsRequest) (int64, error) {
@@ -108,9 +126,11 @@ func editArg(f db.Field, v *string) any {
 			return 0
 		}
 	case db.FieldTypeTimestamptz:
-		// MySQL rejects a Z suffix; the session is UTC, so send the instant.
-		if t, err := time.Parse(time.RFC3339Nano, s); err == nil {
-			return t.UTC()
+		// MySQL rejects a Z suffix, MariaDB any offset; the session is UTC, so send the instant.
+		for _, layout := range []string{time.RFC3339Nano, "2006-01-02 15:04:05Z07:00"} {
+			if t, err := time.Parse(layout, s); err == nil {
+				return t.UTC()
+			}
 		}
 	}
 	return s
