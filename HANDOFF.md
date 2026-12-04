@@ -1485,3 +1485,7 @@ MARIADB (user, 2026-12-04: "support mariadb"; branch feat/mariadb on top of test
  -exportcheck passes on 10.11 + 11.4; make export-check green. check.mjs does not statically
  validate testdata/mariadb (round trips cover it). dbtest image()/MariaDB() moved to untagged
  images.go (export.go needs MariaDB() without the integration tag). NEXT: step 4 CI job.
+ Step 4 DONE: make export-tools (shared setup), make mariadb-check (MARIADB=mariadb:11.4 default;
+ NEXUSQL_TEST_MYSQL + -exportcheck on ./internal/db/mysql/); CI job "mariadb" matrix 10.11 + 11.4.
+ Passes locally on both. MARIADB SUPPORT COMPLETE on feat/mariadb (not merged/pushed; CI job
+ unproven until pushed). Release notes for 0.6.0 must cover MariaDB + the projects.json format.

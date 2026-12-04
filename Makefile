@@ -1,4 +1,4 @@
-.PHONY: build go-build web-build run dev test test-integration e2e export-check vet web-check check clean
+.PHONY: build go-build web-build run dev test test-integration e2e export-tools export-check mariadb-check vet web-check check clean
 
 UI_DIST := internal/ui/dist
 
@@ -41,12 +41,20 @@ e2e: build
 
 # Validates the export golden files with the real tools, then recreates the
 # TypeORM, GORM and SQLAlchemy exports with their own tools (needs Docker, python3-venv).
-export-check:
-	cd tools/exportcheck && pnpm install --frozen-lockfile && pnpm check
+export-tools:
+	cd tools/exportcheck && pnpm install --frozen-lockfile
 	test -x tools/sqlacheck/.venv/bin/python || python3 -m venv tools/sqlacheck/.venv
 	tools/sqlacheck/.venv/bin/pip install -q -r tools/sqlacheck/requirements.txt
+
+export-check: export-tools
+	cd tools/exportcheck && pnpm check
 	go test -tags integration -count=1 -run TestConformance/Export \
 		./internal/db/postgres/ ./internal/db/mysql/ ./internal/db/sqlite/ -args -exportcheck
+
+# The MySQL suite, export round trips included, on MariaDB (MARIADB=mariadb:10.11 for another).
+MARIADB ?= mariadb:11.4
+mariadb-check: export-tools
+	NEXUSQL_TEST_MYSQL=$(MARIADB) go test -tags integration -count=1 ./internal/db/mysql/ -args -exportcheck
 
 vet:
 	go vet ./...

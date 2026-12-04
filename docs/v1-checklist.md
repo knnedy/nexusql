@@ -29,9 +29,9 @@ Fixes ship as patch releases (0.5.1), features as minor ones (0.6.0).
 - [x] **Run the suite on older versions** (2026-12-04, `NEXUSQL_TEST_POSTGRES=postgres:15-alpine`,
       `NEXUSQL_TEST_MYSQL=mysql:8.0` pick the image). PostgreSQL 14, 15, 16, 17 and 18 pass, export
       round trips included (VIRTUAL generated columns exist only from 18). MySQL 8.0 and 8.4 pass.
-- [ ] **MariaDB cannot open any database** (10.11 and 11.4): schema reading uses columns MariaDB
-      lacks or fills differently (`GENERATION_EXPRESSION` NULL, no `STATISTICS.EXPRESSION`), and it
-      has no JSON type or expression indexes. Support it, or say plainly that it is not supported.
+- [x] **MariaDB 10.11 and 11.4 supported** (0.6.0): the whole MySQL suite, export round trips
+      included, runs on both in CI (`make mariadb-check`). Known difference: the SQL console shows
+      a MariaDB JSON value as text, as the server sends it; the data grid shows it as JSON.
 - [ ] **Write down what is supported** in the README.
 
 ## No schema lost without saying so
