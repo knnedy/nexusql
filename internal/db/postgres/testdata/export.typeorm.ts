@@ -248,3 +248,13 @@ export class AOpenTitles {
   @ViewColumn({ name: 'post title' })
   post_title!: string | null;
 }
+
+// TypeORM cannot declare triggers; create them in a migration:
+// CREATE OR REPLACE FUNCTION public.trim_title()
+//  RETURNS trigger
+//  LANGUAGE plpgsql
+// AS $function$ BEGIN NEW.title := btrim(NEW.title); RETURN NEW; END $function$;
+//
+// CREATE TRIGGER posts_retrim BEFORE UPDATE OF title ON posts FOR EACH ROW EXECUTE FUNCTION trim_title();
+//
+// CREATE TRIGGER posts_trim BEFORE INSERT OR UPDATE ON posts FOR EACH ROW EXECUTE FUNCTION trim_title();

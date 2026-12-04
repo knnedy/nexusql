@@ -1517,3 +1517,9 @@ TRIGGERS (user OK'd plan 2026-12-04; branch feat/triggers). Plan: 1 read, 2 Stru
  DELIMITER // and //." (sqlscan.Split already keeps BEGIN..END whole). Export fixtures gained
  triggers (PG: one function, two triggers; MySQL compound; SQLite); SQL round trip compares them.
  dbtest declared() drops triggers for ORM wants. export/trigger_test.go for TableSQL.
+ Step 4 DONE: triggerNote (export/sql.go) appends "<comment> <Format> cannot declare triggers;
+ create them in a migration:" + the SQL export's trigger statements, line-commented, to Prisma,
+ DBML, Drizzle, TypeORM, GORM (//) and SQLAlchemy (#); Kysely and Mermaid untouched. Goldens for
+ all dialects + mariadb updated; export-check + mariadb-check green. README limits + v1 checklist
+ updated. TRIGGERS COMPLETE on feat/triggers (not merged/pushed). Possible later: GORM/SQLAlchemy
+ could run triggers for real, as they run views; triggers on views (INSTEAD OF) not read.

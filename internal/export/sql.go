@@ -344,6 +344,26 @@ func viewNote(m *Model, format string) string {
 	return b.String()
 }
 
+// triggerNote is a comment, in the format's syntax, holding the SQL for m's triggers and the
+// Postgres functions they run, which no ORM format declares; "" when there are none.
+func triggerNote(m *Model, comment, format string) string {
+	ts := sqlWriter{m: m, d: m.Dialect.SQL()}.triggers(m.Tables)
+	if len(ts) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "\n%s %s cannot declare triggers; create them in a migration:\n", comment, format)
+	for i, s := range ts {
+		if i > 0 {
+			b.WriteString(comment + "\n")
+		}
+		for line := range strings.Lines(s + "\n") {
+			b.WriteString(strings.TrimRight(comment+" "+line, " \r\n") + "\n")
+		}
+	}
+	return b.String()
+}
+
 // oneLine puts SQL on one line, for a line comment or a one-line string.
 func oneLine(s string) string {
 	return strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ").Replace(s)

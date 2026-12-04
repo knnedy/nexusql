@@ -226,3 +226,6 @@ export class AOpenTitles {
   @ViewColumn({ name: 'post title' })
   post_title!: string | null;
 }
+
+// TypeORM cannot declare triggers; create them in a migration:
+// CREATE TRIGGER posts_trim AFTER INSERT ON posts BEGIN UPDATE posts SET title = trim(title) WHERE id = NEW.id; END;

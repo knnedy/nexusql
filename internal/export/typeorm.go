@@ -65,7 +65,7 @@ func TypeORM(m *Model) string {
 	slices.SortFunc(list, func(a, b string) int {
 		return strings.Compare(strings.TrimPrefix(a, "type "), strings.TrimPrefix(b, "type "))
 	})
-	return fmt.Sprintf("import { %s } from 'typeorm';\n", strings.Join(list, ", ")) + body.String()
+	return fmt.Sprintf("import { %s } from 'typeorm';\n", strings.Join(list, ", ")) + body.String() + triggerNote(m, "//", "TypeORM")
 }
 
 type typeormTable struct {

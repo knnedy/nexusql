@@ -191,3 +191,7 @@ event.listen(Base.metadata, 'after_create', DDL('CREATE VIEW `b_open_posts` AS\n
 event.listen(Base.metadata, 'after_create', DDL('CREATE VIEW `a_open_titles` AS\nselect `b_open_posts`.`post title` AS `post title` from `b_open_posts`;'))
 event.listen(Base.metadata, 'before_drop', DDL('DROP VIEW IF EXISTS `a_open_titles`'))
 event.listen(Base.metadata, 'before_drop', DDL('DROP VIEW IF EXISTS `b_open_posts`'))
+
+# SQLAlchemy cannot declare triggers; create them in a migration:
+# -- The mysql command-line client needs this between DELIMITER // and //.
+# CREATE TRIGGER `posts_trim` BEFORE INSERT ON `posts` FOR EACH ROW BEGIN SET NEW.title = TRIM(NEW.title); SET NEW.score = COALESCE(NEW.score, 0); END;

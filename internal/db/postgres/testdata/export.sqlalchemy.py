@@ -198,3 +198,13 @@ event.listen(Base.metadata, 'after_create', DDL('CREATE VIEW "a_open_titles" AS\
 event.listen(Base.metadata, 'before_drop', DDL('DROP VIEW IF EXISTS "a_open_titles"'))
 event.listen(Base.metadata, 'before_drop', DDL('DROP MATERIALIZED VIEW IF EXISTS "c_open_counts"'))
 event.listen(Base.metadata, 'before_drop', DDL('DROP VIEW IF EXISTS "b_open_posts"'))
+
+# SQLAlchemy cannot declare triggers; create them in a migration:
+# CREATE OR REPLACE FUNCTION public.trim_title()
+#  RETURNS trigger
+#  LANGUAGE plpgsql
+# AS $function$ BEGIN NEW.title := btrim(NEW.title); RETURN NEW; END $function$;
+#
+# CREATE TRIGGER posts_retrim BEFORE UPDATE OF title ON posts FOR EACH ROW EXECUTE FUNCTION trim_title();
+#
+# CREATE TRIGGER posts_trim BEFORE INSERT OR UPDATE ON posts FOR EACH ROW EXECUTE FUNCTION trim_title();

@@ -238,3 +238,7 @@ export class AOpenTitles {
   @ViewColumn({ name: 'post title' })
   post_title!: string;
 }
+
+// TypeORM cannot declare triggers; create them in a migration:
+// -- The mysql command-line client needs this between DELIMITER // and //.
+// CREATE TRIGGER `posts_trim` BEFORE INSERT ON `posts` FOR EACH ROW BEGIN SET NEW.title = TRIM(NEW.title); SET NEW.score = COALESCE(NEW.score, 0); END;

@@ -40,7 +40,8 @@ Exports and Structure either keep a schema feature or say plainly that they leav
 
 - [x] Generated columns, views, materialized views, comments, MySQL `ON UPDATE`, collations,
       index shapes, CHECKs, composite keys in key order (0.4.3–0.5.1).
-- [ ] **Triggers** are not read, so every export drops them without a word.
+- [x] **Triggers** are read, shown in Structure and recreated by the SQL export; other formats keep
+      them as SQL comments (0.7.0). Triggers on views are not read.
 - [ ] **Sequences** other than a column's own (serial, identity) are not read.
 - [ ] **Keys into other schemas** are left out of relations; only one schema is shown.
 - [ ] **MySQL table-level charset and collation** are not kept (column ones are).

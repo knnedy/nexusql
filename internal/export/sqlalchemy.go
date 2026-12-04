@@ -38,7 +38,7 @@ func SQLAlchemy(m *Model) string {
 		}
 	}
 	s.views(&body)
-	return s.head() + body.String()
+	return s.head() + body.String() + triggerNote(m, "#", "SQLAlchemy")
 }
 
 // views has create_all create m's views after the tables, and drop_all drop them first; DDL

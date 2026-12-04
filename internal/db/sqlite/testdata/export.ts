@@ -103,3 +103,6 @@ export const b_open_posts = sqliteView('b_open_posts', {
 export const a_open_titles = sqliteView('a_open_titles', {
   post_title: text('post title'),
 }).as(sql`SELECT "post title" FROM b_open_posts`);
+
+// Drizzle cannot declare triggers; create them in a migration:
+// CREATE TRIGGER posts_trim AFTER INSERT ON posts BEGIN UPDATE posts SET title = trim(title) WHERE id = NEW.id; END;

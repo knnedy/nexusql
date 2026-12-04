@@ -118,3 +118,7 @@ export const b_open_posts = mysqlView('b_open_posts', {
 export const a_open_titles = mysqlView('a_open_titles', {
   post_title: varchar('post title', { length: 200 }).notNull(),
 }).as(sql`select \`b_open_posts\`.\`post title\` AS \`post title\` from \`b_open_posts\``);
+
+// Drizzle cannot declare triggers; create them in a migration:
+// -- The mysql command-line client needs this between DELIMITER // and //.
+// CREATE TRIGGER `posts_trim` BEFORE INSERT ON `posts` FOR EACH ROW BEGIN SET NEW.title = TRIM(NEW.title); SET NEW.score = COALESCE(NEW.score, 0); END;

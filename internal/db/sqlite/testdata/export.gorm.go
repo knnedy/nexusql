@@ -150,3 +150,6 @@ func CreateViews(db *gorm.DB) error {
 	}
 	return nil
 }
+
+// GORM cannot declare triggers; create them in a migration:
+// CREATE TRIGGER posts_trim AFTER INSERT ON posts BEGIN UPDATE posts SET title = trim(title) WHERE id = NEW.id; END;

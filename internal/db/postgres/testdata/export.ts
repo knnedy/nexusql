@@ -129,3 +129,13 @@ export const a_open_titles = pgView('a_open_titles', {
   post_title: varchar('post title', { length: 200 }),
 }).as(sql`SELECT "post title"
    FROM b_open_posts`);
+
+// Drizzle cannot declare triggers; create them in a migration:
+// CREATE OR REPLACE FUNCTION public.trim_title()
+//  RETURNS trigger
+//  LANGUAGE plpgsql
+// AS $function$ BEGIN NEW.title := btrim(NEW.title); RETURN NEW; END $function$;
+//
+// CREATE TRIGGER posts_retrim BEFORE UPDATE OF title ON posts FOR EACH ROW EXECUTE FUNCTION trim_title();
+//
+// CREATE TRIGGER posts_trim BEFORE INSERT OR UPDATE ON posts FOR EACH ROW EXECUTE FUNCTION trim_title();

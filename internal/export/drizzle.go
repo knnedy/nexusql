@@ -127,7 +127,7 @@ func Drizzle(m *Model) string {
 		fmt.Fprintf(&head, "\n// %s has no drizzle-orm builder.\nconst %s = customType<{ data: string }>({ dataType: () => %s });\n",
 			native, z.custom[native], db.JSString(native))
 	}
-	return head.String() + body.String()
+	return head.String() + body.String() + triggerNote(m, "//", "Drizzle")
 }
 
 // column returns f's builder call, with "%CUSTOM%" standing for a customType

@@ -122,8 +122,8 @@ The full test suite, exports recreated by their own tools included, runs on ever
 
 Known limits:
 
-- **Not read yet:** triggers; sequences other than a column's own (`serial`, identity); schemas other than `public` on PostgreSQL, and foreign keys into them; a MySQL table's own charset and collation (column ones are read). Exports leave these out.
-- Where an export format has no way to say something (an index shape, a CHECK, a view), the export keeps it as a comment, usually with the SQL to add it.
+- **Not read yet:** sequences other than a column's own (`serial`, identity); schemas other than `public` on PostgreSQL, and foreign keys into them; a MySQL table's own charset and collation (column ones are read). Exports leave these out.
+- Where an export format has no way to say something (an index shape, a CHECK, a view, a trigger), the export keeps it as a comment, usually with the SQL to add it. Triggers on views are not read.
 - A MySQL `CALL` whose procedure returns several result sets shows the first in the SQL console.
 - In the SQL console, a MariaDB JSON value shows as text; the data grid shows it as JSON.
 

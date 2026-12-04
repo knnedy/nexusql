@@ -35,3 +35,35 @@ func TestTableSQLEndsWithTriggers(t *testing.T) {
 		t.Fatalf("authors SQL has another table's triggers:\n%s", other)
 	}
 }
+
+// Formats that cannot declare triggers keep them, and their functions, as SQL in comments.
+func TestFormatsKeepTriggersAsComments(t *testing.T) {
+	ex, err := db.ExporterFor(db.ProviderKindPostgres)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := export.Build(&db.Schema{Tables: []db.Table{{Name: "books", PrimaryKey: []string{"id"},
+		Fields: []db.Field{{Name: "id", Type: db.FieldTypeInteger, NativeType: "integer", IsPrimaryKey: true}},
+		Triggers: []db.Trigger{{Name: "a", Timing: "BEFORE", Events: []string{"INSERT"},
+			SQL:      "CREATE TRIGGER a BEFORE INSERT ON books FOR EACH ROW EXECUTE FUNCTION touch()",
+			Function: "CREATE OR REPLACE FUNCTION public.touch()\n RETURNS trigger\nAS $f$ BEGIN RETURN NEW; END $f$"}},
+	}}}, ex)
+	for _, c := range []struct {
+		format, comment, out string
+	}{
+		{"Prisma", "//", export.Prisma(m)}, {"DBML", "//", export.DBML(m)}, {"Drizzle", "//", export.Drizzle(m)},
+		{"TypeORM", "//", export.TypeORM(m)}, {"GORM", "//", export.GORM(m)}, {"SQLAlchemy", "#", export.SQLAlchemy(m)},
+	} {
+		for _, want := range []string{
+			c.comment + " " + c.format + " cannot declare triggers; create them in a migration:",
+			c.comment + " CREATE OR REPLACE FUNCTION public.touch()",
+			c.comment + "  RETURNS trigger",
+			c.comment + " CREATE TRIGGER a BEFORE INSERT ON books FOR EACH ROW EXECUTE FUNCTION touch();",
+		} {
+			if !strings.Contains(c.out, want) {
+				t.Errorf("%s lacks %q in:\n%s", c.format, want, c.out)
+				break
+			}
+		}
+	}
+}
