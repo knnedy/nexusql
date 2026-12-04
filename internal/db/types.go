@@ -101,7 +101,7 @@ type Field struct {
 	// Collation is the column's collation when it is not its database's default; on MySQL it
 	// also names the character set.
 	Collation string `json:"collation,omitempty"`
-	// Sequence is the standalone sequence its nextval default draws from, not one of its own (Postgres).
+	// Sequence is the standalone sequence its nextval default draws from, not one of its own.
 	Sequence string `json:"sequence,omitempty"`
 }
 

@@ -238,6 +238,9 @@ export class AOpenTitles {
   post_title!: string;
 }
 
+// TypeORM cannot declare sequences; create them before the tables:
+// CREATE SEQUENCE `order_no` INCREMENT BY 5 MINVALUE 1 MAXVALUE 9223372036854775806 START WITH 1000 CACHE 10 NOCYCLE;
+
 // TypeORM cannot declare triggers; create them in a migration:
 // -- The mysql command-line client needs this between DELIMITER // and //.
 // CREATE TRIGGER `posts_trim` BEFORE INSERT ON `posts` FOR EACH ROW BEGIN SET NEW.title = TRIM(NEW.title); SET NEW.score = COALESCE(NEW.score, 0); END;

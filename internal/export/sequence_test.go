@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/knnedy/nexusql/internal/db"
+	_ "github.com/knnedy/nexusql/internal/db/mysql"
 	_ "github.com/knnedy/nexusql/internal/db/postgres"
 	"github.com/knnedy/nexusql/internal/export"
 )
@@ -57,5 +58,20 @@ func TestFormatsWithoutSequencesNoteThem(t *testing.T) {
 		if !strings.Contains(got, `CREATE SEQUENCE "invoice_no"`) || !strings.Contains(got, "cannot declare sequences") {
 			t.Errorf("%s does not note the sequences:\n%s", name, got)
 		}
+	}
+}
+
+// MariaDB spells "stops at its limit" NOCYCLE, and its sequences have no AS type.
+func TestMariaDBSequenceSpelling(t *testing.T) {
+	ex, err := db.ExporterFor(db.ProviderKindMySQL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := export.SQL(export.Build(&db.Schema{Sequences: []db.Sequence{
+		{Name: "order_no", Start: 1000, Increment: 5, Min: 1, Max: 9223372036854775806, Cache: 10},
+	}}, ex))
+	want := "CREATE SEQUENCE `order_no` INCREMENT BY 5 MINVALUE 1 MAXVALUE 9223372036854775806 START WITH 1000 CACHE 10 NOCYCLE;"
+	if !strings.Contains(got, want) {
+		t.Errorf("SQL lacks %s in:\n%s", want, got)
 	}
 }

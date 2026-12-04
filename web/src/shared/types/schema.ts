@@ -64,7 +64,7 @@ export interface Field {
   onUpdate?: string;
   /** The column's collation when not the default (Postgres, MySQL). */
   collation?: string;
-  /** The standalone sequence its default draws from (Postgres). */
+  /** The standalone sequence its default draws from (Postgres, MariaDB). */
   sequence?: string;
 }
 

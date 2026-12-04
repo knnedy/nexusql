@@ -192,6 +192,9 @@ event.listen(Base.metadata, 'after_create', DDL('CREATE VIEW `a_open_titles` AS\
 event.listen(Base.metadata, 'before_drop', DDL('DROP VIEW IF EXISTS `a_open_titles`'))
 event.listen(Base.metadata, 'before_drop', DDL('DROP VIEW IF EXISTS `b_open_posts`'))
 
+# SQLAlchemy cannot declare sequences; create them before the tables:
+# CREATE SEQUENCE `order_no` INCREMENT BY 5 MINVALUE 1 MAXVALUE 9223372036854775806 START WITH 1000 CACHE 10 NOCYCLE;
+
 # SQLAlchemy cannot declare triggers; create them in a migration:
 # -- The mysql command-line client needs this between DELIMITER // and //.
 # CREATE TRIGGER `posts_trim` BEFORE INSERT ON `posts` FOR EACH ROW BEGIN SET NEW.title = TRIM(NEW.title); SET NEW.score = COALESCE(NEW.score, 0); END;

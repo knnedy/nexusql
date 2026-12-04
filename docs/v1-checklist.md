@@ -43,10 +43,9 @@ Exports and Structure either keep a schema feature or say plainly that they leav
       index shapes, CHECKs, composite keys in key order (0.4.3–0.5.1).
 - [x] **Triggers** are read, shown in Structure and recreated by the SQL export; other formats keep
       them as SQL comments (0.7.0). Triggers on views are not read.
-- [x] **Sequences** (PostgreSQL): standalone ones are read and recreated by the SQL export
+- [x] **Sequences** (PostgreSQL, MariaDB): standalone ones are read and recreated by the SQL export
       before the tables; a column drawing from one keeps its default instead of becoming `serial`.
-      ORM formats list them as SQL comments.
-- [ ] **MariaDB sequences** are not read yet.
+      ORM formats list them as SQL comments. MariaDB sequences no longer show up as tables.
 - [ ] **Keys into other schemas** are left out of relations; only one schema is shown.
 - [x] **MySQL table-level collation** (which sets the charset) is read and recreated by the SQL
       export; a column taking it now reports it, so every format keeps it per column.

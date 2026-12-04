@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"net/url"
 	"strings"
 	"testing"
@@ -37,6 +38,14 @@ func TestConformance(t *testing.T) {
 			code VARCHAR(20) COLLATE utf8mb4_bin, plain VARCHAR(20))`},
 			Table:     []string{"CREATE TABLE ledger (id INT PRIMARY KEY, note VARCHAR(20)) COLLATE utf8mb4_bin"},
 			TableWant: "utf8mb4_bin"},
+		Sequences: dbtest.Sequences{Draws: maria("invoice_no"), Setup: maria([]string{
+			`CREATE SEQUENCE invoice_no START WITH 1000 INCREMENT BY 5 MINVALUE 10 MAXVALUE 99999 CACHE 3 CYCLE`,
+			`CREATE SEQUENCE ticket_no`,
+			"CREATE TABLE numbered (id INT AUTO_INCREMENT PRIMARY KEY, no INT DEFAULT nextval(`invoice_no`))",
+		}), Want: maria([]db.Sequence{
+			{Name: "invoice_no", Start: 1000, Increment: 5, Min: 10, Max: 99999, Cache: 3, Cycle: true},
+			{Name: "ticket_no", Start: 1, Increment: 1, Min: 1, Max: math.MaxInt64 - 1, Cache: 1000},
+		})},
 		OnUpdate: []string{`CREATE TABLE stamped (id INT PRIMARY KEY, made TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 			changed TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 			precise DATETIME(3) ON UPDATE CURRENT_TIMESTAMP(3))`},
@@ -157,6 +166,7 @@ func TestConformance(t *testing.T) {
 				`CREATE TABLE invites (id INT AUTO_INCREMENT PRIMARY KEY, email VARCHAR(255),
 					FOREIGN KEY (email) REFERENCES users (email) ON DELETE SET NULL)`,
 				"CREATE TABLE `order items` (id INT AUTO_INCREMENT PRIMARY KEY, `unit price` FLOAT, qty INT NOT NULL CHECK (qty > 0), note VARCHAR(20), tag VARCHAR(20) DEFAULT 'at :noon', `line total` FLOAT GENERATED ALWAYS AS (`unit price` * qty) STORED, label VARCHAR(30) GENERATED ALWAYS AS (concat('x', qty)) VIRTUAL, CONSTRAINT note_set CHECK (note <> 'it''s'), CONSTRAINT tag_set CHECK (tag <> ':x'))",
+				cmp.Or(maria("CREATE SEQUENCE order_no START WITH 1000 INCREMENT BY 5 CACHE 10"), "DO 0"), // MySQL has no sequences
 				`CREATE TABLE audit_log (at DATETIME, msg TEXT) COLLATE utf8mb4_bin`,
 				"CREATE VIEW b_open_posts AS SELECT id, title AS `post title`, status FROM posts WHERE status <> 'done' AND title NOT LIKE '%draft%'",
 				"CREATE VIEW a_open_titles AS SELECT `post title` FROM b_open_posts",

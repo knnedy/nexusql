@@ -1,6 +1,7 @@
 package export
 
 import (
+	"cmp"
 	"fmt"
 	"regexp"
 	"strings"
@@ -372,7 +373,7 @@ func (w sqlWriter) sequence(s db.Sequence) string {
 	if s.Type != "" {
 		as = " AS " + s.Type
 	}
-	cycle := " NO CYCLE"
+	cycle := " " + cmp.Or(w.d.NoCycle, "NO CYCLE")
 	if s.Cycle {
 		cycle = " CYCLE"
 	}

@@ -1565,3 +1565,9 @@ SEQUENCES step 1 (feat/sequences): Postgres standalone sequences (no pg_depend '
  replaced triggerNote). ORM round trips drop sequences (declared()). Fixture: order_no. Session was
  cut off mid-mutation-run once: HANDOFF got NUL bytes (stripped), source was intact; mutants rerun.
  Step 2 NEXT: MariaDB sequences.
+SEQUENCES step 2 (feat/sequences): MariaDB sequences were listed as TABLES (8 internal columns);
+ splitSequences takes them out, reads settings from each, and rewrites a default
+ (nextval(`db`.`seq`)) to (nextval(`seq`)) + Field.Sequence so it recreates in any database.
+ SQLDialect.NoCycle = "NOCYCLE" on MySQL (MariaDB refuses NO CYCLE). Fixture maria-only
+ (order_no via cmp.Or(maria(...), "DO 0")). MySQL, MariaDB 10.11/11.4, export-check green.
+ NOTE: zsh does not word-split $VAR; write mutation backups with explicit paths.
