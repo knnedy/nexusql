@@ -19,6 +19,21 @@ import (
 
 func TestConformance(t *testing.T) {
 	dbtest.Run(t, dbtest.Harness{
+		Triggers: dbtest.Triggers{
+			Tables: []string{`CREATE TABLE counted (id INTEGER PRIMARY KEY, n INTEGER, note TEXT)`,
+				`CREATE TABLE count_log (id SERIAL PRIMARY KEY, what TEXT)`},
+			Setup: []string{
+				`CREATE FUNCTION touch() RETURNS trigger LANGUAGE plpgsql AS $$
+				BEGIN NEW.note := 'touched'; RETURN NEW; END $$`,
+				`CREATE FUNCTION log_it() RETURNS trigger LANGUAGE plpgsql AS $$
+				BEGIN INSERT INTO count_log (what) VALUES (TG_OP); RETURN NULL; END $$`,
+				`CREATE TRIGGER counted_touch BEFORE UPDATE ON counted FOR EACH ROW EXECUTE FUNCTION touch()`,
+				`CREATE TRIGGER counted_log AFTER INSERT OR DELETE ON counted FOR EACH ROW EXECUTE FUNCTION log_it()`,
+			},
+			Want:     map[string]string{"counted_touch": "BEFORE UPDATE", "counted_log": "AFTER INSERT OR DELETE"},
+			Logged:   1,
+			Function: true,
+		},
 		Materialized: []string{
 			`CREATE TABLE books (id INTEGER PRIMARY KEY, title VARCHAR(80) NOT NULL, price INTEGER NOT NULL)`,
 			`CREATE MATERIALIZED VIEW top_books AS SELECT id, title FROM books WHERE price > 20`,

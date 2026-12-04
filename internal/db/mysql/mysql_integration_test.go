@@ -19,6 +19,19 @@ import (
 
 func TestConformance(t *testing.T) {
 	dbtest.Run(t, dbtest.Harness{
+		Triggers: dbtest.Triggers{
+			Tables: []string{`CREATE TABLE counted (id INT PRIMARY KEY, n INT, note TEXT)`,
+				`CREATE TABLE count_log (id INT AUTO_INCREMENT PRIMARY KEY, what TEXT)`},
+			Setup: []string{
+				`CREATE TRIGGER counted_touch BEFORE UPDATE ON counted FOR EACH ROW SET NEW.note = 'touched'`,
+				`CREATE TRIGGER counted_log AFTER INSERT ON counted FOR EACH ROW BEGIN
+					INSERT INTO count_log (what) VALUES ('added');
+					INSERT INTO count_log (what) VALUES (CONCAT('id ', NEW.id));
+				END`,
+			},
+			Want:   map[string]string{"counted_touch": "BEFORE UPDATE", "counted_log": "AFTER INSERT"},
+			Logged: 2,
+		},
 		RowStatements: []string{"CHECK TABLE users", "CHECKSUM TABLE users", "ANALYZE TABLE users", "OPTIMIZE TABLE users"},
 		Collation: dbtest.Collation{Want: "utf8mb4_bin", Setup: []string{`CREATE TABLE sorted (id INT PRIMARY KEY,
 			code VARCHAR(20) COLLATE utf8mb4_bin, plain VARCHAR(20)) DEFAULT CHARSET utf8mb4 COLLATE ` + cmp.Or(maria("utf8mb4_unicode_ci"), "utf8mb4_0900_ai_ci")}},

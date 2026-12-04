@@ -134,6 +134,18 @@ type Table struct {
 	Checks []Check `json:"checks,omitempty"`
 	// Ordered are the column pairs a CHECK (low < high) or (low <= high) keeps in order.
 	Ordered []Order `json:"ordered,omitempty"`
+	// Triggers run when the table's rows change, by name.
+	Triggers []Trigger `json:"triggers,omitempty"`
+}
+
+// Trigger runs SQL when rows of its table change.
+type Trigger struct {
+	Name   string   `json:"name"`
+	Timing string   `json:"timing"` // BEFORE, AFTER or INSTEAD OF
+	Events []string `json:"events"` // INSERT, UPDATE, DELETE, TRUNCATE (Postgres), in that order
+	SQL    string   `json:"sql"`    // the whole CREATE TRIGGER statement
+	// Function is the CREATE FUNCTION a Postgres trigger runs, which must exist before it.
+	Function string `json:"function,omitempty"`
 }
 
 // Check is a CHECK constraint; Name is "" when SQLite's is unnamed.

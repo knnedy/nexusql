@@ -52,6 +52,9 @@ func (p *provider) IntrospectSchema(ctx context.Context, schema string) (*db.Sch
 		relations = append(relations, rels...)
 	}
 
+	if err := p.introspectTriggers(ctx, tables); err != nil {
+		return nil, fmt.Errorf("introspect triggers: %w", err)
+	}
 	views, err := p.introspectViews(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("introspect views: %w", err)

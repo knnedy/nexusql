@@ -20,6 +20,20 @@ import (
 
 func TestConformance(t *testing.T) {
 	dbtest.Run(t, dbtest.Harness{
+		Triggers: dbtest.Triggers{
+			Tables: []string{`CREATE TABLE counted (id INTEGER PRIMARY KEY, n INTEGER, note TEXT)`,
+				`CREATE TABLE count_log (id INTEGER PRIMARY KEY, what TEXT)`},
+			Setup: []string{ // SQLite cannot assign NEW, so the update trigger runs after
+				`CREATE TRIGGER counted_touch AFTER UPDATE OF n ON counted BEGIN
+					UPDATE counted SET note = 'touched' WHERE id = NEW.id;
+				END`,
+				`CREATE TRIGGER "counted_log" AFTER INSERT ON counted BEGIN
+					INSERT INTO count_log (what) VALUES ('added');
+				END`,
+			},
+			Want:   map[string]string{"counted_touch": "AFTER UPDATE", "counted_log": "AFTER INSERT"},
+			Logged: 1,
+		},
 		Collation: dbtest.Collation{Want: "NOCASE", Setup: []string{`CREATE TABLE sorted (id INTEGER PRIMARY KEY,
 			code TEXT COLLATE NOCASE, plain TEXT COLLATE BINARY CHECK (plain COLLATE NOCASE <> 'x'), UNIQUE (plain COLLATE NOCASE))`}},
 		URI: func(t *testing.T) string { return dbtest.SQLiteFile(t, "test.db") },

@@ -1492,3 +1492,13 @@ MARIADB (user, 2026-12-04: "support mariadb"; branch feat/mariadb on top of test
 RELEASE v0.6.0 notes docs/releases/v0.6.0.md (MariaDB, projects.json format + Before you upgrade); CI green on 049b129 incl. both mariadb jobs.
 RELEASED v0.6.0 2026-12-04 (tag on 3466530; release + CI green). Released 0.5.1 updated itself to 0.6.0 in a scratch HOME and listed its old-format (bare list) projects.json. Branches feat/projects-format-version, test/db-versions, feat/mariadb, docs/v1-checklist, docs/v0.6.0 merged, kept.
 README Supported databases + known limits (2026-12-04): bold = CI every change (PG18, MySQL 8.4, MariaDB 10.11/11.4, SQLite); PG14-17 + MySQL 8.0 checked once for 0.6.0. v1 checklist ticked. NEXT candidate: triggers (not read; every export drops them).
+TRIGGERS (user OK'd plan 2026-12-04; branch feat/triggers). Plan: 1 read, 2 Structure section
+ (screenshots first), 3 SQL export recreates them (round trip), 4 other formats keep a comment.
+ Step 1 DONE: db.Table.Triggers []db.Trigger{Name, Timing, Events, SQL, Function}. PG
+ postgres/triggers.go: pg_trigger (not tgisinternal, tgparentid = 0, tables + partitioned),
+ tgtype bits -> timing/events, pg_get_triggerdef(oid, true), pg_get_functiondef unless pg_catalog.
+ MySQL/MariaDB mysql/triggers.go: information_schema.TRIGGERS, SQL rebuilt without DEFINER
+ (ORDER BY ... ACTION_ORDER). SQLite sqlite/triggers.go: sqlite_master sql + triggerShape (no
+ timing = BEFORE; view triggers left out). Conformance Triggers: reads timing/events, then
+ recreates each from its SQL (+ Function) in a fresh db and checks both fire (MySQL fixture has a
+ BEGIN...END body with two statements). Mutants killed. View triggers (INSTEAD OF) not read.
