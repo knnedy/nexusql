@@ -1549,3 +1549,4 @@ SECURE BY DEFAULT (feat/secure-by-default; user: "why not make it secure by defa
  interface IPs) kept in ~/.nexusql/tls (0600), remade when unreadable or within a day of expiry;
  no home dir -> in-memory cert. Banner prints "certificate SHA-256 ..."; token cookie Secure over
  TLS. Local mode without flags stays plain HTTP on loopback.
+v1 checklist: security review ticked, -tls-cert/-tls-key added to the frozen flags (docs/v1-security).

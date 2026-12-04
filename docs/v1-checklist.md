@@ -7,7 +7,8 @@ Fixes ship as patch releases (0.5.1), features as minor ones (0.6.0).
 ## A stable surface
 
 - [ ] **Command line frozen.** `nexusql`, `nexusql <file>`, `nexusql update`, `nexusql uninstall`
-      and the flags `-host -port -expose -sqlite-dir -query-timeout -keychain -browser -version`
+      and the flags `-host -port -expose -tls-cert -tls-key -sqlite-dir -query-timeout -keychain
+      -browser -version`
       keep their meaning in 1.x; a change needs a deprecation first.
 - [x] **`~/.nexusql/projects.json` has a format version** (`{"version": 1, "projects": [...]}`).
       0.x files (a bare list) still open; a file from a newer NexusQL is never overwritten.
@@ -49,6 +50,8 @@ Exports and Structure either keep a schema feature or say plainly that they leav
 
 ## Before tagging
 
-- [ ] A security review of `-expose` mode (access token, `-sqlite-dir`), the one way NexusQL is
-      reachable from another machine.
+- [x] **Security review** (2026-12-04): other sites cannot frame the studio; every request needs
+      a token, locally too (kept in `~/.nexusql/token`); `-expose` is HTTPS only, with the user's
+      certificate or a kept self-signed one; `-sqlite-dir` resolves links and the console refuses
+      ATTACH / VACUUM INTO whenever files are confined.
 - [ ] README: what 1.x promises (supported databases and known limits are written).
