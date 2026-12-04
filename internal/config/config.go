@@ -3,6 +3,7 @@ package config
 
 import (
 	"crypto/rand"
+	"crypto/tls"
 	"encoding/hex"
 	"fmt"
 	"net"
@@ -22,6 +23,8 @@ type Flags struct {
 	SQLiteDir string
 	// StateDir keeps the local access token between runs (~/.nexusql); "" makes one per run.
 	StateDir string
+	// TLSCert and TLSKey serve HTTPS with the user's certificate instead of a made one.
+	TLSCert, TLSKey string
 }
 
 // Config is the validated runtime configuration.
@@ -32,6 +35,9 @@ type Config struct {
 	Expose bool
 	Token  string // required on every request; none only in development
 	Files  db.Options
+	// TLS serves HTTPS; always set when exposed. Fingerprint identifies its certificate.
+	TLS         *tls.Config
+	Fingerprint string
 }
 
 // Load validates flags; binding beyond loopback requires Expose and yields a token.
@@ -82,6 +88,10 @@ func Load(f Flags) (Config, error) {
 	if err != nil {
 		return Config{}, fmt.Errorf("access token: %w", err)
 	}
+	if cfg.TLS, err = loadTLS(f); err != nil {
+		return Config{}, fmt.Errorf("https: %w", err)
+	}
+	cfg.Fingerprint = fingerprint(cfg.TLS)
 	return cfg, nil
 }
 
@@ -133,4 +143,13 @@ func IsLoopback(host string) bool {
 // Addr is the listen address.
 func (c Config) Addr() string {
 	return net.JoinHostPort(c.Host, c.Port)
+}
+
+// URL is path on this server, https when TLS is on.
+func (c Config) URL(path string) string {
+	scheme := "http"
+	if c.TLS != nil {
+		scheme = "https"
+	}
+	return scheme + "://" + c.Addr() + path
 }

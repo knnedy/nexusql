@@ -1544,3 +1544,8 @@ SECURE BY DEFAULT (feat/secure-by-default; user: "why not make it secure by defa
  dev unchanged). e2e writes a known token into its HOME and sends it as Bearer. Step 2 NEXT: -expose
  always HTTPS (user cert via -tls-cert/-tls-key, else a kept self-signed one in ~/.nexusql, print
  its SHA-256 fingerprint).
+ Step 2 DONE: -expose is HTTPS only (plain HTTP gets 400). -tls-cert/-tls-key use the user's cert
+ (also locally); else a self-signed ECDSA P-256 cert (825 days; localhost, hostname, loopback and
+ interface IPs) kept in ~/.nexusql/tls (0600), remade when unreadable or within a day of expiry;
+ no home dir -> in-memory cert. Banner prints "certificate SHA-256 ..."; token cookie Secure over
+ TLS. Local mode without flags stays plain HTTP on loopback.

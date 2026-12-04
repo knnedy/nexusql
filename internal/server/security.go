@@ -55,7 +55,7 @@ func authorized(w http.ResponseWriter, r *http.Request, o Options) bool {
 		}
 		http.SetCookie(w, &http.Cookie{
 			Name: tokenCookie, Value: token, Path: "/", MaxAge: cookieAge(o),
-			HttpOnly: true, SameSite: http.SameSiteStrictMode,
+			HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: o.TLS != nil,
 		})
 		q.Del("token")
 		u := *r.URL

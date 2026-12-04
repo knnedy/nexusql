@@ -65,6 +65,10 @@ func printBanner(cfg config.Config, link string) {
 	fmt.Printf("  %s   %s\n", version, tagline)
 	fmt.Printf("  %s  %s\n", label.Render("running at"), url)
 	fmt.Printf("  %s        %s\n", label.Render("mode"), modeStyled)
+	if cfg.Fingerprint != "" {
+		fmt.Printf("  %s %s\n", label.Render("certificate"), lipgloss.NewStyle().Foreground(textSecondary).
+			Render("SHA-256 "+cfg.Fingerprint))
+	}
 	if cfg.Expose {
 		warn := lipgloss.NewStyle().Bold(true).Foreground(coral)
 		fmt.Printf("  %s     %s\n", label.Render("exposed"),
@@ -93,7 +97,9 @@ func main() {
 
 	host := flag.String("host", "", "network interface to bind (default 127.0.0.1)")
 	port := flag.String("port", "", "TCP port for the web server (default 7080)")
-	expose := flag.Bool("expose", false, "allow a non-loopback -host; requires an access token")
+	expose := flag.Bool("expose", false, "allow a non-loopback -host; served over HTTPS with a new access token each run")
+	tlsCert := flag.String("tls-cert", "", "HTTPS certificate file (PEM); with -expose and no certificate, NexusQL makes one")
+	tlsKey := flag.String("tls-key", "", "private key file (PEM) for -tls-cert")
 	sqliteDir := flag.String("sqlite-dir", "", "only open SQLite files in this directory (needed for SQLite when exposed)")
 	queryTimeout := flag.Duration("query-timeout", studio.DefaultQueryTimeout, "longest a single database statement may run")
 	useKeychain := flag.Bool("keychain", true, "keep saved passwords in the OS keychain; false keeps them in projects.json")
@@ -127,7 +133,8 @@ func main() {
 		return
 	}
 
-	cfg, err := config.Load(config.Flags{Host: *host, Port: *port, Expose: *expose, SQLiteDir: *sqliteDir, StateDir: stateDir()})
+	cfg, err := config.Load(config.Flags{Host: *host, Port: *port, Expose: *expose, SQLiteDir: *sqliteDir, StateDir: stateDir(),
+		TLSCert: *tlsCert, TLSKey: *tlsKey})
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -146,6 +153,7 @@ func main() {
 		IsDev:        cfg.IsDev,
 		Token:        cfg.Token,
 		Expose:       cfg.Expose,
+		TLS:          cfg.TLS,
 		QueryTimeout: *queryTimeout,
 		Files:        cfg.Files,
 		SampleDir:    sampleDir(),
@@ -164,7 +172,7 @@ func main() {
 			os.Exit(1)
 		}
 	}
-	link := studioLink(cfg.Addr(), cfg.Token, open)
+	link := studioLink(cfg.URL("/"), cfg.Token, open)
 	printBanner(cfg, link)
 	if file != "" && *browser {
 		go openBrowser(cfg.Addr(), link)

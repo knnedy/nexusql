@@ -31,7 +31,7 @@ func isFileArg(arg string) bool {
 }
 
 // studioLink is the address to open, with the access token and the project to open, if any.
-func studioLink(addr, token, open string) string {
+func studioLink(base, token, open string) string {
 	var q []string
 	if token != "" {
 		q = append(q, "token="+url.QueryEscape(token))
@@ -39,7 +39,7 @@ func studioLink(addr, token, open string) string {
 	if open != "" {
 		q = append(q, "open="+url.QueryEscape(open))
 	}
-	link := "http://" + addr + "/"
+	link := base
 	if len(q) > 0 {
 		link += "?" + strings.Join(q, "&")
 	}

@@ -3,6 +3,7 @@ package server
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"net/http"
 	"time"
@@ -23,8 +24,9 @@ type Options struct {
 	Addr     string
 	IsDev    bool
 	Version  string
-	Token    string // required on every request; "" only in development
-	Expose   bool   // reachable from other machines: no Host check, and the token lasts one run
+	Token    string      // required on every request; "" only in development
+	Expose   bool        // reachable from other machines: no Host check, and the token lasts one run
+	TLS      *tls.Config // serve HTTPS only; nil serves plain HTTP
 	Session  *session.Store
 	Projects projects.Store
 	// QueryTimeout bounds each database statement; 0 uses studio's default.
@@ -65,6 +67,7 @@ func New(o Options) *Server {
 		// Room for a statement to hit its own timeout and still report it.
 		WriteTimeout: queryTimeout + 15*time.Second,
 		IdleTimeout:  60 * time.Second,
+		TLSConfig:    o.TLS,
 	}
 	return &Server{Server: srv, session: o.Session, studio: svc}
 }
@@ -72,7 +75,13 @@ func New(o Options) *Server {
 // Run serves until ctx is cancelled, then shuts down gracefully.
 func Run(ctx context.Context, srv *Server) error {
 	errc := make(chan error, 1)
-	go func() { errc <- srv.ListenAndServe() }()
+	go func() {
+		if srv.TLSConfig != nil {
+			errc <- srv.ListenAndServeTLS("", "") // the certificate is in TLSConfig
+			return
+		}
+		errc <- srv.ListenAndServe()
+	}()
 
 	select {
 	case err := <-errc:

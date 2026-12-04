@@ -28,13 +28,13 @@ func TestAWordIsAFileWhenItLooksLikeOne(t *testing.T) {
 }
 
 func TestTheOpenLinkKeepsTheToken(t *testing.T) {
-	for _, c := range []struct{ token, open, want string }{
-		{"", "", "http://127.0.0.1:7080/"},
-		{"", "p1", "http://127.0.0.1:7080/?open=p1"},
-		{"tk", "", "http://127.0.0.1:7080/?token=tk"},
-		{"tk", "p1", "http://127.0.0.1:7080/?token=tk&open=p1"},
+	for _, c := range []struct{ base, token, open, want string }{
+		{"http://127.0.0.1:7080/", "", "", "http://127.0.0.1:7080/"},
+		{"http://127.0.0.1:7080/", "", "p1", "http://127.0.0.1:7080/?open=p1"},
+		{"http://127.0.0.1:7080/", "tk", "", "http://127.0.0.1:7080/?token=tk"},
+		{"https://0.0.0.0:7080/", "tk", "p1", "https://0.0.0.0:7080/?token=tk&open=p1"},
 	} {
-		if got := studioLink("127.0.0.1:7080", c.token, c.open); got != c.want {
+		if got := studioLink(c.base, c.token, c.open); got != c.want {
 			t.Errorf("studioLink(%q, %q) = %q, want %q", c.token, c.open, got, c.want)
 		}
 	}
