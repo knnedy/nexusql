@@ -1525,3 +1525,15 @@ TRIGGERS (user OK'd plan 2026-12-04; branch feat/triggers). Plan: 1 read, 2 Stru
  could run triggers for real, as they run views; triggers on views (INSTEAD OF) not read.
 feat/triggers merged + pushed 2026-12-04 (fd5868a), CI green; not tagged (next release 0.7.0 when user asks). User's UI fixes come next as separate work.
 RELEASE v0.7.0 notes docs/releases/v0.7.0.md (triggers); user asked 2026-12-04.
+v0.7.0 released 2026-12-04 (953ca20). All merged branches deleted (user asked); only main. User: UI fixes later (separate). Next: v1 checklist, -expose security review.
+-EXPOSE SECURITY REVIEW (2026-12-04). Sound: 256-bit token per run, constant-time compare, ?token=
+ swapped for an HttpOnly SameSite=Strict cookie + 303; Host allowlist (DNS rebinding) without a
+ token; Origin check on writes; JSON bodies capped (MaxBytesReader); -sqlite-dir resolves symlinks
+ and the console refuses ATTACH / VACUUM INTO whenever files are confined (NoFiles or FileRoot).
+ FIXED on fix/security-headers: no anti-framing headers, so any site could frame the token-less
+ local studio and clickjack it; guard now sets X-Frame-Options DENY, CSP frame-ancestors 'none',
+ nosniff, Referrer-Policy no-referrer on every response (test covers refused ones too).
+ OPEN, user decisions: (1) -expose is plain HTTP: token and data cross the network unencrypted
+ (options: -tls-cert/-tls-key flags, or document SSH tunnel / reverse proxy). (2) local mode has
+ no token: another user on the same machine can reach 127.0.0.1 and use saved projects
+ (Jupyter-style always-on token would fix it, at a UX cost).

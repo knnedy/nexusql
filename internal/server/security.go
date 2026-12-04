@@ -17,11 +17,16 @@ var devOrigins = map[string]bool{
 	"http://127.0.0.1:3000": true,
 }
 
-// guard blocks DNS rebinding (Host), cross-site writes (Origin) and, when
-// exposed, any request without the access token.
+// guard blocks framing by other sites, DNS rebinding (Host), cross-site writes (Origin) and,
+// when exposed, any request without the access token.
 func guard(o Options) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			h := w.Header()
+			h.Set("X-Frame-Options", "DENY") // and frame-ancestors: no site may frame the studio
+			h.Set("Content-Security-Policy", "frame-ancestors 'none'")
+			h.Set("X-Content-Type-Options", "nosniff")
+			h.Set("Referrer-Policy", "no-referrer")
 			if o.Token == "" && !config.IsLoopback(hostname(r.Host)) {
 				http.Error(w, "forbidden host", http.StatusForbidden)
 				return

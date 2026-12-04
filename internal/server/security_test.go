@@ -129,3 +129,32 @@ func TestTokenRequiredWhenExposed(t *testing.T) {
 		}
 	})
 }
+
+// No other site may frame NexusQL (clickjacking: without a token, a framed studio runs what a
+// tricked click asks), sniff a response's type, or learn its URLs from links followed out.
+func TestEveryResponseForbidsFramingAndLeaks(t *testing.T) {
+	want := map[string]string{
+		"X-Frame-Options":         "DENY",
+		"Content-Security-Policy": "frame-ancestors 'none'",
+		"X-Content-Type-Options":  "nosniff",
+		"Referrer-Policy":         "no-referrer",
+	}
+	for _, c := range []struct {
+		opts    server.Options
+		target  string
+		headers map[string]string
+	}{
+		{server.Options{}, "/", nil},
+		{server.Options{}, "/api/health", nil},
+		{server.Options{}, "/api/health", map[string]string{"Host": "evil.com"}}, // refused, still covered
+		{server.Options{Token: token}, "/api/health", nil},                       // refused: no token
+		{server.Options{Token: token}, "/?token=" + token, nil},                  // the swap for a cookie
+	} {
+		w := do(handler(t, c.opts), "GET", c.target, c.headers)
+		for k, v := range want {
+			if got := w.Header().Get(k); got != v {
+				t.Errorf("%s (status %d): %s = %q, want %q", c.target, w.Code, k, got, v)
+			}
+		}
+	}
+}
