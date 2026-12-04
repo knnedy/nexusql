@@ -3,7 +3,7 @@
 [![Latest release](https://img.shields.io/github/v/release/knnedy/nexusql?label=release)](https://github.com/knnedy/nexusql/releases/latest)
 [![CI](https://github.com/knnedy/nexusql/actions/workflows/ci.yaml/badge.svg)](https://github.com/knnedy/nexusql/actions/workflows/ci.yaml)
 
-A local-first SQL data studio: see how your tables relate, browse and edit rows, run SQL, seed fake data and export the schema. Supports Postgres, MySQL and SQLite. No installation required: download and run a single binary.
+A local-first SQL data studio: see how your tables relate, browse and edit rows, run SQL, seed fake data and export the schema. Supports Postgres, MySQL, MariaDB and SQLite. No installation required: download and run a single binary.
 
 ![The Diagram view of a bookshop database, with the books table selected and its details open](docs/assets/preview-canvas.png)
 _Diagram: tables grouped around the ones they link to, with the selected table's relationships, columns and checks._
@@ -105,9 +105,27 @@ nexusql -version
 
 NexusQL listens on `127.0.0.1` only. Binding any other interface requires `-expose`, which also turns on an access token: open the printed URL once and the browser keeps it in a cookie. Anyone holding that URL gets full access to the connected database.
 
-On first launch, connect to a database with a connection URI (`postgres://`, `mysql://` or `sqlite://`). NexusQL reads the schema and opens the Diagram. Connections you have used are listed under Projects.
+On first launch, connect to a database with a connection URI (`postgres://`, `mysql://` or `sqlite://`; MariaDB uses `mysql://`). NexusQL reads the schema and opens the Diagram. Connections you have used are listed under Projects.
 
 MySQL URIs accept the options `tls` (`true`, `skip-verify`, `preferred`), `charset`, `collation`, `timeout`, `readTimeout` and `writeTimeout`, e.g. `mysql://user:pass@host:3306/app?tls=true`. Other options are refused. Percent-encode special characters in the password.
+
+### Supported databases
+
+The full test suite, exports recreated by their own tools included, runs on every change against the versions in bold; the others passed it for 0.6.0.
+
+| Database   | Versions                         |
+| ---------- | -------------------------------- |
+| PostgreSQL | 14, 15, 16, 17, **18**           |
+| MySQL      | 8.0, **8.4**                     |
+| MariaDB    | **10.11**, **11.4**              |
+| SQLite     | **any file SQLite 3 can open**   |
+
+Known limits:
+
+- **Not read yet:** triggers; sequences other than a column's own (`serial`, identity); schemas other than `public` on PostgreSQL, and foreign keys into them; a MySQL table's own charset and collation (column ones are read). Exports leave these out.
+- Where an export format has no way to say something (an index shape, a CHECK, a view), the export keeps it as a comment, usually with the SQL to add it.
+- A MySQL `CALL` whose procedure returns several result sets shows the first in the SQL console.
+- In the SQL console, a MariaDB JSON value shows as text; the data grid shows it as JSON.
 
 ---
 
@@ -177,6 +195,7 @@ make run       # build then run ./bin/nexusql
 make go-build  # Go only; embeds whatever is in internal/ui/dist
 make test      # go test ./...
 make test-integration  # Postgres/MySQL tests in Docker
+make mariadb-check     # the MySQL tests on MariaDB (MARIADB=mariadb:10.11 for another)
 make e2e       # browser tests against the built binary (Playwright)
 make export-check  # validate export golden files with the real Prisma/Drizzle/Kysely/TypeORM/GORM/SQLAlchemy/DBML/Mermaid tools
 make check     # everything CI runs (vet, test, Go build, web typecheck/lint/build)
@@ -188,6 +207,7 @@ Building and running NexusQL needs only Go, Node and pnpm. The checks behind som
 | Target | Also needs |
 | --- | --- |
 | `make test-integration` | Docker (Postgres and MySQL run in containers) |
+| `make mariadb-check` | Docker, and what `make export-check` needs |
 | `make e2e` | Playwright's Chromium (`pnpm exec playwright install chromium` in `web/`) |
 | `make export-check` | Docker; a C compiler for cgo (GORM's SQLite driver); Python 3 with `venv` (on Debian/Ubuntu: `sudo apt install python3-venv`). Its Node, Go and Python tools install into `tools/` on first run. |
 
@@ -224,7 +244,7 @@ By hand: delete the binary and `~/.nexusql`, and the entries named "NexusQL" in 
 
 | Layer        | Technology                                                                                               |
 | ------------ | -------------------------------------------------------------------------------------------------------- |
-| Backend      | Go, `chi/v5`, `pgx/v5`, provider interface for Postgres/MySQL/SQLite                                     |
+| Backend      | Go, `chi/v5`, `pgx/v5`, provider interface for Postgres/MySQL (and MariaDB)/SQLite                                     |
 | Frontend     | Next.js, TypeScript, Tailwind CSS, TanStack Query, TanStack Table, React Flow (`@xyflow/react`), Zustand |
 | Fake data    | [GoFakeIt](https://github.com/brianvoe/gofakeit)                                                         |
 | Distribution | Single binary via `go:embed`                                                                             |

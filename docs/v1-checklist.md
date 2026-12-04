@@ -32,7 +32,7 @@ Fixes ship as patch releases (0.5.1), features as minor ones (0.6.0).
 - [x] **MariaDB 10.11 and 11.4 supported** (0.6.0): the whole MySQL suite, export round trips
       included, runs on both in CI (`make mariadb-check`). Known difference: the SQL console shows
       a MariaDB JSON value as text, as the server sends it; the data grid shows it as JSON.
-- [ ] **Write down what is supported** in the README.
+- [x] **Write down what is supported** in the README (Supported databases).
 
 ## No schema lost without saying so
 
@@ -44,11 +44,10 @@ Exports and Structure either keep a schema feature or say plainly that they leav
 - [ ] **Sequences** other than a column's own (serial, identity) are not read.
 - [ ] **Keys into other schemas** are left out of relations; only one schema is shown.
 - [ ] **MySQL table-level charset and collation** are not kept (column ones are).
-- [x] A MySQL `CALL` shows only its first result set: a known limit (ADR 0010); say so in the
-      README.
+- [x] A MySQL `CALL` shows only its first result set: a known limit (ADR 0010), in the README.
 
 ## Before tagging
 
 - [ ] A security review of `-expose` mode (access token, `-sqlite-dir`), the one way NexusQL is
       reachable from another machine.
-- [ ] README: supported databases, known limits, and what 1.x promises.
+- [ ] README: what 1.x promises (supported databases and known limits are written).

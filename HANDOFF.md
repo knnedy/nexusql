@@ -1490,3 +1490,5 @@ MARIADB (user, 2026-12-04: "support mariadb"; branch feat/mariadb on top of test
  Passes locally on both. MARIADB SUPPORT COMPLETE on feat/mariadb (not merged/pushed; CI job
  unproven until pushed). Release notes for 0.6.0 must cover MariaDB + the projects.json format.
 RELEASE v0.6.0 notes docs/releases/v0.6.0.md (MariaDB, projects.json format + Before you upgrade); CI green on 049b129 incl. both mariadb jobs.
+RELEASED v0.6.0 2026-12-04 (tag on 3466530; release + CI green). Released 0.5.1 updated itself to 0.6.0 in a scratch HOME and listed its old-format (bare list) projects.json. Branches feat/projects-format-version, test/db-versions, feat/mariadb, docs/v1-checklist, docs/v0.6.0 merged, kept.
+README Supported databases + known limits (2026-12-04): bold = CI every change (PG18, MySQL 8.4, MariaDB 10.11/11.4, SQLite); PG14-17 + MySQL 8.0 checked once for 0.6.0. v1 checklist ticked. NEXT candidate: triggers (not read; every export drops them).
