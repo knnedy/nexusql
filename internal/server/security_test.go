@@ -196,3 +196,45 @@ func TestTokenCookieLifetime(t *testing.T) {
 		}
 	}
 }
+
+// A browser without the token gets a page saying where the link is; the API keeps a short error.
+func TestMissingTokenPage(t *testing.T) {
+	page := map[string]string{"Accept": "text/html,application/xhtml+xml"}
+	for _, c := range []struct {
+		name, target string
+		opts         server.Options
+		headers      map[string]string
+		html         bool
+		says         []string
+		never        []string
+	}{
+		{"local page", "/studio/", server.Options{Token: token}, page, true,
+			[]string{"printed", "~/.nexusql/token"}, nil},
+		{"exposed page", "/", server.Options{Token: token, Expose: true}, page, true,
+			[]string{"printed", "new link each time"}, []string{"~/.nexusql/token"}},
+		{"wrong token", "/?token=nope", server.Options{Token: token}, page, true,
+			[]string{"does not match"}, nil},
+		{"api", "/api/health", server.Options{Token: token}, page, false, nil, nil},
+		{"no Accept", "/", server.Options{Token: token}, nil, false, nil, nil},
+	} {
+		w := do(handler(t, c.opts), "GET", c.target, c.headers)
+		isHTML := strings.HasPrefix(w.Header().Get("Content-Type"), "text/html")
+		if w.Code != http.StatusUnauthorized || isHTML != c.html {
+			t.Errorf("%s: status %d type %q, want 401 html=%v", c.name, w.Code, w.Header().Get("Content-Type"), c.html)
+			continue
+		}
+		for _, s := range c.says {
+			if !strings.Contains(w.Body.String(), s) {
+				t.Errorf("%s: page lacks %q", c.name, s)
+			}
+		}
+		for _, s := range c.never {
+			if strings.Contains(w.Body.String(), s) {
+				t.Errorf("%s: page says %q", c.name, s)
+			}
+		}
+		if strings.Contains(w.Body.String(), token) {
+			t.Errorf("%s: page shows the token", c.name)
+		}
+	}
+}

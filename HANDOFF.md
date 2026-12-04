@@ -1550,3 +1550,4 @@ SECURE BY DEFAULT (feat/secure-by-default; user: "why not make it secure by defa
  no home dir -> in-memory cert. Banner prints "certificate SHA-256 ..."; token cookie Secure over
  TLS. Local mode without flags stays plain HTTP on loopback.
 v1 checklist: security review ticked, -tls-cert/-tls-key added to the frozen flags (docs/v1-security).
+TOKEN PAGE (feat/token-page): a browser GET without/with a wrong token gets an HTML 401 page (where the link is; local: ~/.nexusql/token; exposed: new link each run); API keeps plain text. Not merged yet.

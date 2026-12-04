@@ -50,6 +50,10 @@ func authorized(w http.ResponseWriter, r *http.Request, o Options) bool {
 	q := r.URL.Query()
 	if t := q.Get("token"); t != "" {
 		if !equal(t, token) {
+			if wantsPage(r) {
+				tokenPage(w, r, o, true)
+				return false
+			}
 			http.Error(w, "invalid access token", http.StatusUnauthorized)
 			return false
 		}
@@ -69,6 +73,10 @@ func authorized(w http.ResponseWriter, r *http.Request, o Options) bool {
 	}
 	if c, err := r.Cookie(tokenCookie); err == nil && equal(c.Value, token) {
 		return true
+	}
+	if wantsPage(r) {
+		tokenPage(w, r, o, false)
+		return false
 	}
 	http.Error(w, "access token required: open the URL printed by nexusql", http.StatusUnauthorized)
 	return false
