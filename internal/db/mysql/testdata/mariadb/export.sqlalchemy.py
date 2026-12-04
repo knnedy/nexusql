@@ -43,7 +43,7 @@ AuditLog = Table(
     'audit_log',
     Base.metadata,
     Column('at', mysql.DATETIME(), nullable=True),
-    Column('msg', TEXT(), nullable=True),
+    Column('msg', TEXT(collation='utf8mb4_bin'), nullable=True),
 )
 
 

@@ -18,7 +18,7 @@ const (
 
 type AuditLog struct {
 	At  *time.Time `gorm:"column:at;type:datetime"`
-	Msg *string    `gorm:"column:msg;type:text"`
+	Msg *string    `gorm:"column:msg;type:text COLLATE utf8mb4_bin"`
 }
 
 func (AuditLog) TableName() string { return "audit_log" }

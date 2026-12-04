@@ -15,7 +15,7 @@ enum posts_status {
 /// The table has no primary key or unique column, so Prisma Client cannot use it.
 model audit_log {
   at  DateTime? @db.DateTime(0)
-  msg String?   @db.Text
+  msg String?   @db.Text // COLLATE utf8mb4_bin in the database
 
   @@ignore
 }

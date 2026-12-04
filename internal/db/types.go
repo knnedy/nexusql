@@ -136,6 +136,8 @@ type Table struct {
 	Ordered []Order `json:"ordered,omitempty"`
 	// Triggers run when the table's rows change, by name.
 	Triggers []Trigger `json:"triggers,omitempty"`
+	// Collation is the table's default collation when not the database's (MySQL); "" otherwise.
+	Collation string `json:"collation,omitempty"`
 }
 
 // Trigger runs SQL when rows of its table change.

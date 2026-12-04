@@ -22,11 +22,20 @@ SELECT
     c.EXTRA,
     COALESCE(c.GENERATION_EXPRESSION, ''), -- NULL on MariaDB for a plain column
     c.COLUMN_COMMENT,
-    CASE WHEN c.COLLATION_NAME <> t.TABLE_COLLATION THEN c.COLLATION_NAME ELSE '' END
+    -- Against the database default, not the table's: a column taking a table's own collation has it.
+    CASE WHEN c.COLLATION_NAME <> s.DEFAULT_COLLATION_NAME THEN c.COLLATION_NAME ELSE '' END
 FROM information_schema.columns c
-JOIN information_schema.tables t ON t.TABLE_SCHEMA = c.TABLE_SCHEMA AND t.TABLE_NAME = c.TABLE_NAME
+JOIN information_schema.SCHEMATA s ON s.SCHEMA_NAME = c.TABLE_SCHEMA
 WHERE c.TABLE_SCHEMA = ?
 ORDER BY c.TABLE_NAME, c.ORDINAL_POSITION
+`
+
+// queryTableCollations lists tables whose default collation is not the database's.
+const queryTableCollations = `
+SELECT t.TABLE_NAME, t.TABLE_COLLATION
+FROM information_schema.TABLES t
+JOIN information_schema.SCHEMATA s ON s.SCHEMA_NAME = t.TABLE_SCHEMA
+WHERE t.TABLE_SCHEMA = ? AND t.TABLE_TYPE = 'BASE TABLE' AND t.TABLE_COLLATION <> s.DEFAULT_COLLATION_NAME
 `
 
 const queryForeignKeys = `
@@ -75,6 +84,9 @@ func (p *provider) IntrospectSchema(ctx context.Context, schema string) (*db.Sch
 	}
 	if err := p.introspectChecks(ctx, schema, tables); err != nil {
 		return nil, fmt.Errorf("introspect checks: %w", err)
+	}
+	if err := p.introspectTableCollations(ctx, schema, tables); err != nil {
+		return nil, fmt.Errorf("introspect table collations: %w", err)
 	}
 
 	return &db.Schema{
@@ -415,4 +427,28 @@ func defaultExpr(v, dataType, extra string) string {
 var numericTypes = map[string]bool{
 	"tinyint": true, "smallint": true, "mediumint": true, "int": true, "integer": true, "bigint": true,
 	"decimal": true, "numeric": true, "float": true, "double": true, "bit": true,
+}
+
+// introspectTableCollations sets each table's own default collation, where it has one.
+func (p *provider) introspectTableCollations(ctx context.Context, schema string, tables []db.Table) error {
+	rows, err := p.conn.QueryContext(ctx, queryTableCollations, schema)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	byName := make(map[string]string)
+	for rows.Next() {
+		var name, collation string
+		if err := rows.Scan(&name, &collation); err != nil {
+			return err
+		}
+		byName[name] = collation
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for i := range tables {
+		tables[i].Collation = byName[tables[i].Name]
+	}
+	return nil
 }

@@ -2,8 +2,8 @@
 
 CREATE TABLE `audit_log` (
   `at` datetime,
-  `msg` text
-);
+  `msg` text COLLATE utf8mb4_bin
+) COLLATE utf8mb4_bin;
 
 CREATE TABLE `categories` (
   `id` int AUTO_INCREMENT PRIMARY KEY,

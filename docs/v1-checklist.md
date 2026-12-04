@@ -45,7 +45,8 @@ Exports and Structure either keep a schema feature or say plainly that they leav
       them as SQL comments (0.7.0). Triggers on views are not read.
 - [ ] **Sequences** other than a column's own (serial, identity) are not read.
 - [ ] **Keys into other schemas** are left out of relations; only one schema is shown.
-- [ ] **MySQL table-level charset and collation** are not kept (column ones are).
+- [x] **MySQL table-level collation** (which sets the charset) is read and recreated by the SQL
+      export; a column taking it now reports it, so every format keeps it per column.
 - [x] A MySQL `CALL` shows only its first result set: a known limit (ADR 0010), in the README.
 
 ## Before tagging

@@ -1551,3 +1551,8 @@ SECURE BY DEFAULT (feat/secure-by-default; user: "why not make it secure by defa
  TLS. Local mode without flags stays plain HTTP on loopback.
 v1 checklist: security review ticked, -tls-cert/-tls-key added to the frozen flags (docs/v1-security).
 TOKEN PAGE (feat/token-page): a browser GET without/with a wrong token gets an HTML 401 page (where the link is; local: ~/.nexusql/token; exposed: new link each run); API keeps plain text. Not merged yet.
+MYSQL TABLE COLLATION (feat/token-page branch, second commit): column collations now compared to the
+ database default (SCHEMATA), not the table's, so a column inheriting a table's own collation reports
+ it (all formats lost it before); db.Table.Collation read when != database default, SQL export writes
+ ") COLLATE x;". ORM round trips ignore the table default (dbtest declared()). Fixture: audit_log
+ COLLATE utf8mb4_bin. MySQL, MariaDB 10.11/11.4, export-check green. Checklist ticked.

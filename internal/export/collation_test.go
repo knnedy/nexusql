@@ -55,3 +55,21 @@ func TestFormatsWithoutCollationsNoteThem(t *testing.T) {
 		}
 	}
 }
+
+// A table's own default collation is recreated, so columns added later take it too.
+func TestTableCollationIsRecreated(t *testing.T) {
+	ex, err := db.ExporterFor(db.ProviderKindMySQL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := export.Build(&db.Schema{Tables: []db.Table{{Name: "ledger", Collation: "utf8mb4_bin", Fields: []db.Field{
+		{Name: "note", Type: db.FieldTypeVarchar, NativeType: "varchar(20)", Nullable: true, Collation: "utf8mb4_bin"},
+	}}}}, ex)
+	want := "CREATE TABLE `ledger` (\n  `note` varchar(20) COLLATE utf8mb4_bin\n) COLLATE utf8mb4_bin;"
+	if got := export.SQL(m); !strings.Contains(got, want) {
+		t.Errorf("SQL lacks\n%s\nin:\n%s", want, got)
+	}
+	if got, _ := export.TableSQL(m, "ledger"); !strings.Contains(got, ") COLLATE utf8mb4_bin;") {
+		t.Errorf("TableSQL lacks the table collation:\n%s", got)
+	}
+}

@@ -80,6 +80,8 @@ export interface Table {
   checks?: Check[];
   /** Triggers on the table's rows, by name. */
   triggers?: Trigger[];
+  /** The table's own default collation, when not the database's (MySQL). */
+  collation?: string;
 }
 
 export interface Trigger {

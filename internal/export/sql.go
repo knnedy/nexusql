@@ -197,7 +197,11 @@ func (w sqlWriter) create(t *Table) string {
 			lines = append(lines, w.fk(r))
 		}
 	}
-	s := fmt.Sprintf("CREATE TABLE %s (\n  %s\n);", w.q(t.Name), strings.Join(lines, ",\n  "))
+	opts := ""
+	if t.Collation != "" {
+		opts = " COLLATE " + w.collation(t.Collation)
+	}
+	s := fmt.Sprintf("CREATE TABLE %s (\n  %s\n)%s;", w.q(t.Name), strings.Join(lines, ",\n  "), opts)
 	for _, f := range t.Fields {
 		if f.Comment != "" && !w.d.InlineComments {
 			s += fmt.Sprintf("\nCOMMENT ON COLUMN %s.%s IS %s;", w.q(t.Name), w.q(f.Name), w.str(f.Comment))

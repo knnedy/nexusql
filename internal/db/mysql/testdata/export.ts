@@ -9,7 +9,7 @@ const enum__todo___inType = customType<{ data: string }>({ dataType: () => 'enum
 
 export const audit_log = mysqlTable('audit_log', {
   at: datetime('at'),
-  msg: text('msg'),
+  msg: text('msg'), // COLLATE utf8mb4_bin in the database
 });
 
 export const categories = mysqlTable('categories', {

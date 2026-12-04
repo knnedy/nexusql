@@ -8,7 +8,7 @@ Enum posts_status {
 
 Table audit_log {
   at datetime
-  msg text
+  msg text [note: 'COLLATE utf8mb4_bin']
 }
 
 Table categories {

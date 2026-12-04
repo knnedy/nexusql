@@ -55,6 +55,7 @@ type Table struct {
 	Indexes        []Index
 	Checks         []db.Check
 	Triggers       []db.Trigger
+	Collation      string // the table's own default collation (MySQL), "" for the database's
 	identUsed      map[string]bool
 }
 
@@ -125,7 +126,7 @@ func Build(schema *db.Schema, dialect db.Exporter) *Model {
 				tb.DeclaredUnique = append(tb.DeclaredUnique, set)
 			}
 		}
-		tb.Checks, tb.Triggers = t.Checks, t.Triggers
+		tb.Checks, tb.Triggers, tb.Collation = t.Checks, t.Triggers, t.Collation
 		for _, ix := range t.Indexes {
 			if x, ok := tb.index(ix); ok {
 				tb.Indexes = append(tb.Indexes, x)
