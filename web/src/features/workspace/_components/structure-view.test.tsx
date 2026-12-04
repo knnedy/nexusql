@@ -91,3 +91,49 @@ it("shows a column's own collation under its type", () => {
   expect(within(row("code")).getByText("varchar(20)").parentElement).toHaveTextContent("varchar(20)COLLATE utf8mb4_bin");
   expect(row("label")).not.toHaveTextContent("COLLATE");
 });
+
+it("lists a table's triggers with when they fire, their SQL and the function they run", async () => {
+  const audited: Table = {
+    name: "books",
+    schema: "",
+    fields: [field("id", "INTEGER")],
+    triggers: [
+      { name: "books_log", timing: "AFTER", events: ["INSERT", "DELETE"], sql: "CREATE TRIGGER books_log AFTER INSERT OR DELETE ON books FOR EACH ROW EXECUTE FUNCTION log_it()", function: "CREATE OR REPLACE FUNCTION public.log_it()\n RETURNS trigger" },
+      { name: "books_touch", timing: "BEFORE", events: ["UPDATE"], sql: "CREATE TRIGGER books_touch BEFORE UPDATE ON books FOR EACH ROW EXECUTE FUNCTION touch()" },
+      { name: "books_x", timing: "AFTER", events: ["UPDATE"], sql: "CREATE TRIGGER books_x AFTER UPDATE ON books FOR EACH STATEMENT EXECUTE PROCEDURE audit.note('books')", function: "CREATE OR REPLACE FUNCTION audit.note()" },
+    ],
+  };
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ToastProvider>
+        <StructureView table="books" tables={[audited, tables[1]]} views={[]} relations={[]} onSelectTable={() => {}} onOpenData={() => {}} hrefFor={(t) => `?table=${t}`} />
+      </ToastProvider>
+    </QueryClientProvider>,
+  );
+  const triggers = screen.getByRole("region", { name: /Triggers/ });
+  const items = within(triggers).getAllByRole("listitem");
+  expect(items.map((li) => within(li).getByText(/^books_/).textContent)).toEqual(["books_log", "books_touch", "books_x"]);
+  expect(within(items[0]).getByText("AFTER INSERT OR DELETE")).toBeInTheDocument();
+  expect(items[0]).toHaveTextContent("EXECUTE FUNCTION log_it()");
+  expect(within(items[1]).getByText("BEFORE UPDATE")).toBeInTheDocument();
+  expect(within(items[1]).queryByText(summary(/^Runs /))).toBeNull();
+  await userEvent.setup().click(within(items[0]).getByText(summary("Runs log_it()")));
+  expect(items[0]).toHaveTextContent("RETURNS trigger");
+  expect(within(items[2]).getByText(summary("Runs audit.note()"))).toBeInTheDocument();
+});
+
+it("says when a table has no triggers", () => {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ToastProvider>
+        <StructureView table="authors" tables={tables} views={[]} relations={[]} onSelectTable={() => {}} onOpenData={() => {}} hrefFor={(t) => `?table=${t}`} />
+      </ToastProvider>
+    </QueryClientProvider>,
+  );
+  expect(within(screen.getByRole("region", { name: /Triggers/ })).getByText("No triggers.")).toBeInTheDocument();
+});
+
+/** Matches a <summary> by its whole text, which spans its function-name element. */
+function summary(text: string | RegExp) {
+  return (_: string, el: Element | null) => el?.tagName === "SUMMARY" && (typeof text === "string" ? el.textContent === text : text.test(el.textContent ?? ""));
+}

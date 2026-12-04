@@ -11,7 +11,7 @@ import { Menu, MenuContent, MenuItem } from "@/shared/ui/menu";
 import { useToast } from "@/shared/ui/toast";
 import { cx } from "@/shared/lib/cx";
 import { describeRows, formatRows } from "@/shared/lib/row-count";
-import type { Relation, RowCounts, Table, View } from "@/shared/types/schema";
+import type { Trigger, Relation, RowCounts, Table, View } from "@/shared/types/schema";
 import { viewReads } from "@/shared/lib/view-reads";
 import { Button } from "@/shared/ui/button";
 import { SqlCode } from "@/shared/ui/sql-code";
@@ -336,6 +336,11 @@ function TableStructure({ table, relations, onSelectTable, onOpenData, hrefFor }
         <KeyList keys={keys} empty="No keys, indexes or checks." />
       </section>
 
+      <section aria-labelledby="structure-triggers" className="mt-5">
+        <Heading title="Triggers" count={table.triggers?.length ?? 0} />
+        <TriggerList triggers={table.triggers ?? []} />
+      </section>
+
       <DdlBox table={table.name} title="CREATE statement" />
     </>
   );
@@ -356,6 +361,49 @@ function KeyList({ keys, empty }: { keys: KeyEntry[]; empty: string }) {
                 {k.detail}
                 {k.name && <span className="block font-sans text-fg-subtle">{k.name}</span>}
               </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Box>
+  );
+}
+
+/** The function a Postgres trigger runs, as its CREATE TRIGGER names it: log_it(), audit.note(). */
+function functionName(sql: string): string {
+  const m = /EXECUTE\s+(?:FUNCTION|PROCEDURE)\s+([^\s(]+)\s*\(/i.exec(sql);
+  return m ? `${m[1]}()` : "a function";
+}
+
+/** Each trigger: its name, when it fires, its CREATE TRIGGER and, on Postgres, the function it runs. */
+function TriggerList({ triggers }: { triggers: Trigger[] }) {
+  return (
+    <Box>
+      {triggers.length === 0 ? (
+        <p className="px-3 py-2.5 text-label text-fg-subtle">No triggers.</p>
+      ) : (
+        <ul>
+          {triggers.map((t) => (
+            <li key={t.name} className="border-t border-line px-3 py-2.5 first:border-t-0">
+              <p className="flex flex-wrap items-baseline gap-x-2.5">
+                <span translate="no" className="font-mono text-label font-medium text-fg">{t.name}</span>
+                <span className="font-mono text-caption font-semibold tracking-wide text-fg-subtle">
+                  {t.timing} {t.events.join(" OR ")}
+                </span>
+              </p>
+              <div translate="no" className="mt-1.5">
+                <SqlCode sql={t.sql} wrap className="rounded-control [&>pre]:px-3" />
+              </div>
+              {t.function && (
+                <details className="mt-1.5 text-label text-fg-muted">
+                  <summary className="cursor-pointer rounded-sm hover:text-fg focus-visible:outline-2 focus-visible:outline-accent">
+                    Runs <span translate="no" className="font-mono">{functionName(t.sql)}</span>
+                  </summary>
+                  <div translate="no" className="mt-1.5">
+                    <SqlCode sql={t.function} className="rounded-control [&>pre]:px-3" />
+                  </div>
+                </details>
+              )}
             </li>
           ))}
         </ul>

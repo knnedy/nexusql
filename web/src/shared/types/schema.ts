@@ -78,6 +78,20 @@ export interface Table {
   indexes?: Index[];
   /** CHECK constraints as the database prints them; name is "" for unnamed SQLite ones. */
   checks?: Check[];
+  /** Triggers on the table's rows, by name. */
+  triggers?: Trigger[];
+}
+
+export interface Trigger {
+  name: string;
+  /** BEFORE, AFTER or INSTEAD OF. */
+  timing: string;
+  /** INSERT, UPDATE, DELETE or TRUNCATE (Postgres), in that order. */
+  events: string[];
+  /** The whole CREATE TRIGGER statement. */
+  sql: string;
+  /** The CREATE FUNCTION a Postgres trigger runs. */
+  function?: string;
 }
 
 export interface Check {

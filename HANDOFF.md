@@ -1502,3 +1502,11 @@ TRIGGERS (user OK'd plan 2026-12-04; branch feat/triggers). Plan: 1 read, 2 Stru
  timing = BEFORE; view triggers left out). Conformance Triggers: reads timing/events, then
  recreates each from its SQL (+ Function) in a fresh db and checks both fire (MySQL fixture has a
  BEGIN...END body with two statements). Mutants killed. View triggers (INSTEAD OF) not read.
+ Step 2 DONE (Structure Triggers section; user approved 2026-12-04 with "Runs log_book_change()"):
+ TriggerList below "Keys, indexes and checks": name + "TIMING EV OR EV" caption, SqlCode of the
+ CREATE TRIGGER, Postgres function in a <details> "Runs <name()>" (functionName parses EXECUTE
+ FUNCTION|PROCEDURE from the trigger SQL); "No triggers." when none. web Table.triggers/Trigger.
+ Screenshot harness: scratch PG container nq-pg-shots on :55432 + bin/nexusql HOME=scratch :7520,
+ connect via /api/connect then open the project from / (studio needs the UI connect flow).
+ NEXT: step 3 SQL export recreates triggers (+ PG functions, deduped; MySQL BEGIN..END bodies
+ must survive sqlscan.Split); step 4 other formats keep them as comments.
