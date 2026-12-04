@@ -98,9 +98,11 @@ type Field struct {
 	// OnUpdate is what the database sets the column to on every update of its row (MySQL
 	// ON UPDATE), e.g. CURRENT_TIMESTAMP.
 	OnUpdate string `json:"onUpdate,omitempty"`
-	// Collation is the column's collation when it is not the default of its table (MySQL)
-	// or database (Postgres); on MySQL it also names the character set.
+	// Collation is the column's collation when it is not its database's default; on MySQL it
+	// also names the character set.
 	Collation string `json:"collation,omitempty"`
+	// Sequence is the standalone sequence its nextval default draws from, not one of its own (Postgres).
+	Sequence string `json:"sequence,omitempty"`
 }
 
 // Generated is a computed column's expression, as the database prints it, and whether it is
@@ -224,6 +226,20 @@ type Schema struct {
 	Relations []Relation `json:"relations"`
 	Enums     []EnumType `json:"enums"`
 	Views     []View     `json:"views,omitempty"`
+	// Sequences are the standalone ones, by name; a column's own (serial, identity) is not listed.
+	Sequences []Sequence `json:"sequences,omitempty"`
+}
+
+// Sequence hands out numbers; Type is its integer type where the database has one (Postgres).
+type Sequence struct {
+	Name      string `json:"name"`
+	Type      string `json:"type,omitempty"`
+	Start     int64  `json:"start"`
+	Increment int64  `json:"increment"`
+	Min       int64  `json:"min"`
+	Max       int64  `json:"max"`
+	Cache     int64  `json:"cache"`
+	Cycle     bool   `json:"cycle,omitempty"`
 }
 
 // View is a stored query; it has columns to read but no keys, and nothing writes to it.

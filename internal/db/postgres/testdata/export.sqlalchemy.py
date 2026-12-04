@@ -199,6 +199,9 @@ event.listen(Base.metadata, 'before_drop', DDL('DROP VIEW IF EXISTS "a_open_titl
 event.listen(Base.metadata, 'before_drop', DDL('DROP MATERIALIZED VIEW IF EXISTS "c_open_counts"'))
 event.listen(Base.metadata, 'before_drop', DDL('DROP VIEW IF EXISTS "b_open_posts"'))
 
+# SQLAlchemy cannot declare sequences; create them before the tables:
+# CREATE SEQUENCE "order_no" AS integer INCREMENT BY 5 MINVALUE 1 MAXVALUE 2147483647 START WITH 1000 CACHE 10 NO CYCLE;
+
 # SQLAlchemy cannot declare triggers; create them in a migration:
 # CREATE OR REPLACE FUNCTION public.trim_title()
 #  RETURNS trigger

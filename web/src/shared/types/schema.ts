@@ -64,6 +64,8 @@ export interface Field {
   onUpdate?: string;
   /** The column's collation when not the default (Postgres, MySQL). */
   collation?: string;
+  /** The standalone sequence its default draws from (Postgres). */
+  sequence?: string;
 }
 
 export interface Table {
@@ -158,4 +160,17 @@ export interface SchemaResponse {
   relations: Relation[];
   enums: EnumType[];
   views?: View[];
+  sequences?: Sequence[];
+}
+
+/** A standalone sequence; a column's own (serial, identity) is not listed. */
+export interface Sequence {
+  name: string;
+  type?: string;
+  start: number;
+  increment: number;
+  min: number;
+  max: number;
+  cache: number;
+  cycle?: boolean;
 }

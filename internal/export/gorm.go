@@ -72,7 +72,7 @@ func GORM(m *Model) string {
 	case 2:
 		head.WriteString("\nimport (\n\t" + imports[0] + "\n\n\t" + imports[1] + "\n)\n")
 	}
-	src := head.String() + body.String() + triggerNote(m, "//", "GORM")
+	src := head.String() + body.String() + sqlNotes(m, "//", "GORM")
 	if out, err := format.Source([]byte(src)); err == nil {
 		return string(out)
 	}

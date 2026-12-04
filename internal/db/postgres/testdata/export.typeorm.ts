@@ -249,6 +249,9 @@ export class AOpenTitles {
   post_title!: string | null;
 }
 
+// TypeORM cannot declare sequences; create them before the tables:
+// CREATE SEQUENCE "order_no" AS integer INCREMENT BY 5 MINVALUE 1 MAXVALUE 2147483647 START WITH 1000 CACHE 10 NO CYCLE;
+
 // TypeORM cannot declare triggers; create them in a migration:
 // CREATE OR REPLACE FUNCTION public.trim_title()
 //  RETURNS trigger

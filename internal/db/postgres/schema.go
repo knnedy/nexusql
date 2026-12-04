@@ -116,11 +116,17 @@ func (p *provider) IntrospectSchema(ctx context.Context, schema string) (*db.Sch
 		return nil, fmt.Errorf("introspect enums: %w", err)
 	}
 
+	sequences, err := p.introspectSequences(ctx, schema, tables)
+	if err != nil {
+		return nil, fmt.Errorf("introspect sequences: %w", err)
+	}
+
 	return &db.Schema{
 		Tables:    tables,
 		Relations: relations,
 		Enums:     enums,
 		Views:     views,
+		Sequences: sequences,
 	}, nil
 }
 

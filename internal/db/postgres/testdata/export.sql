@@ -2,6 +2,8 @@
 
 CREATE TYPE "task_status" AS ENUM ('todo', 'in progress', 'done');
 
+CREATE SEQUENCE "order_no" AS integer INCREMENT BY 5 MINVALUE 1 MAXVALUE 2147483647 START WITH 1000 CACHE 10 NO CYCLE;
+
 CREATE TABLE "audit_log" (
   "at" timestamp without time zone,
   "msg" text

@@ -46,6 +46,7 @@ type Harness struct {
 	// Collation exercises a column collation other than the default; none when not read.
 	Collation Collation
 	Triggers  Triggers
+	Sequences Sequences
 	// URI names a fresh, empty database for outside tools; Connect opens one.
 	URI     func(t *testing.T) string
 	Connect func(t *testing.T, uri string) db.Provider
@@ -78,6 +79,7 @@ func Run(t *testing.T, h Harness) {
 	t.Run("OnUpdate", func(t *testing.T) { testOnUpdate(t, h) })
 	t.Run("Collation", func(t *testing.T) { testCollation(t, h) })
 	t.Run("Triggers", func(t *testing.T) { testTriggers(t, h) })
+	t.Run("Sequences", func(t *testing.T) { testSequences(t, h) })
 }
 
 // setup opens a fresh database with the fixture schema and rows loaded.

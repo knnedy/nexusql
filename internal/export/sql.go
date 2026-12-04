@@ -21,6 +21,11 @@ func SQL(m *Model) string {
 			b.WriteString("\n")
 		}
 	}
+	for _, s := range m.Sequences {
+		b.WriteString("\n")
+		b.WriteString(w.sequence(s))
+		b.WriteString("\n")
+	}
 	for _, t := range m.Tables {
 		b.WriteString("\n")
 		b.WriteString(w.create(t))
@@ -350,13 +355,37 @@ func viewNote(m *Model, format string) string {
 
 // triggerNote is a comment, in the format's syntax, holding the SQL for m's triggers and the
 // Postgres functions they run, which no ORM format declares; "" when there are none.
-func triggerNote(m *Model, comment, format string) string {
-	ts := sqlWriter{m: m, d: m.Dialect.SQL()}.triggers(m.Tables)
+// sqlNotes ends a format that cannot declare sequences or triggers with their SQL as comments.
+func sqlNotes(m *Model, comment, format string) string {
+	w := sqlWriter{m: m, d: m.Dialect.SQL()}
+	var seqs []string
+	for _, s := range m.Sequences {
+		seqs = append(seqs, w.sequence(s))
+	}
+	return sqlNote(seqs, comment, format, "sequences; create them before the tables") +
+		sqlNote(w.triggers(m.Tables), comment, format, "triggers; create them in a migration")
+}
+
+// sequence is CREATE SEQUENCE with every setting, so the database's defaults cannot differ.
+func (w sqlWriter) sequence(s db.Sequence) string {
+	as := ""
+	if s.Type != "" {
+		as = " AS " + s.Type
+	}
+	cycle := " NO CYCLE"
+	if s.Cycle {
+		cycle = " CYCLE"
+	}
+	return fmt.Sprintf("CREATE SEQUENCE %s%s INCREMENT BY %d MINVALUE %d MAXVALUE %d START WITH %d CACHE %d%s;",
+		w.q(s.Name), as, s.Increment, s.Min, s.Max, s.Start, s.Cache, cycle)
+}
+
+func sqlNote(ts []string, comment, format, what string) string {
 	if len(ts) == 0 {
 		return ""
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "\n%s %s cannot declare triggers; create them in a migration:\n", comment, format)
+	fmt.Fprintf(&b, "\n%s %s cannot declare %s:\n", comment, format, what)
 	for i, s := range ts {
 		if i > 0 {
 			b.WriteString(comment + "\n")

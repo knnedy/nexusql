@@ -167,6 +167,9 @@ func CreateViews(db *gorm.DB) error {
 	return nil
 }
 
+// GORM cannot declare sequences; create them before the tables:
+// CREATE SEQUENCE "order_no" AS integer INCREMENT BY 5 MINVALUE 1 MAXVALUE 2147483647 START WITH 1000 CACHE 10 NO CYCLE;
+
 // GORM cannot declare triggers; create them in a migration:
 // CREATE OR REPLACE FUNCTION public.trim_title()
 //  RETURNS trigger
