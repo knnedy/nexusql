@@ -1571,3 +1571,4 @@ SEQUENCES step 2 (feat/sequences): MariaDB sequences were listed as TABLES (8 in
  SQLDialect.NoCycle = "NOCYCLE" on MySQL (MariaDB refuses NO CYCLE). Fixture maria-only
  (order_no via cmp.Or(maria(...), "DO 0")). MySQL, MariaDB 10.11/11.4, export-check green.
  NOTE: zsh does not word-split $VAR; write mutation backups with explicit paths.
+RELEASE v0.9.0 notes docs/releases/v0.9.0.md (sequences). Next: v0.10.0 = keys into other schemas (agree approach first), then v1.0.0.
