@@ -1489,3 +1489,4 @@ MARIADB (user, 2026-12-04: "support mariadb"; branch feat/mariadb on top of test
  NEXUSQL_TEST_MYSQL + -exportcheck on ./internal/db/mysql/); CI job "mariadb" matrix 10.11 + 11.4.
  Passes locally on both. MARIADB SUPPORT COMPLETE on feat/mariadb (not merged/pushed; CI job
  unproven until pushed). Release notes for 0.6.0 must cover MariaDB + the projects.json format.
+RELEASE v0.6.0 notes docs/releases/v0.6.0.md (MariaDB, projects.json format + Before you upgrade); CI green on 049b129 incl. both mariadb jobs.
