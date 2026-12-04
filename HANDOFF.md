@@ -1537,3 +1537,10 @@ v0.7.0 released 2026-12-04 (953ca20). All merged branches deleted (user asked); 
  (options: -tls-cert/-tls-key flags, or document SSH tunnel / reverse proxy). (2) local mode has
  no token: another user on the same machine can reach 127.0.0.1 and use saved projects
  (Jupyter-style always-on token would fix it, at a UX cost).
+SECURE BY DEFAULT (feat/secure-by-default; user: "why not make it secure by default"). Step 1 local
+ token: every run needs a token, kept in ~/.nexusql/token (0600, repaired if loose/garbage); local
+ cookie Max-Age 400 days so bookmarks survive restarts; -expose makes a fresh token per run, session
+ cookie; Host check now keyed on !Expose (not on token); NEXUSQL_ENV=development has no token (make
+ dev unchanged). e2e writes a known token into its HOME and sends it as Bearer. Step 2 NEXT: -expose
+ always HTTPS (user cert via -tls-cert/-tls-key, else a kept self-signed one in ~/.nexusql, print
+ its SHA-256 fingerprint).

@@ -23,7 +23,8 @@ type Options struct {
 	Addr     string
 	IsDev    bool
 	Version  string
-	Token    string // non-empty when exposed; required on every request
+	Token    string // required on every request; "" only in development
+	Expose   bool   // reachable from other machines: no Host check, and the token lasts one run
 	Session  *session.Store
 	Projects projects.Store
 	// QueryTimeout bounds each database statement; 0 uses studio's default.

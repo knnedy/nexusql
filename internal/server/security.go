@@ -27,11 +27,11 @@ func guard(o Options) func(http.Handler) http.Handler {
 			h.Set("Content-Security-Policy", "frame-ancestors 'none'")
 			h.Set("X-Content-Type-Options", "nosniff")
 			h.Set("Referrer-Policy", "no-referrer")
-			if o.Token == "" && !config.IsLoopback(hostname(r.Host)) {
+			if !o.Expose && !config.IsLoopback(hostname(r.Host)) {
 				http.Error(w, "forbidden host", http.StatusForbidden)
 				return
 			}
-			if o.Token != "" && !authorized(w, r, o.Token) {
+			if o.Token != "" && !authorized(w, r, o) {
 				return
 			}
 			if !originAllowed(r, o.IsDev) {
@@ -43,8 +43,10 @@ func guard(o Options) func(http.Handler) http.Handler {
 	}
 }
 
-// authorized checks the token; a ?token= link is swapped for a cookie and a redirect.
-func authorized(w http.ResponseWriter, r *http.Request, token string) bool {
+// authorized checks the token; a ?token= link is swapped for a cookie and a redirect. The local
+// token's cookie lasts as long as browsers allow, so bookmarks keep working across restarts.
+func authorized(w http.ResponseWriter, r *http.Request, o Options) bool {
+	token := o.Token
 	q := r.URL.Query()
 	if t := q.Get("token"); t != "" {
 		if !equal(t, token) {
@@ -52,7 +54,7 @@ func authorized(w http.ResponseWriter, r *http.Request, token string) bool {
 			return false
 		}
 		http.SetCookie(w, &http.Cookie{
-			Name: tokenCookie, Value: token, Path: "/",
+			Name: tokenCookie, Value: token, Path: "/", MaxAge: cookieAge(o),
 			HttpOnly: true, SameSite: http.SameSiteStrictMode,
 		})
 		q.Del("token")
@@ -86,6 +88,15 @@ func originAllowed(r *http.Request, isDev bool) bool {
 		return true
 	}
 	return isDev && devOrigins[origin]
+}
+
+// cookieAge is 400 days, browsers' limit, for the kept local token; an exposed one's cookie
+// ends with the browser session (0).
+func cookieAge(o Options) int {
+	if o.Expose {
+		return 0
+	}
+	return 400 * 24 * 60 * 60
 }
 
 func hostname(hostport string) string {

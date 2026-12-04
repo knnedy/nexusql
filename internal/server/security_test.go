@@ -87,7 +87,7 @@ func TestOriginCheckOnStateChangingRequests(t *testing.T) {
 }
 
 func TestTokenRequiredWhenExposed(t *testing.T) {
-	h := handler(t, server.Options{Token: token, Addr: "0.0.0.0:7080"})
+	h := handler(t, server.Options{Token: token, Expose: true, Addr: "0.0.0.0:7080"})
 	lan := map[string]string{"Host": "192.168.1.5:7080"}
 
 	t.Run("rejects requests without a token", func(t *testing.T) {
@@ -155,6 +155,44 @@ func TestEveryResponseForbidsFramingAndLeaks(t *testing.T) {
 			if got := w.Header().Get(k); got != v {
 				t.Errorf("%s (status %d): %s = %q, want %q", c.target, w.Code, k, got, v)
 			}
+		}
+	}
+}
+
+// Locally the token comes with the Host check, as without one: a rebound name is refused first.
+func TestLocalTokenKeepsTheHostCheck(t *testing.T) {
+	h := handler(t, server.Options{Token: token})
+	bearer := map[string]string{"Authorization": "Bearer " + token}
+	if got := do(h, "GET", "/api/health", bearer).Code; got != http.StatusOK {
+		t.Fatalf("loopback with token: status %d, want 200", got)
+	}
+	bearer["Host"] = "evil.com:7080"
+	if got := do(h, "GET", "/api/health", bearer).Code; got != http.StatusForbidden {
+		t.Fatalf("rebound host with token: status %d, want 403", got)
+	}
+	if got := do(h, "GET", "/api/health", nil).Code; got != http.StatusUnauthorized {
+		t.Fatalf("loopback without token: status %d, want 401", got)
+	}
+}
+
+// The local token's cookie outlives the browser session, so bookmarks keep working; an exposed
+// server's ends with it.
+func TestTokenCookieLifetime(t *testing.T) {
+	for _, c := range []struct {
+		opts   server.Options
+		maxAge int
+	}{
+		{server.Options{Token: token}, 400 * 24 * 60 * 60},
+		{server.Options{Token: token, Expose: true}, 0},
+	} {
+		headers := map[string]string{}
+		if c.opts.Expose {
+			headers["Host"] = "192.168.1.5:7080"
+		}
+		w := do(handler(t, c.opts), "GET", "/?token="+token, headers)
+		cookies := w.Result().Cookies()
+		if len(cookies) != 1 || cookies[0].MaxAge != c.maxAge || !cookies[0].HttpOnly {
+			t.Errorf("expose %v: cookies %+v, want one HttpOnly with MaxAge %d", c.opts.Expose, cookies, c.maxAge)
 		}
 	}
 }

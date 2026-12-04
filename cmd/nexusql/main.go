@@ -127,7 +127,7 @@ func main() {
 		return
 	}
 
-	cfg, err := config.Load(config.Flags{Host: *host, Port: *port, Expose: *expose, SQLiteDir: *sqliteDir})
+	cfg, err := config.Load(config.Flags{Host: *host, Port: *port, Expose: *expose, SQLiteDir: *sqliteDir, StateDir: stateDir()})
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -145,6 +145,7 @@ func main() {
 		Addr:         cfg.Addr(),
 		IsDev:        cfg.IsDev,
 		Token:        cfg.Token,
+		Expose:       cfg.Expose,
 		QueryTimeout: *queryTimeout,
 		Files:        cfg.Files,
 		SampleDir:    sampleDir(),
@@ -175,11 +176,19 @@ func main() {
 	fmt.Println("NexusQL stopped")
 }
 
-// sampleDir sits beside the saved projects; without a home folder there is no sample.
-func sampleDir() string {
+// stateDir holds saved projects, the sample and the local access token; "" without a home folder.
+func stateDir() string {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return ""
 	}
-	return filepath.Join(home, ".nexusql", "sample")
+	return filepath.Join(home, ".nexusql")
+}
+
+// sampleDir sits beside the saved projects; without a home folder there is no sample.
+func sampleDir() string {
+	if dir := stateDir(); dir != "" {
+		return filepath.Join(dir, "sample")
+	}
+	return ""
 }

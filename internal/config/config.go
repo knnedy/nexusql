@@ -8,6 +8,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/knnedy/nexusql/internal/db"
 )
@@ -19,6 +20,8 @@ type Flags struct {
 	Expose bool // explicit opt-in to bind a non-loopback interface
 	// SQLiteDir confines SQLite files to one directory; required to use them when exposed.
 	SQLiteDir string
+	// StateDir keeps the local access token between runs (~/.nexusql); "" makes one per run.
+	StateDir string
 }
 
 // Config is the validated runtime configuration.
@@ -27,7 +30,7 @@ type Config struct {
 	Port   string
 	IsDev  bool
 	Expose bool
-	Token  string // required on every request when Expose is set
+	Token  string // required on every request; none only in development
 	Files  db.Options
 }
 
@@ -66,14 +69,56 @@ func Load(f Flags) (Config, error) {
 		cfg.Files.NoFiles = true
 	}
 
-	if f.Expose {
-		buf := make([]byte, 32)
-		if _, err := rand.Read(buf); err != nil {
-			return Config{}, fmt.Errorf("generate access token: %w", err)
-		}
-		cfg.Token = hex.EncodeToString(buf)
+	var err error
+	switch {
+	case f.Expose: // new each run: a link shared once must not open it for good
+		cfg.Token, err = newToken()
+	case cfg.IsDev: // Next's dev server on :3000 calls the API
+	case f.StateDir != "":
+		cfg.Token, err = keptToken(filepath.Join(f.StateDir, "token"))
+	default:
+		cfg.Token, err = newToken()
+	}
+	if err != nil {
+		return Config{}, fmt.Errorf("access token: %w", err)
 	}
 	return cfg, nil
+}
+
+func newToken() (string, error) {
+	buf := make([]byte, 32)
+	if _, err := rand.Read(buf); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(buf), nil
+}
+
+// keptToken reads the local token at path, made private to its owner, or saves a new one there.
+// Another account on the machine can reach loopback, but not this file or the browser's cookie.
+func keptToken(path string) (string, error) {
+	if data, err := os.ReadFile(path); err == nil {
+		if t := strings.TrimSpace(string(data)); isToken(t) {
+			return t, os.Chmod(path, 0o600)
+		}
+	}
+	t, err := newToken()
+	if err != nil {
+		return "", err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return "", err
+	}
+	tmp := path + ".tmp"
+	_ = os.Remove(tmp) // WriteFile would keep an old file's looser mode
+	if err := os.WriteFile(tmp, []byte(t+"\n"), 0o600); err != nil {
+		return "", err
+	}
+	return t, os.Rename(tmp, path)
+}
+
+func isToken(s string) bool {
+	_, err := hex.DecodeString(s)
+	return len(s) == 64 && err == nil && strings.ToLower(s) == s
 }
 
 // IsLoopback reports whether host only accepts connections from this machine.

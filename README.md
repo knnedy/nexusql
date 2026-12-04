@@ -103,7 +103,7 @@ nexusql -host 0.0.0.0 -expose
 nexusql -version
 ```
 
-NexusQL listens on `127.0.0.1` only. Binding any other interface requires `-expose`, which also turns on an access token: open the printed URL once and the browser keeps it in a cookie. Anyone holding that URL gets full access to the connected database.
+NexusQL listens on `127.0.0.1` only, and every request needs an access token, so other accounts on the same computer can't use your saved connections. Open the URL `nexusql` prints once in each browser; the browser keeps the token in a cookie, and the token in `~/.nexusql/token` stays the same across restarts, so bookmarks keep working. Binding any other interface requires `-expose`, which makes a new token on every run. Anyone holding a token URL gets full access to the connected database.
 
 On first launch, connect to a database with a connection URI (`postgres://`, `mysql://` or `sqlite://`; MariaDB uses `mysql://`). NexusQL reads the schema and opens the Diagram. Connections you have used are listed under Projects.
 
