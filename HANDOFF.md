@@ -1556,3 +1556,4 @@ MYSQL TABLE COLLATION (feat/token-page branch, second commit): column collations
  it (all formats lost it before); db.Table.Collation read when != database default, SQL export writes
  ") COLLATE x;". ORM round trips ignore the table default (dbtest declared()). Fixture: audit_log
  COLLATE utf8mb4_bin. MySQL, MariaDB 10.11/11.4, export-check green. Checklist ticked.
+RELEASE v0.8.0 notes docs/releases/v0.8.0.md (secure by default + table collation).
