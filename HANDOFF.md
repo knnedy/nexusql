@@ -1523,3 +1523,5 @@ TRIGGERS (user OK'd plan 2026-12-04; branch feat/triggers). Plan: 1 read, 2 Stru
  all dialects + mariadb updated; export-check + mariadb-check green. README limits + v1 checklist
  updated. TRIGGERS COMPLETE on feat/triggers (not merged/pushed). Possible later: GORM/SQLAlchemy
  could run triggers for real, as they run views; triggers on views (INSTEAD OF) not read.
+feat/triggers merged + pushed 2026-12-04 (fd5868a), CI green; not tagged (next release 0.7.0 when user asks). User's UI fixes come next as separate work.
+RELEASE v0.7.0 notes docs/releases/v0.7.0.md (triggers); user asked 2026-12-04.
