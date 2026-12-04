@@ -3,12 +3,16 @@ package mysql
 import (
 	"context"
 	"database/sql"
+	"errors"
+	"fmt"
+
+	"github.com/go-sql-driver/mysql"
 
 	"github.com/knnedy/nexusql/internal/db"
 )
 
 const queryIndexes = `
-SELECT TABLE_NAME, INDEX_NAME, NON_UNIQUE, COLUMN_NAME, EXPRESSION, COALESCE(COLLATION, 'A')
+SELECT TABLE_NAME, INDEX_NAME, NON_UNIQUE, COLUMN_NAME, %s, COALESCE(COLLATION, 'A')
 FROM information_schema.STATISTICS
 WHERE TABLE_SCHEMA = ?
 ORDER BY TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX
@@ -17,7 +21,11 @@ ORDER BY TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX
 // introspectIndexes fills each table's primary key, plain unique column sets and other indexes,
 // in index name order. MySQL has no partial indexes, so Where stays empty.
 func (p *provider) introspectIndexes(ctx context.Context, schema string, tables []db.Table) error {
-	rows, err := p.conn.QueryContext(ctx, queryIndexes, schema)
+	rows, err := p.conn.QueryContext(ctx, fmt.Sprintf(queryIndexes, "EXPRESSION"), schema)
+	var me *mysql.MySQLError
+	if errors.As(err, &me) && me.Number == 1054 { // no EXPRESSION: MariaDB, MySQL before 8.0.13
+		rows, err = p.conn.QueryContext(ctx, fmt.Sprintf(queryIndexes, "NULL"), schema)
+	}
 	if err != nil {
 		return err
 	}

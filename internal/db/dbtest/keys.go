@@ -1,6 +1,7 @@
 package dbtest
 
 import (
+	"cmp"
 	"context"
 	"maps"
 	"slices"
@@ -21,6 +22,9 @@ type Keys struct {
 	Auto             map[string]bool
 	PK               map[string]bool // optional extra "table.column" primary-key expectations
 	NoPartialIndexes bool            // the database has no CREATE INDEX … WHERE (MySQL)
+	NoExprIndexes    bool            // nor indexes on expressions (MariaDB)
+	// DefaultAction is the action read for a key that names none; "" means NO ACTION.
+	DefaultAction db.RefAction
 	// Identity and Monotonic are optional "table.column" expectations for those fields.
 	Identity  map[string]db.Identity
 	Monotonic map[string]bool
@@ -85,6 +89,9 @@ func testKeys(t *testing.T, h Harness) {
 			`CREATE UNIQUE INDEX idx_u ON idx (b)`,
 			`CREATE INDEX idx_expr ON idx (c, (a + 1))`,
 		} {
+			if h.Keys.NoExprIndexes && strings.Contains(stmt, "idx_expr") {
+				stmt = `CREATE INDEX idx_expr ON idx (c)`
+			}
 			mustExec(t, p, stmt)
 		}
 		s, err := p.IntrospectSchema(context.Background(), p.DefaultSchema())
@@ -102,6 +109,9 @@ func testKeys(t *testing.T, h Harness) {
 	})
 
 	t.Run("indexes keep their sort order, expressions and WHERE", func(t *testing.T) {
+		if h.Keys.NoExprIndexes {
+			t.Skip("the database has no indexes on expressions")
+		}
 		stmts := []string{
 			`CREATE TABLE shp (id INTEGER PRIMARY KEY, email VARCHAR(100), a INTEGER, b INTEGER, gone INTEGER)`,
 			`CREATE INDEX shp_desc ON shp (a DESC, b)`,
@@ -176,7 +186,8 @@ func testKeys(t *testing.T, h Harness) {
 				got[r.SourceField] = string(r.OnDelete) + "/" + string(r.OnUpdate)
 			}
 		}
-		want := map[string]string{"c": "CASCADE/SET NULL", "d": "SET NULL/RESTRICT", "e": "NO ACTION/NO ACTION"}
+		none := cmp.Or(string(h.Keys.DefaultAction), "NO ACTION")
+		want := map[string]string{"c": "CASCADE/SET NULL", "d": "SET NULL/RESTRICT", "e": none + "/" + none}
 		if !maps.Equal(got, want) {
 			t.Fatalf("actions = %v, want %v", got, want)
 		}

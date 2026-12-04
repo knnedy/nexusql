@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/go-sql-driver/mysql"
@@ -13,7 +14,8 @@ import (
 )
 
 type provider struct {
-	conn *sql.DB
+	conn  *sql.DB
+	maria bool // MariaDB, whose catalog shows defaults as SQL
 }
 
 func init() {
@@ -55,7 +57,9 @@ func Connect(ctx context.Context, uri string) (db.Provider, error) {
 		return nil, &db.ConnectError{Reason: connectReason(err), Err: fmt.Errorf("database unreachable: %w", err)}
 	}
 
-	return &provider{conn: conn}, nil
+	var version string
+	_ = conn.QueryRowContext(ctx, "SELECT VERSION()").Scan(&version) // "11.4.2-MariaDB-…"
+	return &provider{conn: conn, maria: strings.Contains(strings.ToLower(version), "mariadb")}, nil
 }
 
 func (p *provider) Kind() db.ProviderKind {

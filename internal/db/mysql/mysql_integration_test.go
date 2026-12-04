@@ -170,6 +170,8 @@ func TestConformance(t *testing.T) {
 		},
 		Keys: dbtest.Keys{
 			NoPartialIndexes: true,
+			NoExprIndexes:    dbtest.MariaDB(),
+			DefaultAction:    maria(db.RefAction("RESTRICT")), // InnoDB treats the two alike
 			Setup: []string{
 				`CREATE TABLE parent (a INTEGER, b INTEGER, PRIMARY KEY (a, b))`,
 				`CREATE TABLE child (id INTEGER PRIMARY KEY, pa INTEGER, pb INTEGER,
@@ -294,4 +296,13 @@ func TestConnectNamesTheReason(t *testing.T) {
 			t.Errorf("%s: %v, want reason %q", c.want, err, c.want)
 		}
 	}
+}
+
+// maria is v on MariaDB, which reports some things differently, and zero on MySQL.
+func maria[T any](v T) T {
+	var zero T
+	if dbtest.MariaDB() {
+		return v
+	}
+	return zero
 }

@@ -1456,3 +1456,15 @@ DB VERSIONS (branch test/db-versions): dbtest/containers.go takes the image from
  then indexes query selects STATISTICS.EXPRESSION (absent); fixtures also use JSON (MariaDB
  LONGTEXT alias, values come back as strings) and expression indexes (unsupported). USER DECISION
  PENDING: support MariaDB or state it unsupported.
+MARIADB (user, 2026-12-04: "support mariadb"; branch feat/mariadb on top of test/db-versions).
+ Run: NEXUSQL_TEST_MYSQL=mariadb:11.4 go test -tags integration ./internal/db/mysql/ (also 10.11).
+ Step 1 DONE, reading the schema: provider.maria from SELECT VERSION(); columns COALESCE
+ GENERATION_EXPRESSION; indexes query retries without STATISTICS.EXPRESSION on error 1054
+ (MariaDB, MySQL < 8.0.13); MariaDB COLUMN_DEFAULT is SQL already (mariaDefault: 'NULL' = none,
+ quoted/number as is, current_timestamp() -> CURRENT_TIMESTAMP, else (expr)); ON UPDATE
+ normalised; nativeType drops int display widths (keeps tinyint(1), zerofill). dbtest Keys gains
+ NoExprIndexes + DefaultAction (MariaDB reports a key with no action as RESTRICT; same in InnoDB);
+ dbtest.MariaDB() from the image. Keys/Columns/OnUpdate pass on MariaDB; mutants killed.
+ NEXT: step 2 JSON (LONGTEXT + CHECK json_valid -> json) and Checks (length clauses read nil;
+ seeded datetime '...+00:00' rejected); step 3 Export (no expression index fixture; goldens);
+ step 4 CI job on mariadb.

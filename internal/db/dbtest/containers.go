@@ -124,3 +124,6 @@ func image(env, def string) string {
 	}
 	return def
 }
+
+// MariaDB reports whether the MySQL tests run on a MariaDB image, whose fixtures differ.
+func MariaDB() bool { return strings.Contains(image("NEXUSQL_TEST_MYSQL", "mysql:8.4"), "mariadb") }
