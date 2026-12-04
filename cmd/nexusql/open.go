@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"github.com/knnedy/nexusql/internal/config"
 	"net"
 	"net/url"
 	"os"
@@ -83,4 +84,17 @@ func openError(file string, err error) string {
 		msg += "\n  beside it: " + strings.Join(ce.Nearby, ", ")
 	}
 	return msg
+}
+
+// startupLinks returns the address to print and the one to open in the browser ("" opens none).
+// Locally the opened browser receives the token, so the printed address can stay plain.
+func startupLinks(cfg config.Config, open string, browser bool) (shown, opened string) {
+	full := studioLink(cfg.URL("/"), cfg.Token, open)
+	if !browser || open == "" && (cfg.Expose || cfg.IsDev) {
+		return full, ""
+	}
+	if cfg.Expose || cfg.Token == "" {
+		return full, full
+	}
+	return cfg.URL("/"), full
 }

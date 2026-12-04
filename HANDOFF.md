@@ -1557,3 +1557,4 @@ MYSQL TABLE COLLATION (feat/token-page branch, second commit): column collations
  ") COLLATE x;". ORM round trips ignore the table default (dbtest declared()). Fixture: audit_log
  COLLATE utf8mb4_bin. MySQL, MariaDB 10.11/11.4, export-check green. Checklist ticked.
 RELEASE v0.8.0 notes docs/releases/v0.8.0.md (secure by default + table collation).
+AUTO-OPEN (fix/auto-open, user found printed token link bad UX): local start opens the browser with the token, banner shows plain URL + 'opened in your browser'; -browser=false shows the token link; exposed/dev open only for a file; token page local copy points to ~/.nexusql/token. RELEASE v0.8.1.

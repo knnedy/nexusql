@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"github.com/knnedy/nexusql/internal/config"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -49,5 +50,33 @@ func TestAMissingFileNamesTheDatabasesBesideIt(t *testing.T) {
 	}
 	if got := openError("/data/x.db", errors.New("not a database")); got != "not a database" {
 		t.Fatalf("other errors: %q", got)
+	}
+}
+
+// Locally NexusQL hands the token to the browser it opens, and shows a plain address; the
+// token link is shown only when nobody else will carry it (no browser, or an exposed server).
+func TestStartupLinks(t *testing.T) {
+	local := config.Config{Host: "127.0.0.1", Port: "7080", Token: "tk"}
+	exposed := config.Config{Host: "0.0.0.0", Port: "7080", Token: "tk", Expose: true}
+	dev := config.Config{Host: "127.0.0.1", Port: "7080", IsDev: true}
+	for _, c := range []struct {
+		name          string
+		cfg           config.Config
+		open          string
+		browser       bool
+		shown, opened string
+	}{
+		{"local", local, "", true, "http://127.0.0.1:7080/", "http://127.0.0.1:7080/?token=tk"},
+		{"local file", local, "p1", true, "http://127.0.0.1:7080/", "http://127.0.0.1:7080/?token=tk&open=p1"},
+		{"no browser", local, "", false, "http://127.0.0.1:7080/?token=tk", ""},
+		{"exposed", exposed, "", true, "http://0.0.0.0:7080/?token=tk", ""},
+		{"exposed file", exposed, "p1", true, "http://0.0.0.0:7080/?token=tk&open=p1", "http://0.0.0.0:7080/?token=tk&open=p1"},
+		{"development", dev, "", true, "http://127.0.0.1:7080/", ""}, // air restarts it on every edit
+		{"development file", dev, "p1", true, "http://127.0.0.1:7080/?open=p1", "http://127.0.0.1:7080/?open=p1"},
+	} {
+		shown, opened := startupLinks(c.cfg, c.open, c.browser)
+		if shown != c.shown || opened != c.opened {
+			t.Errorf("%s: shown %q opened %q, want %q and %q", c.name, shown, opened, c.shown, c.opened)
+		}
 	}
 }

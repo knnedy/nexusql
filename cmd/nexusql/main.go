@@ -34,7 +34,7 @@ const wordmark = `
 ██║ ╚████║███████╗██╔╝ ██╗╚██████╔╝███████║╚██████╔╝███████╗
 ╚═╝  ╚═══╝╚══════╝╚═╝  ╚═╝ ╚═════╝ ╚══════╝ ╚══▀▀═╝ ╚══════╝`
 
-func printBanner(cfg config.Config, link string) {
+func printBanner(cfg config.Config, link string, opened bool) {
 	teal := lipgloss.Color("#5DCAA5")
 	coral := lipgloss.Color("#D85A30")
 	textPrimary := lipgloss.Color("#F0EFEA")
@@ -63,6 +63,9 @@ func printBanner(cfg config.Config, link string) {
 	fmt.Println(logo)
 	fmt.Println()
 	fmt.Printf("  %s   %s\n", version, tagline)
+	if opened {
+		url += label.Render("  opened in your browser")
+	}
 	fmt.Printf("  %s  %s\n", label.Render("running at"), url)
 	fmt.Printf("  %s        %s\n", label.Render("mode"), modeStyled)
 	if cfg.Fingerprint != "" {
@@ -103,7 +106,7 @@ func main() {
 	sqliteDir := flag.String("sqlite-dir", "", "only open SQLite files in this directory (needed for SQLite when exposed)")
 	queryTimeout := flag.Duration("query-timeout", studio.DefaultQueryTimeout, "longest a single database statement may run")
 	useKeychain := flag.Bool("keychain", true, "keep saved passwords in the OS keychain; false keeps them in projects.json")
-	browser := flag.Bool("browser", true, "open the browser on the file given to open")
+	browser := flag.Bool("browser", true, "open the browser when NexusQL starts (with -expose, only on a file given to open)")
 	showVersion := flag.Bool("version", false, "print version and exit")
 	flag.Usage = func() {
 		fmt.Fprint(flag.CommandLine.Output(), "Usage: nexusql [flags]   start the studio\n"+
@@ -172,10 +175,10 @@ func main() {
 			os.Exit(1)
 		}
 	}
-	link := studioLink(cfg.URL("/"), cfg.Token, open)
-	printBanner(cfg, link)
-	if file != "" && *browser {
-		go openBrowser(cfg.Addr(), link)
+	shown, opened := startupLinks(cfg, open, *browser)
+	printBanner(cfg, shown, opened != "")
+	if opened != "" {
+		go openBrowser(cfg.Addr(), opened)
 	}
 	if err := server.Run(ctx, srv); err != nil {
 		log.Fatalf("server error: %v", err)

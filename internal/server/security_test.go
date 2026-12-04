@@ -209,7 +209,7 @@ func TestMissingTokenPage(t *testing.T) {
 		never        []string
 	}{
 		{"local page", "/studio/", server.Options{Token: token}, page, true,
-			[]string{"printed", "~/.nexusql/token"}, nil},
+			[]string{"browser it opens", "~/.nexusql/token"}, []string{"printed"}},
 		{"exposed page", "/", server.Options{Token: token, Expose: true}, page, true,
 			[]string{"printed", "new link each time"}, []string{"~/.nexusql/token"}},
 		{"wrong token", "/?token=nope", server.Options{Token: token}, page, true,

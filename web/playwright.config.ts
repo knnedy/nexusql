@@ -26,7 +26,7 @@ export default defineConfig({
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
-    command: `../bin/nexusql -keychain=false -port ${port}`,
+    command: `../bin/nexusql -keychain=false -browser=false -port ${port}`,
     url: `http://127.0.0.1:${port}/api/health`,
     env: { HOME: home },
     reuseExistingServer: false,

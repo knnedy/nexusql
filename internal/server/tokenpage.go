@@ -59,12 +59,14 @@ code.url { white-space: normal; overflow-wrap: anywhere; }
 <body>
 <main>
 <p class="mark">NexusQL</p>
-{{if .Wrong}}<h1>This link’s token does not match</h1>{{else}}<h1>Open NexusQL from its link</h1>{{end}}
+{{if .Wrong}}<h1>This link’s token does not match</h1>{{else}}<h1>This browser doesn’t have NexusQL’s access token</h1>{{end}}
 <p>NexusQL only answers browsers that bring its access token, so nobody else can reach your databases.</p>
-<p>Open the link that <code>nexusql</code> printed in the terminal when it started. It looks like
+{{if .Expose}}<p>Open the link that <code>nexusql</code> printed in the terminal when it started. It looks like
 <code class="url">{{.Base}}?token=…</code>, and this browser remembers it after the first visit.</p>
-{{if .Expose}}<p>With <code>-expose</code>, NexusQL makes a new link each time it starts, so links from earlier runs stop working.</p>
-{{else}}<p>Closed the terminal? The token is also kept in <code>~/.nexusql/token</code> on this computer: add it to this address as <code>?token=</code> followed by the token.</p>
+<p>With <code>-expose</code>, NexusQL makes a new link each time it starts, so links from earlier runs stop working.</p>
+{{else}}<p>NexusQL gives the token to the browser it opens when it starts, and that browser keeps it.</p>
+<p>To use this browser too, add the token kept in <code>~/.nexusql/token</code> on this computer to this address:
+<code class="url">{{.Base}}?token=…</code></p>
 {{end}}</main>
 </body>
 </html>
