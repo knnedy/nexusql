@@ -81,11 +81,15 @@ func TestConformance(t *testing.T) {
 			},
 		},
 		Export: dbtest.Export{
+			Dir: maria("testdata/mariadb"),
 			// TypeORM refuses CHECKs on MySQL ("MySql does not support check constraints",
 			// enforced since 8.0.16) and creates booleans as tinyint without the (1).
 			// GORM trims quotes at either end of a string default, so such defaults go
 			// as expressions.
 			GORMLimits: func(want, _ *db.Schema) {
+				if dbtest.MariaDB() {
+					return // MariaDB shows such a default as the literal it is
+				}
 				v := `(_utf8mb4\'it\\\'s "new"\')`
 				dbtest.EachField(want, func(t *db.Table, f *db.Field) {
 					if t.Name == "posts" && f.Name == "title" {
@@ -124,7 +128,7 @@ func TestConformance(t *testing.T) {
 				`CREATE INDEX posts_title_idx ON posts (title)`,
 				`CREATE INDEX by_author ON posts (author_id, published_on)`,
 				`CREATE INDEX posts_recent ON posts (published_on DESC, id)`,
-				`CREATE UNIQUE INDEX posts_title_lower ON posts ((lower(title)))`,
+				cmp.Or(maria("DO 0"), `CREATE UNIQUE INDEX posts_title_lower ON posts ((lower(title)))`), // MariaDB: no expression indexes
 				`CREATE TABLE categories (id INT AUTO_INCREMENT PRIMARY KEY, parent_id INT, slug VARCHAR(40) COLLATE utf8mb4_bin NOT NULL,
 					FOREIGN KEY (parent_id) REFERENCES categories (id), UNIQUE (parent_id, slug))`,
 				`CREATE TABLE tags (code VARCHAR(20) PRIMARY KEY, label TEXT)`,

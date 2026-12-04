@@ -1,5 +1,5 @@
 // Compiles a TypeORM entities file and synchronizes it into the database at a
-// URI: node typeorm-sync.mjs <postgres|mysql|sqlite> <uri> <entities.ts>.
+// URI: node typeorm-sync.mjs <postgres|mysql|mariadb|sqlite> <uri> <entities.ts>.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -24,6 +24,7 @@ const entities = Object.values(mod).filter((v) => typeof v === "function");
 const options = {
   postgres: { type: "postgres", url: uri },
   mysql: { type: "mysql", url: uri },
+  mariadb: { type: "mariadb", url: uri },
   sqlite: { type: "sqljs", location: uri.replace(/^sqlite:\/\//, ""), autoSave: true },
 }[dialect];
 const ds = new DataSource({ ...options, entities, synchronize: true });

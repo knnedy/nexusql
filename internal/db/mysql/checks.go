@@ -78,7 +78,7 @@ func jsonColumn(t *db.Table, clause string) bool {
 	}
 	for i := range t.Fields {
 		if f := &t.Fields[i]; f.Name == m[1] && strings.EqualFold(f.NativeType, "longtext") {
-			f.Type, f.NativeType = db.FieldTypeJSON, "json"
+			f.Type, f.NativeType, f.Collation = db.FieldTypeJSON, "json", "" // JSON implies utf8mb4_bin
 			return true
 		}
 	}

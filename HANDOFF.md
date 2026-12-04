@@ -1477,3 +1477,11 @@ MARIADB (user, 2026-12-04: "support mariadb"; branch feat/mariadb on top of test
  (seeded timestamptz; MariaDB rejects offsets). FetchRows decodes JSON fields (jsonFields); the
  SQL console has no schema, so on MariaDB JSON shows as text there (Values.Console override).
  Collation fixture uses utf8mb4_unicode_ci on MariaDB. All but Export pass on 10.11 + 11.4.
+ Step 3 DONE (MariaDB exports): Export.Dir puts MariaDB goldens in mysql/testdata/mariadb (its
+ fixture swaps the expression index for DO 0). A MariaDB JSON column drops its utf8mb4_bin
+ collation (implied by JSON; SQLAlchemy refused JSON(collation=...)). TypeORM round trip uses
+ TypeORM's mariadb driver on MariaDB (typeorm-sync.mjs takes "mariadb"; its mysql driver writes
+ AS (...) STORED NULL, which MariaDB rejects). GORMLimits skip on MariaDB. Full suite incl.
+ -exportcheck passes on 10.11 + 11.4; make export-check green. check.mjs does not statically
+ validate testdata/mariadb (round trips cover it). dbtest image()/MariaDB() moved to untagged
+ images.go (export.go needs MariaDB() without the integration tag). NEXT: step 4 CI job.

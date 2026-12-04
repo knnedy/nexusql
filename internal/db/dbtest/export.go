@@ -1,6 +1,7 @@
 package dbtest
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"flag"
@@ -34,6 +35,7 @@ var (
 // compared with testdata/export.*, which tools/exportcheck validates.
 type Export struct {
 	Setup []string
+	Dir   string // golden files' folder; "" is testdata (MariaDB: testdata/mariadb)
 	// TypeORMLimits rewrites the schema into what TypeORM's synchronize can create
 	// on the dialect; each change must be a documented TypeORM limitation.
 	TypeORMLimits func(want, got *db.Schema)
@@ -123,16 +125,17 @@ func testExport(t *testing.T, h Harness) {
 		t.Fatal(err)
 	}
 	m := export.Build(schema, dialect)
-	golden(t, "testdata/export.prisma", export.Prisma(m))
-	golden(t, "testdata/export.ts", export.Drizzle(m))
-	golden(t, "testdata/export.kysely.ts", export.Kysely(m))
-	golden(t, "testdata/export.typeorm.ts", export.TypeORM(m))
-	golden(t, "testdata/export.gorm.go", export.GORM(m))
-	golden(t, "testdata/export.sqlalchemy.py", export.SQLAlchemy(m))
-	golden(t, "testdata/export.dbml", export.DBML(m))
-	golden(t, "testdata/export.mmd", export.Mermaid(m))
+	dir := cmp.Or(h.Export.Dir, "testdata")
+	golden(t, filepath.Join(dir, "export.prisma"), export.Prisma(m))
+	golden(t, filepath.Join(dir, "export.ts"), export.Drizzle(m))
+	golden(t, filepath.Join(dir, "export.kysely.ts"), export.Kysely(m))
+	golden(t, filepath.Join(dir, "export.typeorm.ts"), export.TypeORM(m))
+	golden(t, filepath.Join(dir, "export.gorm.go"), export.GORM(m))
+	golden(t, filepath.Join(dir, "export.sqlalchemy.py"), export.SQLAlchemy(m))
+	golden(t, filepath.Join(dir, "export.dbml"), export.DBML(m))
+	golden(t, filepath.Join(dir, "export.mmd"), export.Mermaid(m))
 	ddl := export.SQL(m)
-	golden(t, "testdata/export.sql", ddl)
+	golden(t, filepath.Join(dir, "export.sql"), ddl)
 
 	t.Run("the SQL export recreates the schema", func(t *testing.T) {
 		fresh := h.Open(t)
@@ -155,7 +158,11 @@ func testExport(t *testing.T, h Harness) {
 			t.Fatal(err)
 		}
 		uri := h.URI(t)
-		cmd := exec.Command("node", "../../../tools/exportcheck/typeorm-sync.mjs", string(p.Kind()), uri, src)
+		kind := string(p.Kind())
+		if MariaDB() {
+			kind = "mariadb" // TypeORM's own driver for it, as MariaDB users configure
+		}
+		cmd := exec.Command("node", "../../../tools/exportcheck/typeorm-sync.mjs", kind, uri, src)
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("typeorm-sync: %v\n%s", err, out)
 		}
