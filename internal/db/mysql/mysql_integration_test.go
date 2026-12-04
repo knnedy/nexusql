@@ -139,6 +139,7 @@ func TestConformance(t *testing.T) {
 					body BLOB, score DECIMAL(10,2) DEFAULT 1.50, ratio FLOAT, published_on DATE,
 					FOREIGN KEY (author_id) REFERENCES users (id), FOREIGN KEY (editor_id) REFERENCES users (id))`,
 				`CREATE INDEX posts_title_idx ON posts (title)`,
+				`CREATE TRIGGER posts_trim BEFORE INSERT ON posts FOR EACH ROW BEGIN SET NEW.title = TRIM(NEW.title); SET NEW.score = COALESCE(NEW.score, 0); END`,
 				`CREATE INDEX by_author ON posts (author_id, published_on)`,
 				`CREATE INDEX posts_recent ON posts (published_on DESC, id)`,
 				cmp.Or(maria("DO 0"), `CREATE UNIQUE INDEX posts_title_lower ON posts ((lower(title)))`), // MariaDB: no expression indexes

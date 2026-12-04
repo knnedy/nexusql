@@ -101,3 +101,6 @@ SELECT id, title AS "post title", status FROM posts WHERE status <> 'done' AND t
 
 CREATE VIEW "a_open_titles" AS
 SELECT "post title" FROM b_open_posts;
+
+
+CREATE TRIGGER posts_trim AFTER INSERT ON posts BEGIN UPDATE posts SET title = trim(title) WHERE id = NEW.id; END;

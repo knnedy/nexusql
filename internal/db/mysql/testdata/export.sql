@@ -107,3 +107,7 @@ select `posts`.`id` AS `id`,`posts`.`title` AS `post title`,`posts`.`status` AS 
 
 CREATE VIEW `a_open_titles` AS
 select `b_open_posts`.`post title` AS `post title` from `b_open_posts`;
+
+
+-- The mysql command-line client needs this between DELIMITER // and //.
+CREATE TRIGGER `posts_trim` BEFORE INSERT ON `posts` FOR EACH ROW BEGIN SET NEW.title = TRIM(NEW.title); SET NEW.score = COALESCE(NEW.score, 0); END;

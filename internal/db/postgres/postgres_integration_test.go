@@ -121,6 +121,9 @@ func TestConformance(t *testing.T) {
 					body BYTEA, score NUMERIC(10,2) DEFAULT 1.50, ratio REAL, published_on DATE, span INTERVAL)`,
 				"COMMENT ON COLUMN users.email IS 'Where receipts go; it''s unique.\nKept lower case, \\ trimmed.'",
 				`CREATE INDEX posts_title_idx ON posts (title)`,
+				`CREATE FUNCTION trim_title() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW.title := btrim(NEW.title); RETURN NEW; END $$`,
+				`CREATE TRIGGER posts_trim BEFORE INSERT OR UPDATE ON posts FOR EACH ROW EXECUTE FUNCTION trim_title()`,
+				`CREATE TRIGGER posts_retrim BEFORE UPDATE OF title ON posts FOR EACH ROW EXECUTE FUNCTION trim_title()`, // one function, two triggers
 				`CREATE INDEX by_author ON posts (author_id, published_on)`,
 				`CREATE INDEX posts_recent ON posts (published_on DESC, id)`,
 				`CREATE UNIQUE INDEX posts_title_lower ON posts ((lower(title)))`,

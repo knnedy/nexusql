@@ -120,6 +120,7 @@ func TestConformance(t *testing.T) {
 					status TEXT NOT NULL DEFAULT 'todo' CHECK (status IN ('todo', 'in progress', 'done')),
 					body BLOB, score DECIMAL(10,2) DEFAULT 1.50, ratio REAL, stamp TEXT DEFAULT (datetime('now')))`,
 				`CREATE INDEX posts_title_idx ON posts (title)`,
+				`CREATE TRIGGER posts_trim AFTER INSERT ON posts BEGIN UPDATE posts SET title = trim(title) WHERE id = NEW.id; END`,
 				`CREATE INDEX by_author ON posts (author_id, stamp)`,
 				`CREATE INDEX posts_recent ON posts (stamp DESC, id)`,
 				`CREATE UNIQUE INDEX posts_title_lower ON posts ((lower(title)))`,

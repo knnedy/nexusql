@@ -1510,3 +1510,10 @@ TRIGGERS (user OK'd plan 2026-12-04; branch feat/triggers). Plan: 1 read, 2 Stru
  connect via /api/connect then open the project from / (studio needs the UI connect flow).
  NEXT: step 3 SQL export recreates triggers (+ PG functions, deduped; MySQL BEGIN..END bodies
  must survive sqlscan.Split); step 4 other formats keep them as comments.
+ Step 3 DONE (SQL export): export.Table.Triggers; SQL() ends with triggers after views
+ (sqlWriter.triggers: each PG function once, before its first trigger; statement() ends each in
+ one ';'). TableSQL (Structure CREATE statement box) adds the table's triggers. MySQL dialect
+ TriggerDelimiter: a compound trigger gets "-- The mysql command-line client needs this between
+ DELIMITER // and //." (sqlscan.Split already keeps BEGIN..END whole). Export fixtures gained
+ triggers (PG: one function, two triggers; MySQL compound; SQLite); SQL round trip compares them.
+ dbtest declared() drops triggers for ORM wants. export/trigger_test.go for TableSQL.

@@ -52,6 +52,9 @@ type SQLDialect struct {
 	InlineComments bool
 	// BackslashEscapes: a backslash in a string literal escapes the next character.
 	BackslashEscapes bool
+	// TriggerDelimiter: the dialect's command-line client needs DELIMITER around a trigger
+	// whose body holds semicolons (mysql); drivers and other tools run it as is.
+	TriggerDelimiter bool
 	// FoldsNames: an unquoted name is folded to lower case (Postgres), so others need quotes.
 	FoldsNames bool
 	// VirtualOnlyByDefault: VIRTUAL is the default for GENERATED (Postgres 18), and TypeORM and

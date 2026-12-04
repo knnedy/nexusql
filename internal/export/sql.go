@@ -8,8 +8,8 @@ import (
 	"github.com/knnedy/nexusql/internal/db"
 )
 
-// SQL renders m as a DDL script for its own dialect: enum types, tables with
-// keys, unique sets and checks, indexes, then foreign keys.
+// SQL renders m as a DDL script for its own dialect: enum types, tables with keys, unique sets
+// and checks, indexes, foreign keys, views, then triggers, which may use any of them.
 func SQL(m *Model) string {
 	w := sqlWriter{m: m, d: m.Dialect.SQL()}
 	var b strings.Builder
@@ -44,15 +44,48 @@ func SQL(m *Model) string {
 	for _, v := range m.Views {
 		b.WriteString("\n" + ViewSQL(m, v) + "\n")
 	}
+	if ts := w.triggers(m.Tables); len(ts) > 0 {
+		b.WriteString("\n")
+		for _, s := range ts {
+			b.WriteString("\n" + s + "\n")
+		}
+	}
 	return strings.TrimRight(b.String(), "\n") + "\n"
 }
 
-// TableSQL renders one table's CREATE TABLE, indexes and foreign keys, or a view's CREATE VIEW.
+// triggers are the CREATE TRIGGERs of ts, each Postgres function once, before its first trigger.
+func (w sqlWriter) triggers(ts []*Table) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, t := range ts {
+		for _, tr := range t.Triggers {
+			if tr.Function != "" && !seen[tr.Function] {
+				seen[tr.Function] = true
+				out = append(out, statement(tr.Function))
+			}
+			s := statement(tr.SQL)
+			if w.d.TriggerDelimiter && strings.Contains(strings.TrimSuffix(s, ";"), ";") {
+				s = "-- The mysql command-line client needs this between DELIMITER // and //.\n" + s
+			}
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// statement is sql ending in one semicolon.
+func statement(sql string) string {
+	return strings.TrimRight(strings.TrimSpace(sql), ";") + ";"
+}
+
+// TableSQL renders one table's CREATE TABLE, indexes, foreign keys and triggers, or a view's CREATE VIEW.
 func TableSQL(m *Model, name string) (string, bool) {
 	w := sqlWriter{m: m, d: m.Dialect.SQL()}
 	for _, t := range m.Tables {
 		if t.Name == name {
-			return strings.Join(append([]string{w.create(t)}, append(w.indexes(t), w.foreignKeys(t)...)...), "\n") + "\n", true
+			parts := append([]string{w.create(t)}, w.indexes(t)...)
+			parts = append(append(parts, w.foreignKeys(t)...), w.triggers([]*Table{t})...)
+			return strings.Join(parts, "\n") + "\n", true
 		}
 	}
 	for _, v := range m.Views {

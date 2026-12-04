@@ -54,6 +54,7 @@ type Table struct {
 	DeclaredUnique [][]*Field
 	Indexes        []Index
 	Checks         []db.Check
+	Triggers       []db.Trigger
 	identUsed      map[string]bool
 }
 
@@ -124,7 +125,7 @@ func Build(schema *db.Schema, dialect db.Exporter) *Model {
 				tb.DeclaredUnique = append(tb.DeclaredUnique, set)
 			}
 		}
-		tb.Checks = t.Checks
+		tb.Checks, tb.Triggers = t.Checks, t.Triggers
 		for _, ix := range t.Indexes {
 			if x, ok := tb.index(ix); ok {
 				tb.Indexes = append(tb.Indexes, x)

@@ -80,9 +80,10 @@ func columnOrderKeys(s *db.Schema) *db.Schema {
 	return s
 }
 
-// declared drops from s the indexes a format leaves as a comment (keep is false).
+// declared drops from s what an ORM format leaves as a comment: triggers, and indexes keep refuses.
 func declared(s *db.Schema, keep func(db.Index) bool) *db.Schema {
 	for i := range s.Tables {
+		s.Tables[i].Triggers = nil
 		s.Tables[i].Indexes = slices.DeleteFunc(s.Tables[i].Indexes, func(ix db.Index) bool { return !keep(ix) })
 	}
 	return s
