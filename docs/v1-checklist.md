@@ -26,10 +26,13 @@ Fixes ship as patch releases (0.5.1), features as minor ones (0.6.0).
 
 ## Databases, stated
 
-- [ ] **Write down what is supported** in the README: tested on PostgreSQL 18, MySQL 8.4 and
-      SQLite (modernc.org/sqlite 1.64). Older versions people still run (PostgreSQL 14–17,
-      MySQL 8.0) and MariaDB are untested: run the conformance suite once on each, then list
-      them as supported or not.
+- [x] **Run the suite on older versions** (2026-12-04, `NEXUSQL_TEST_POSTGRES=postgres:15-alpine`,
+      `NEXUSQL_TEST_MYSQL=mysql:8.0` pick the image). PostgreSQL 14, 15, 16, 17 and 18 pass, export
+      round trips included (VIRTUAL generated columns exist only from 18). MySQL 8.0 and 8.4 pass.
+- [ ] **MariaDB cannot open any database** (10.11 and 11.4): schema reading uses columns MariaDB
+      lacks or fills differently (`GENERATION_EXPRESSION` NULL, no `STATISTICS.EXPRESSION`), and it
+      has no JSON type or expression indexes. Support it, or say plainly that it is not supported.
+- [ ] **Write down what is supported** in the README.
 
 ## No schema lost without saying so
 

@@ -1446,3 +1446,13 @@ PROJECTS FORMAT VERSION (branch feat/projects-format-version; v1 checklist item)
  0.x file opens + resaves, newer file at start and mid-run left alone (mutants killed).
  DOWNGRADE: released 0.5.1 cannot start on the new file ("cannot unmarshal object into
  []*projects.Project"); it writes nothing. Must go in the next release notes (Before you upgrade).
+projects format version merged + pushed 2026-12-04 (d628bda; no tag; next release = 0.6.0 with a Before you upgrade note).
+DB VERSIONS (branch test/db-versions): dbtest/containers.go takes the image from
+ NEXUSQL_TEST_POSTGRES / NEXUSQL_TEST_MYSQL (defaults postgres:18-alpine, mysql:8.4); a mariadb image
+ waits for "ready for connections" x2 (the module's wait line is MySQL-only). Results 2026-12-04:
+ PG 14-17 pass except fixtures using VIRTUAL (PG18-only; with STORED swapped in, Export incl. ORM
+ round trips passes on 14 and 17). MySQL 8.0 passes all. MariaDB 10.11/11.4: NexusQL cannot open
+ ANY database: columns query scans GENERATION_EXPRESSION NULL (fix: COALESCE, tried, reverted),
+ then indexes query selects STATISTICS.EXPRESSION (absent); fixtures also use JSON (MariaDB
+ LONGTEXT alias, values come back as strings) and expression indexes (unsupported). USER DECISION
+ PENDING: support MariaDB or state it unsupported.

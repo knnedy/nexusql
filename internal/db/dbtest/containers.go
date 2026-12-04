@@ -6,14 +6,19 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"os"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	_ "github.com/go-sql-driver/mysql"
 	"github.com/jackc/pgx/v5"
+	"github.com/testcontainers/testcontainers-go"
 	tcmysql "github.com/testcontainers/testcontainers-go/modules/mysql"
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
+	"github.com/testcontainers/testcontainers-go/wait"
 )
 
 // One container per dialect per test binary, started on first use; the
@@ -35,7 +40,7 @@ func PostgresDB(t *testing.T) string {
 	t.Helper()
 	ctx := context.Background()
 	pg.once.Do(func() {
-		ctr, err := tcpostgres.Run(ctx, "postgres:18-alpine",
+		ctr, err := tcpostgres.Run(ctx, image("NEXUSQL_TEST_POSTGRES", "postgres:18-alpine"),
 			tcpostgres.WithUsername("nexusql"), tcpostgres.WithPassword("nexusql"),
 			tcpostgres.BasicWaitStrategies())
 		if err != nil {
@@ -74,9 +79,14 @@ func MySQLDB(t *testing.T) string {
 	t.Helper()
 	ctx := context.Background()
 	my.once.Do(func() {
-		ctr, err := tcmysql.Run(ctx, "mysql:8.4",
-			tcmysql.WithUsername("root"), tcmysql.WithPassword("nexusql"),
-			tcmysql.WithDatabase("nexusql"))
+		img := image("NEXUSQL_TEST_MYSQL", "mysql:8.4")
+		opts := []testcontainers.ContainerCustomizer{tcmysql.WithUsername("root"),
+			tcmysql.WithPassword("nexusql"), tcmysql.WithDatabase("nexusql")}
+		if strings.Contains(img, "mariadb") { // MariaDB never logs the line the module waits for
+			opts = append(opts, testcontainers.WithWaitStrategy(wait.ForLog("ready for connections").
+				WithOccurrence(2).WithStartupTimeout(2*time.Minute)))
+		}
+		ctr, err := tcmysql.Run(ctx, img, opts...)
 		if err != nil {
 			my.err = err
 			return
@@ -105,4 +115,12 @@ func myAdmin(t *testing.T, stmt string) {
 	if _, err := conn.Exec(stmt); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// image is the container image named by env (e.g. NEXUSQL_TEST_POSTGRES=postgres:15-alpine), or def.
+func image(env, def string) string {
+	if v := os.Getenv(env); v != "" {
+		return v
+	}
+	return def
 }
