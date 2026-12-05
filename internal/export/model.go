@@ -20,6 +20,8 @@ type Model struct {
 	Views   []*View // each after the views its query reads
 	// Sequences are the standalone ones, created before the tables that draw from them.
 	Sequences []db.Sequence
+	// Outside are keys from these tables into other schemas, whose tables are not exported.
+	Outside []db.Relation
 }
 
 // View is a stored query: columns to read, and the SELECT that makes them.
@@ -181,6 +183,11 @@ func Build(schema *db.Schema, dialect db.Exporter) *Model {
 			}
 		}
 		m.Views = append(m.Views, vw)
+	}
+	for _, r := range schema.Outside {
+		if slices.ContainsFunc(m.Tables, func(t *Table) bool { return t.Name == r.SourceTable }) {
+			m.Outside = append(m.Outside, r)
+		}
 	}
 	return m
 }

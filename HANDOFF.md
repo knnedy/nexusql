@@ -1589,3 +1589,9 @@ SCHEMA SWITCHER (feat/schema-switcher; user OK'd 2026-12-05). Step 1: Provider.S
  first that has. Console runs with ScriptOptions.Schema when not the default. API: GET /api/schemas
  -> {schemas: [], active}; PUT /api/schemas/active {name} (must be listed, else 400). Next: step 3
  keys into other schemas, step 4 UI (comp first).
+ Step 3: keys into other schemas / MySQL databases go to Schema.Outside (Relation.TargetSchema),
+ not Relations (the diagram/seed/exports assume in-schema targets). SQL export: "-- Keys into other
+ schemas; add them once those tables exist:" + commented ALTER TABLE ... REFERENCES "s"."t";
+ ORM formats get it via sqlNotes. Studio filters Outside by IsUserTable. TS types added
+ (SchemaList, SchemaName, outside, targetSchema). Next: step 4 UI (switcher + outside keys in
+ Structure), comp in the user's browser first.

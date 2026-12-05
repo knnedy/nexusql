@@ -48,7 +48,8 @@ SELECT
     k.ORDINAL_POSITION,
     r.DELETE_RULE,
     r.UPDATE_RULE,
-    k.REFERENCED_TABLE_SCHEMA = k.TABLE_SCHEMA
+    k.REFERENCED_TABLE_SCHEMA = k.TABLE_SCHEMA,
+    k.REFERENCED_TABLE_SCHEMA
 FROM information_schema.key_column_usage k
 JOIN information_schema.REFERENTIAL_CONSTRAINTS r
   ON r.CONSTRAINT_SCHEMA = k.TABLE_SCHEMA AND r.CONSTRAINT_NAME = k.CONSTRAINT_NAME AND r.TABLE_NAME = k.TABLE_NAME
@@ -63,7 +64,7 @@ func (p *provider) IntrospectSchema(ctx context.Context, schema string) (*db.Sch
 		return nil, fmt.Errorf("resolve schema: %w", err)
 	}
 
-	relations, fkCols, err := p.introspectForeignKeys(ctx, schema)
+	relations, outside, fkCols, err := p.introspectForeignKeys(ctx, schema)
 	if err != nil {
 		return nil, fmt.Errorf("introspect foreign keys: %w", err)
 	}
@@ -99,6 +100,7 @@ func (p *provider) IntrospectSchema(ctx context.Context, schema string) (*db.Sch
 		Enums:     enums,
 		Views:     views,
 		Sequences: sequences,
+		Outside:   outside,
 	}, nil
 }
 
@@ -131,14 +133,15 @@ type fkRow struct {
 	onDelete       string
 	onUpdate       string
 	local          bool // the referenced table is in this database
+	refSchema      string
 }
 
-// introspectForeignKeys returns relations into this database, grouped per constraint,
-// and every FK column (keys into other databases included) for IsForeignKey.
-func (p *provider) introspectForeignKeys(ctx context.Context, schema string) ([]db.Relation, map[string]map[string]bool, error) {
+// introspectForeignKeys returns relations into this database and apart those into others, grouped
+// per constraint, and every FK column for IsForeignKey.
+func (p *provider) introspectForeignKeys(ctx context.Context, schema string) (relations, outside []db.Relation, fkCols map[string]map[string]bool, err error) {
 	rows, err := p.conn.QueryContext(ctx, queryForeignKeys, schema)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	defer rows.Close()
 
@@ -155,16 +158,17 @@ func (p *provider) introspectForeignKeys(ctx context.Context, schema string) ([]
 			&r.onDelete,
 			&r.onUpdate,
 			&r.local,
+			&r.refSchema,
 		); err != nil {
-			return nil, nil, fmt.Errorf("scan foreign key: %w", err)
+			return nil, nil, nil, fmt.Errorf("scan foreign key: %w", err)
 		}
 		all = append(all, r)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 
-	fkCols := make(map[string]map[string]bool)
+	fkCols = make(map[string]map[string]bool)
 	groups := make(map[string][]fkRow)
 	var groupOrder []string
 
@@ -173,9 +177,6 @@ func (p *provider) introspectForeignKeys(ctx context.Context, schema string) ([]
 			fkCols[r.tableName] = make(map[string]bool)
 		}
 		fkCols[r.tableName][r.columnName] = true
-		if !r.local {
-			continue // its target is a table we don't load
-		}
 
 		key := r.tableName + "\x00" + r.constraintName
 		if _, exists := groups[key]; !exists {
@@ -184,7 +185,7 @@ func (p *provider) introspectForeignKeys(ctx context.Context, schema string) ([]
 		groups[key] = append(groups[key], r)
 	}
 
-	relations := make([]db.Relation, 0, len(groupOrder))
+	relations = make([]db.Relation, 0, len(groupOrder))
 	for _, key := range groupOrder {
 		group := groups[key] // rows arrive in ORDINAL_POSITION order
 		var src, dst []string
@@ -192,7 +193,7 @@ func (p *provider) introspectForeignKeys(ctx context.Context, schema string) ([]
 			src = append(src, r.columnName)
 			dst = append(dst, r.refColumn)
 		}
-		relations = append(relations, db.Relation{
+		r := db.Relation{
 			ConstraintName: group[0].constraintName,
 			SourceTable:    group[0].tableName,
 			SourceField:    src[0],
@@ -202,10 +203,16 @@ func (p *provider) introspectForeignKeys(ctx context.Context, schema string) ([]
 			TargetFields:   dst,
 			OnDelete:       db.RefAction(group[0].onDelete),
 			OnUpdate:       db.RefAction(group[0].onUpdate),
-		})
+		}
+		if !group[0].local { // its target is a table we don't load
+			r.TargetSchema = group[0].refSchema
+			outside = append(outside, r)
+			continue
+		}
+		relations = append(relations, r)
 	}
 
-	return relations, fkCols, nil
+	return relations, outside, fkCols, nil
 }
 
 func (p *provider) introspectColumns(ctx context.Context, schema string, fkCols map[string]map[string]bool) ([]db.Table, []db.EnumType, error) {

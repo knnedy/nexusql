@@ -44,6 +44,13 @@ func SQL(m *Model) string {
 			b.WriteString(s)
 		}
 	}
+	if keys := w.outsideKeys(); len(keys) > 0 { // their tables are not in this export
+		b.WriteString("\n\n-- Keys into other schemas; add them once those tables exist:")
+		for _, s := range keys {
+			b.WriteString("\n-- " + s)
+		}
+		b.WriteString("\n")
+	}
 	if len(m.Views) > 0 {
 		b.WriteString("\n")
 	}
@@ -356,7 +363,8 @@ func viewNote(m *Model, format string) string {
 
 // triggerNote is a comment, in the format's syntax, holding the SQL for m's triggers and the
 // Postgres functions they run, which no ORM format declares; "" when there are none.
-// sqlNotes ends a format that cannot declare sequences or triggers with their SQL as comments.
+// sqlNotes ends a format that cannot declare sequences, triggers or keys into other schemas
+// with their SQL as comments.
 func sqlNotes(m *Model, comment, format string) string {
 	w := sqlWriter{m: m, d: m.Dialect.SQL()}
 	var seqs []string
@@ -364,7 +372,34 @@ func sqlNotes(m *Model, comment, format string) string {
 		seqs = append(seqs, w.sequence(s))
 	}
 	return sqlNote(seqs, comment, format, "sequences; create them before the tables") +
-		sqlNote(w.triggers(m.Tables), comment, format, "triggers; create them in a migration")
+		sqlNote(w.triggers(m.Tables), comment, format, "triggers; create them in a migration") +
+		sqlNote(w.outsideKeys(), comment, format, "keys into other schemas; add them once those tables exist")
+}
+
+// outsideKeys are ALTER TABLE statements for keys into other schemas, named with their schema.
+func (w sqlWriter) outsideKeys() []string {
+	var out []string
+	for _, r := range w.m.Outside {
+		s := fmt.Sprintf("ALTER TABLE %s ADD CONSTRAINT %s FOREIGN KEY (%s) REFERENCES %s.%s (%s)",
+			w.q(r.SourceTable), w.q(r.ConstraintName), w.names(r.SourceFields),
+			w.q(r.TargetSchema), w.q(r.TargetTable), w.names(r.TargetFields))
+		if r.OnDelete != "" && r.OnDelete != db.NoAction {
+			s += " ON DELETE " + string(r.OnDelete)
+		}
+		if r.OnUpdate != "" && r.OnUpdate != db.NoAction {
+			s += " ON UPDATE " + string(r.OnUpdate)
+		}
+		out = append(out, s+";")
+	}
+	return out
+}
+
+func (w sqlWriter) names(cols []string) string {
+	q := make([]string, len(cols))
+	for i, c := range cols {
+		q[i] = w.q(c)
+	}
+	return strings.Join(q, ", ")
 }
 
 // sequence is CREATE SEQUENCE with every setting, so the database's defaults cannot differ.

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math"
 	"net/url"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -414,5 +415,41 @@ func TestConnectNamesTheReason(t *testing.T) {
 		if !errors.As(err, &ce) || ce.Reason != c.want {
 			t.Errorf("%s: %v, want reason %q", c.want, err, c.want)
 		}
+	}
+}
+
+// A key into another schema is not a relation of this one, but it is kept, naming its schema.
+func TestKeysIntoOtherSchemasAreKeptAside(t *testing.T) {
+	ctx := context.Background()
+	p, err := postgres.Connect(ctx, dbtest.PostgresDB(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(p.Close)
+	// billing.users shares its name with users here; a line to it would land on the wrong table.
+	if _, err := dbtest.Script(ctx, p, `CREATE SCHEMA billing;
+		CREATE TABLE billing.users (id int PRIMARY KEY);
+		CREATE TABLE users (id int PRIMARY KEY);
+		CREATE TABLE orders (id int PRIMARY KEY,
+			buyer int, CONSTRAINT orders_buyer FOREIGN KEY (buyer) REFERENCES billing.users (id) ON DELETE SET NULL,
+			owner int REFERENCES users (id))`, 0); err != nil {
+		t.Fatal(err)
+	}
+	sch, err := p.IntrospectSchema(ctx, p.DefaultSchema())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sch.Relations) != 1 || sch.Relations[0].SourceField != "owner" {
+		t.Fatalf("relations = %+v, want only the key into this schema", sch.Relations)
+	}
+	want := db.Relation{ConstraintName: "orders_buyer", SourceTable: "orders", SourceField: "buyer",
+		TargetSchema: "billing", TargetTable: "users", TargetField: "id",
+		SourceFields: []string{"buyer"}, TargetFields: []string{"id"}, OnDelete: db.SetNull, OnUpdate: db.NoAction}
+	if len(sch.Outside) != 1 || !reflect.DeepEqual(sch.Outside[0], want) {
+		t.Fatalf("outside = %+v, want %+v", sch.Outside, want)
+	}
+	tbl, _ := sch.Table("orders")
+	if f, _ := tbl.Field("buyer"); !f.IsForeignKey {
+		t.Error("buyer lost its foreign key flag")
 	}
 }

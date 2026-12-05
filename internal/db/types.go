@@ -162,8 +162,10 @@ type Relation struct {
 	ConstraintName string `json:"constraintName"`
 	SourceTable    string `json:"sourceTable"`
 	SourceField    string `json:"sourceField"`
-	TargetTable    string `json:"targetTable"`
-	TargetField    string `json:"targetField"`
+	// TargetSchema names another schema (or MySQL database) for a key in Schema.Outside.
+	TargetSchema string `json:"targetSchema,omitempty"`
+	TargetTable  string `json:"targetTable"`
+	TargetField  string `json:"targetField"`
 	// SourceFields and TargetFields are every column pair, in key order;
 	// SourceField and TargetField repeat the first pair.
 	SourceFields []string  `json:"sourceFields"`
@@ -228,6 +230,9 @@ type Schema struct {
 	Views     []View     `json:"views,omitempty"`
 	// Sequences are the standalone ones, by name; a column's own (serial, identity) is not listed.
 	Sequences []Sequence `json:"sequences,omitempty"`
+	// Outside are foreign keys into other schemas: not drawn as relations, which join tables
+	// of this one, but kept so nothing is lost.
+	Outside []Relation `json:"outside,omitempty"`
 }
 
 // Sequence hands out numbers; Type is its integer type where the database has one (Postgres).

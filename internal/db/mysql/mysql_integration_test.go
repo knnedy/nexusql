@@ -250,7 +250,7 @@ func dbtestStr(v any) string {
 	return fmt.Sprint(v)
 }
 
-func TestKeysIntoOtherDatabasesAreLeftOut(t *testing.T) {
+func TestKeysIntoOtherDatabasesAreKeptAside(t *testing.T) {
 	ctx := context.Background()
 	p, err := mysql.Connect(ctx, dbtest.MySQLDB(t))
 	if err != nil {
@@ -278,6 +278,10 @@ func TestKeysIntoOtherDatabasesAreLeftOut(t *testing.T) {
 	}
 	if fmt.Sprint(got) != "[orders.owner->users]" {
 		t.Fatalf("relations = %v, want only the key into this database", got)
+	}
+	if len(sch.Outside) != 1 || sch.Outside[0].SourceField != "buyer" || sch.Outside[0].TargetSchema != other ||
+		sch.Outside[0].TargetTable != "users" || sch.Outside[0].TargetField != "id" {
+		t.Fatalf("outside = %+v, want orders.buyer -> %s.users.id", sch.Outside, other)
 	}
 	tbl, _ := sch.Table("orders")
 	if f, _ := tbl.Field("buyer"); !f.IsForeignKey {

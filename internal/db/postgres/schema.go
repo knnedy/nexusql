@@ -50,6 +50,7 @@ const queryRelations = `
 SELECT
     con.conname,
     src.relname,
+    tn.nspname,
     tgt.relname,
     array_agg(sa.attname::text ORDER BY k.ord),
     array_agg(ta.attname::text ORDER BY k.ord),
@@ -63,8 +64,8 @@ JOIN pg_namespace tn ON tn.oid = tgt.relnamespace
 CROSS JOIN LATERAL unnest(con.conkey, con.confkey) WITH ORDINALITY AS k(src_att, tgt_att, ord)
 JOIN pg_attribute sa ON sa.attrelid = con.conrelid AND sa.attnum = k.src_att
 JOIN pg_attribute ta ON ta.attrelid = con.confrelid AND ta.attnum = k.tgt_att
-WHERE con.contype = 'f' AND n.nspname = $1 AND tn.nspname = $1
-GROUP BY con.oid, con.conname, src.relname, tgt.relname, con.confdeltype, con.confupdtype
+WHERE con.contype = 'f' AND n.nspname = $1
+GROUP BY con.oid, con.conname, src.relname, tn.nspname, tgt.relname, con.confdeltype, con.confupdtype
 ORDER BY con.conname, src.relname
 `
 
@@ -106,7 +107,7 @@ func (p *provider) IntrospectSchema(ctx context.Context, schema string) (*db.Sch
 		return nil, fmt.Errorf("introspect checks: %w", err)
 	}
 
-	relations, err := p.introspectRelations(ctx, schema)
+	relations, outside, err := p.introspectRelations(ctx, schema)
 	if err != nil {
 		return nil, fmt.Errorf("introspect relations: %w", err)
 	}
@@ -127,6 +128,7 @@ func (p *provider) IntrospectSchema(ctx context.Context, schema string) (*db.Sch
 		Enums:     enums,
 		Views:     views,
 		Sequences: sequences,
+		Outside:   outside,
 	}, nil
 }
 
@@ -232,31 +234,31 @@ func (p *provider) introspectTables(ctx context.Context, schema string) ([]db.Ta
 	return tables, views, nil
 }
 
-func (p *provider) introspectRelations(ctx context.Context, schema string) ([]db.Relation, error) {
+// introspectRelations returns keys between tables of schema, and apart those into other schemas.
+func (p *provider) introspectRelations(ctx context.Context, schema string) (relations, outside []db.Relation, err error) {
 	rows, err := p.pool.Query(ctx, queryRelations, schema)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer rows.Close()
 
-	relations := make([]db.Relation, 0)
-
+	relations = make([]db.Relation, 0)
 	for rows.Next() {
 		var r db.Relation
-		var onDelete, onUpdate string
-		if err := rows.Scan(&r.ConstraintName, &r.SourceTable, &r.TargetTable, &r.SourceFields, &r.TargetFields, &onDelete, &onUpdate); err != nil {
-			return nil, fmt.Errorf("scan relation: %w", err)
+		var onDelete, onUpdate, target string
+		if err := rows.Scan(&r.ConstraintName, &r.SourceTable, &target, &r.TargetTable, &r.SourceFields, &r.TargetFields, &onDelete, &onUpdate); err != nil {
+			return nil, nil, fmt.Errorf("scan relation: %w", err)
 		}
 		r.OnDelete, r.OnUpdate = refAction(onDelete), refAction(onUpdate)
 		r.SourceField, r.TargetField = r.SourceFields[0], r.TargetFields[0]
+		if target != schema {
+			r.TargetSchema = target
+			outside = append(outside, r)
+			continue
+		}
 		relations = append(relations, r)
 	}
-
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-
-	return relations, nil
+	return relations, outside, rows.Err()
 }
 
 func (p *provider) introspectEnums(ctx context.Context, schema string) ([]db.EnumType, error) {

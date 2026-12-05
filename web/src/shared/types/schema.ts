@@ -124,6 +124,8 @@ export interface Relation {
   constraintName: string;
   sourceTable: string;
   sourceField: string;
+  /** Another schema (or MySQL database), for a key in `outside`. */
+  targetSchema?: string;
   targetTable: string;
   targetField: string;
   /** Every column pair in key order; sourceField/targetField repeat the first. */
@@ -161,6 +163,8 @@ export interface SchemaResponse {
   enums: EnumType[];
   views?: View[];
   sequences?: Sequence[];
+  /** Foreign keys into other schemas, kept apart from relations. */
+  outside?: Relation[];
 }
 
 /** A standalone sequence; a column's own (serial, identity) is not listed. */
@@ -173,4 +177,16 @@ export interface Sequence {
   max: number;
   cache: number;
   cycle?: boolean;
+}
+
+/** A schema worth showing, with how many tables and views it holds. */
+export interface SchemaName {
+  name: string;
+  tables: number;
+}
+
+/** The schemas a connection can show; empty when it has one (MySQL, SQLite). */
+export interface SchemaList {
+  schemas: SchemaName[];
+  active: string;
 }

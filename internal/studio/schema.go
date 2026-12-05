@@ -103,7 +103,13 @@ func introspect(ctx context.Context, conn *db.Connection, name string) (*db.Sche
 			relations = append(relations, r)
 		}
 	}
-	sch.Tables, sch.Relations = tables, relations
+	outside := sch.Outside[:0:0]
+	for _, r := range sch.Outside {
+		if db.IsUserTable(r.SourceTable) {
+			outside = append(outside, r)
+		}
+	}
+	sch.Tables, sch.Relations, sch.Outside = tables, relations, outside
 	return sch, nil
 }
 
