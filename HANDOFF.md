@@ -1602,3 +1602,5 @@ SCHEMA SWITCHER (feat/schema-switcher; user OK'd 2026-12-05). Step 1: Provider.S
  test api_integration_test.go), overview plurals ("1 key"). Diagram details card does not
  show outside keys (not drawn). SCHEMA SWITCHER COMPLETE; v0.10.0 ready to release when asked
  (notes: schema switcher, keys into other schemas kept, sequences now reach the client).
+ feat/schema-switcher fast-forwarded into main and pushed 2026-12-06; release notes
+ docs/releases/v0.10.0.md written; tag v0.10.0 only when the user says release.
