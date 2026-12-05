@@ -53,6 +53,8 @@ func Router(svc *studio.Service, cfg Config) *chi.Mux {
 	// Schema
 	r.Get("/schema", h.handleSchema)
 	r.Get("/schema/row-counts", h.handleRowCounts)
+	r.Get("/schemas", h.handleSchemas)
+	r.Put("/schemas/active", h.handleSetSchema)
 
 	r.Get("/tables/{tableName}/ddl", h.handleTableDDL)
 

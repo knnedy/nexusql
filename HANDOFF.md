@@ -1584,3 +1584,8 @@ SCHEMA SWITCHER (feat/schema-switcher; user OK'd 2026-12-05). Step 1: Provider.S
  switcher); ScriptOptions.Schema sets search_path "<s>", public for one console run and closes the
  session after, so it never leaks into the pool. Steps: 2 studio/API active schema, 3 keys into
  other schemas, 4 UI switcher (comp first).
+ Step 2: studio schemaCache keeps the chosen schema per connection (reset only on a new
+ connection; invalidate drops just the schema). Opens on the default if it has tables, else the
+ first that has. Console runs with ScriptOptions.Schema when not the default. API: GET /api/schemas
+ -> {schemas: [], active}; PUT /api/schemas/active {name} (must be listed, else 400). Next: step 3
+ keys into other schemas, step 4 UI (comp first).

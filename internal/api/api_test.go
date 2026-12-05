@@ -487,3 +487,23 @@ func TestSchemaListsViews(t *testing.T) {
 		t.Fatalf("GET /schema: %d %s", w.Code, w.Body)
 	}
 }
+
+// One schema per connection (SQLite): an empty list, so no switcher, and no schema to choose.
+func TestSchemaList(t *testing.T) {
+	h := newAPI(t)
+	if w := call(h, "GET", "/schemas", ""); w.Code != http.StatusUnauthorized {
+		t.Fatalf("without a connection: %d %s, want 401", w.Code, w.Body)
+	}
+	uri := dbtest.SQLiteFile(t, "one.db")
+	if w := call(h, "POST", "/connect", `{"uri":"`+uri+`","name":"one"}`); w.Code != http.StatusOK {
+		t.Fatalf("connect: %d %s", w.Code, w.Body)
+	}
+	if w := call(h, "GET", "/schemas", ""); w.Code != http.StatusOK || strings.TrimSpace(w.Body.String()) != `{"schemas":[],"active":""}` {
+		t.Fatalf("GET /schemas: %d %s", w.Code, w.Body)
+	}
+	for _, body := range []string{`{"name":"main"}`, `{}`, `{"name":""}`} {
+		if w := call(h, "PUT", "/schemas/active", body); w.Code != http.StatusBadRequest {
+			t.Errorf("PUT %s: %d %s, want 400", body, w.Code, w.Body)
+		}
+	}
+}

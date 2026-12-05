@@ -11,8 +11,8 @@ import (
 	"github.com/knnedy/nexusql/internal/sqlscan"
 )
 
-// Schema introspects the active connection. An empty name means the dialect's
-// default schema, which also refreshes the identifier cache.
+// Schema introspects the active connection. An empty name means the chosen schema, which
+// also refreshes the identifier cache.
 func (s *Service) Schema(ctx context.Context, schema string) (*db.Schema, error) {
 	conn, err := s.conn()
 	if err != nil {
@@ -230,9 +230,13 @@ func (s *Service) Query(ctx context.Context, sql string, confirmed bool) (QueryR
 		return QueryResult{RequiresConfirmation: true, Statements: len(stmts)}, nil
 	}
 
+	schema, err := s.schemas.console(ctx, conn)
+	if err != nil {
+		return QueryResult{}, err
+	}
 	qctx, cancel := s.bounded(ctx)
 	defer cancel()
-	res, err := conn.Impl.ExecuteScript(qctx, stmts, db.ScriptOptions{MaxRows: s.cfg.MaxRows, ReadOnly: readOnly})
+	res, err := conn.Impl.ExecuteScript(qctx, stmts, db.ScriptOptions{MaxRows: s.cfg.MaxRows, ReadOnly: readOnly, Schema: schema})
 	if res.IsWrite || err != nil {
 		s.schemas.invalidate() // may have run DDL, even if a later part failed
 	}

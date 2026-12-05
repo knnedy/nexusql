@@ -3,32 +3,85 @@ package studio
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sync"
 
 	"github.com/knnedy/nexusql/internal/db"
 )
 
-// schemaCache holds the active connection's default schema, the only source
-// of identifiers that may reach a provider.
+// schemaCache holds the active connection's chosen schema, the only source of identifiers that
+// may reach a provider. A new connection picks its schema afresh.
 type schemaCache struct {
 	mu     sync.Mutex
 	conn   *db.Connection
 	schema *db.Schema
+	active string // "" until picked
+}
+
+// SchemaList is what the connection can show, and which schema is shown.
+type SchemaList struct {
+	Schemas []db.SchemaName `json:"schemas"` // nil: one schema per connection
+	Active  string          `json:"active"`
+}
+
+// forConn starts over for a connection other than the cached one. Callers hold mu.
+func (c *schemaCache) forConn(conn *db.Connection) {
+	if c.conn != conn {
+		c.conn, c.schema, c.active = conn, nil, ""
+	}
+}
+
+// pick opens on the default schema when it has tables, else on the first that has, so a
+// database kept outside public does not look empty. Callers hold mu.
+func (c *schemaCache) pick(ctx context.Context, conn *db.Connection) error {
+	if c.active != "" {
+		return nil
+	}
+	def := conn.Impl.DefaultSchema()
+	list, err := conn.Impl.Schemas(ctx)
+	if err != nil {
+		return err
+	}
+	c.active = def
+	if i := slices.IndexFunc(list, func(s db.SchemaName) bool { return s.Name == def && s.Tables > 0 }); i < 0 {
+		if j := slices.IndexFunc(list, func(s db.SchemaName) bool { return s.Tables > 0 }); j >= 0 {
+			c.active = list[j].Name
+		}
+	}
+	return nil
 }
 
 // get returns the cached schema for conn, introspecting it when missing or forced.
 func (c *schemaCache) get(ctx context.Context, conn *db.Connection, force bool) (*db.Schema, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if !force && c.conn == conn && c.schema != nil {
+	c.forConn(conn)
+	if !force && c.schema != nil {
 		return c.schema, nil
 	}
-	sch, err := introspect(ctx, conn, conn.Impl.DefaultSchema())
+	if err := c.pick(ctx, conn); err != nil {
+		return nil, err
+	}
+	sch, err := introspect(ctx, conn, c.active)
 	if err != nil {
 		return nil, err
 	}
-	c.conn, c.schema = conn, sch
+	c.schema = sch
 	return sch, nil
+}
+
+// console is the schema console SQL resolves names in: "" when it is the default one.
+func (c *schemaCache) console(ctx context.Context, conn *db.Connection) (string, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.forConn(conn)
+	if err := c.pick(ctx, conn); err != nil {
+		return "", err
+	}
+	if c.active == conn.Impl.DefaultSchema() {
+		return "", nil
+	}
+	return c.active, nil
 }
 
 // introspect reads a schema without migration-tool bookkeeping tables (goose,
@@ -54,11 +107,51 @@ func introspect(ctx context.Context, conn *db.Connection, name string) (*db.Sche
 	return sch, nil
 }
 
-// invalidate drops the cache, e.g. after console SQL that may have run DDL.
+// invalidate drops the cached schema, e.g. after console SQL that may have run DDL; the
+// chosen schema stays.
 func (c *schemaCache) invalidate() {
 	c.mu.Lock()
-	c.conn, c.schema = nil, nil
+	c.schema = nil
 	c.mu.Unlock()
+}
+
+// Schemas lists the schemas the connection can show and the one shown.
+func (s *Service) Schemas(ctx context.Context) (SchemaList, error) {
+	conn, err := s.conn()
+	if err != nil {
+		return SchemaList{}, err
+	}
+	list, err := conn.Impl.Schemas(ctx)
+	if err != nil {
+		return SchemaList{}, err
+	}
+	s.schemas.mu.Lock()
+	defer s.schemas.mu.Unlock()
+	s.schemas.forConn(conn)
+	if err := s.schemas.pick(ctx, conn); err != nil {
+		return SchemaList{}, err
+	}
+	return SchemaList{Schemas: list, Active: s.schemas.active}, nil
+}
+
+// SetSchema shows another schema; only one Schemas lists may be chosen.
+func (s *Service) SetSchema(ctx context.Context, name string) error {
+	conn, err := s.conn()
+	if err != nil {
+		return err
+	}
+	list, err := conn.Impl.Schemas(ctx)
+	if err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(list, func(sn db.SchemaName) bool { return sn.Name == name }) {
+		return invalid(fmt.Errorf("unknown schema %q", name))
+	}
+	s.schemas.mu.Lock()
+	defer s.schemas.mu.Unlock()
+	s.schemas.forConn(conn)
+	s.schemas.active, s.schemas.schema = name, nil
+	return nil
 }
 
 // table resolves a client-supplied table name, re-introspecting once on a miss
