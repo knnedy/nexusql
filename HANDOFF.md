@@ -1347,6 +1347,7 @@ DDL FIDELITY (user chose it 2026-12-02, branch feat/ddl-fidelity). Plan: 1 gener
 - CHECK constraints other than single-column string lists (ranges, multi-column,
   `IN (...) OR x IS NULL`) only reach `Table.Checks`, not `Field.Allowed`: the seeder
   retries then skips rows they reject.
+  DONE 2026-12-02 (feat/seed-checks: ranges, lengths, date bounds, column order).
 feat/ddl-fidelity fast-forwarded into main and pushed 2026-12-02 (c83df33; no tag). Branch kept.
 PK ORDER (branch fix/pk-order, backlog "composite primary keys follow column order"): a key
  PRIMARY KEY (b, a) was exported and shown as (a, b), a different index.
@@ -1611,3 +1612,6 @@ VIEW TRIGGERS (feat/view-triggers, 2026-12-06; user: "start with easier items", 
  allTriggers(m) = tables' then views', after the views; a view's TableSQL ends with its
  triggers; ORM notes include them. Structure lists a view's triggers only when it has some.
  Releases from here are 0.10.x patches until 1.0.0 (user, 2026-12-06).
+ CLI FROZEN (2026-12-06): flags moved to defineFlags(fs)/usage(fs) in cmd/nexusql/main.go;
+ frozen_test.go pins names, defaults, usage forms. Seeder vs CHECK backlog was already done
+ (seed-checks, 2026-12-02). MySQL CALL result sets deferred: needs API + results UI (comp first).

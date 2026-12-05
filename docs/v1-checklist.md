@@ -6,10 +6,11 @@ Fixes ship as patch releases (0.5.1), features as minor ones (0.6.0).
 
 ## A stable surface
 
-- [ ] **Command line frozen.** `nexusql`, `nexusql <file>`, `nexusql update`, `nexusql uninstall`
+- [x] **Command line frozen.** `nexusql`, `nexusql <file>`, `nexusql update`, `nexusql uninstall`
       and the flags `-host -port -expose -tls-cert -tls-key -sqlite-dir -query-timeout -keychain
       -browser -version`
-      keep their meaning in 1.x; a change needs a deprecation first.
+      keep their meaning in 1.x; a change needs a deprecation first. Pinned by
+      `TestTheCommandLineIsFrozen` (cmd/nexusql): names, defaults and the four usage forms.
 - [x] **`~/.nexusql/projects.json` has a format version** (`{"version": 1, "projects": [...]}`).
       0.x files (a bare list) still open; a file from a newer NexusQL is never overwritten.
       NexusQL 0.5.1 and older cannot read the new format: say so in the release notes.

@@ -9,6 +9,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"syscall"
+	"time"
 
 	"charm.land/lipgloss/v2"
 	"github.com/knnedy/nexusql/internal/config"
@@ -80,6 +81,36 @@ func printBanner(cfg config.Config, link string, opened bool) {
 	fmt.Println()
 }
 
+// options are the command line's flags, frozen for 1.x (TestTheCommandLineIsFrozen).
+type options struct {
+	host, port, tlsCert, tlsKey, sqliteDir *string
+	expose, keychain, browser, version     *bool
+	queryTimeout                           *time.Duration
+}
+
+func defineFlags(fs *flag.FlagSet) options {
+	return options{
+		host:         fs.String("host", "", "network interface to bind (default 127.0.0.1)"),
+		port:         fs.String("port", "", "TCP port for the web server (default 7080)"),
+		expose:       fs.Bool("expose", false, "allow a non-loopback -host; served over HTTPS with a new access token each run"),
+		tlsCert:      fs.String("tls-cert", "", "HTTPS certificate file (PEM); with -expose and no certificate, NexusQL makes one"),
+		tlsKey:       fs.String("tls-key", "", "private key file (PEM) for -tls-cert"),
+		sqliteDir:    fs.String("sqlite-dir", "", "only open SQLite files in this directory (needed for SQLite when exposed)"),
+		queryTimeout: fs.Duration("query-timeout", studio.DefaultQueryTimeout, "longest a single database statement may run"),
+		keychain:     fs.Bool("keychain", true, "keep saved passwords in the OS keychain; false keeps them in projects.json"),
+		browser:      fs.Bool("browser", true, "open the browser when NexusQL starts (with -expose, only on a file given to open)"),
+		version:      fs.Bool("version", false, "print version and exit"),
+	}
+}
+
+func usage(fs *flag.FlagSet) {
+	fmt.Fprint(fs.Output(), "Usage: nexusql [flags]   start the studio\n"+
+		"       nexusql ./app.db  start it on a SQLite file (flags may follow the file)\n"+
+		"       nexusql update    replace this binary with the latest release\n"+
+		"       nexusql uninstall remove NexusQL, and your saved projects if you say so\n\nFlags:\n")
+	fs.PrintDefaults()
+}
+
 func main() {
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
@@ -98,23 +129,8 @@ func main() {
 		selfupdate.Cleanup(exe)
 	}
 
-	host := flag.String("host", "", "network interface to bind (default 127.0.0.1)")
-	port := flag.String("port", "", "TCP port for the web server (default 7080)")
-	expose := flag.Bool("expose", false, "allow a non-loopback -host; served over HTTPS with a new access token each run")
-	tlsCert := flag.String("tls-cert", "", "HTTPS certificate file (PEM); with -expose and no certificate, NexusQL makes one")
-	tlsKey := flag.String("tls-key", "", "private key file (PEM) for -tls-cert")
-	sqliteDir := flag.String("sqlite-dir", "", "only open SQLite files in this directory (needed for SQLite when exposed)")
-	queryTimeout := flag.Duration("query-timeout", studio.DefaultQueryTimeout, "longest a single database statement may run")
-	useKeychain := flag.Bool("keychain", true, "keep saved passwords in the OS keychain; false keeps them in projects.json")
-	browser := flag.Bool("browser", true, "open the browser when NexusQL starts (with -expose, only on a file given to open)")
-	showVersion := flag.Bool("version", false, "print version and exit")
-	flag.Usage = func() {
-		fmt.Fprint(flag.CommandLine.Output(), "Usage: nexusql [flags]   start the studio\n"+
-			"       nexusql ./app.db  start it on a SQLite file (flags may follow the file)\n"+
-			"       nexusql update    replace this binary with the latest release\n"+
-			"       nexusql uninstall remove NexusQL, and your saved projects if you say so\n\nFlags:\n")
-		flag.PrintDefaults()
-	}
+	o := defineFlags(flag.CommandLine)
+	flag.Usage = func() { usage(flag.CommandLine) }
 	flag.Parse()
 	// A word the server does not know must not start it: `nexusql udpate` would otherwise run.
 	var file string
@@ -131,19 +147,19 @@ func main() {
 		}
 	}
 
-	if *showVersion {
+	if *o.version {
 		fmt.Println("nexusql", Version)
 		return
 	}
 
-	cfg, err := config.Load(config.Flags{Host: *host, Port: *port, Expose: *expose, SQLiteDir: *sqliteDir, StateDir: stateDir(),
-		TLSCert: *tlsCert, TLSKey: *tlsKey})
+	cfg, err := config.Load(config.Flags{Host: *o.host, Port: *o.port, Expose: *o.expose, SQLiteDir: *o.sqliteDir, StateDir: stateDir(),
+		TLSCert: *o.tlsCert, TLSKey: *o.tlsKey})
 	if err != nil {
 		log.Fatal(err)
 	}
 
 	var secrets projects.Secrets
-	if *useKeychain {
+	if *o.keychain {
 		secrets = projects.Keychain()
 	}
 	proj, err := projects.NewStore(secrets)
@@ -157,7 +173,7 @@ func main() {
 		Token:        cfg.Token,
 		Expose:       cfg.Expose,
 		TLS:          cfg.TLS,
-		QueryTimeout: *queryTimeout,
+		QueryTimeout: *o.queryTimeout,
 		Files:        cfg.Files,
 		SampleDir:    sampleDir(),
 		Version:      Version,
@@ -175,7 +191,7 @@ func main() {
 			os.Exit(1)
 		}
 	}
-	shown, opened := startupLinks(cfg, open, *browser)
+	shown, opened := startupLinks(cfg, open, *o.browser)
 	printBanner(cfg, shown, opened != "")
 	if opened != "" {
 		go openBrowser(cfg.Addr(), opened)
