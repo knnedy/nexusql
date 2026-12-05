@@ -8,25 +8,29 @@ import (
 	"github.com/knnedy/nexusql/internal/sqlscan"
 )
 
-// introspectTriggers gives each table its triggers, by name, from the CREATE TRIGGER SQLite keeps.
-func (p *provider) introspectTriggers(ctx context.Context, tables []db.Table) error {
+// introspectTriggers gives each table and view its triggers, by name, from the CREATE TRIGGER
+// SQLite keeps.
+func (p *provider) introspectTriggers(ctx context.Context, tables []db.Table, views []db.View) error {
 	rows, err := p.conn.QueryContext(ctx, `SELECT name, tbl_name, sql FROM sqlite_master WHERE type = 'trigger' ORDER BY name`)
 	if err != nil {
 		return err
 	}
 	defer rows.Close()
-	byName := map[string]*db.Table{}
+	byName := map[string]*[]db.Trigger{}
 	for i := range tables {
-		byName[strings.ToLower(tables[i].Name)] = &tables[i]
+		byName[strings.ToLower(tables[i].Name)] = &tables[i].Triggers
+	}
+	for i := range views {
+		byName[strings.ToLower(views[i].Name)] = &views[i].Triggers
 	}
 	for rows.Next() {
 		var name, table, sql string
 		if err := rows.Scan(&name, &table, &sql); err != nil {
 			return err
 		}
-		if t := byName[strings.ToLower(table)]; t != nil { // a view's INSTEAD OF trigger stays out
+		if ts := byName[strings.ToLower(table)]; ts != nil {
 			timing, event := triggerShape(sql)
-			t.Triggers = append(t.Triggers, db.Trigger{Name: name, Timing: timing, Events: []string{event}, SQL: sql})
+			*ts = append(*ts, db.Trigger{Name: name, Timing: timing, Events: []string{event}, SQL: sql})
 		}
 	}
 	return rows.Err()

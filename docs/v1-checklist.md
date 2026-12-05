@@ -42,7 +42,7 @@ Exports and Structure either keep a schema feature or say plainly that they leav
 - [x] Generated columns, views, materialized views, comments, MySQL `ON UPDATE`, collations,
       index shapes, CHECKs, composite keys in key order (0.4.3–0.5.1).
 - [x] **Triggers** are read, shown in Structure and recreated by the SQL export; other formats keep
-      them as SQL comments (0.7.0). Triggers on views are not read.
+      them as SQL comments (0.7.0). Triggers on views (INSTEAD OF; PostgreSQL, SQLite) are read too.
 - [x] **Sequences** (PostgreSQL, MariaDB): standalone ones are read and recreated by the SQL export
       before the tables; a column drawing from one keeps its default instead of becoming `serial`.
       ORM formats list them as SQL comments. MariaDB sequences no longer show up as tables.

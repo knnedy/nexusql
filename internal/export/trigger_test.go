@@ -67,3 +67,28 @@ func TestFormatsKeepTriggersAsComments(t *testing.T) {
 		}
 	}
 }
+
+// A view's triggers come after the view in the SQL export, in its own SQL, and in other formats' notes.
+func TestViewTriggersAreKept(t *testing.T) {
+	ex, err := db.ExporterFor(db.ProviderKindPostgres)
+	if err != nil {
+		t.Fatal(err)
+	}
+	trig := "CREATE TRIGGER add INSTEAD OF INSERT ON shelf FOR EACH ROW EXECUTE FUNCTION add_book()"
+	m := export.Build(&db.Schema{
+		Tables: []db.Table{{Name: "books", PrimaryKey: []string{"id"}, Fields: []db.Field{{Name: "id", Type: db.FieldTypeInteger, NativeType: "integer", IsPrimaryKey: true}}}},
+		Views: []db.View{{Name: "shelf", Definition: " SELECT books.id\n   FROM books", Fields: []db.Field{{Name: "id", Type: db.FieldTypeInteger, NativeType: "integer"}},
+			Triggers: []db.Trigger{{Name: "add", Timing: "INSTEAD OF", Events: []string{"INSERT"}, SQL: trig,
+				Function: "CREATE OR REPLACE FUNCTION public.add_book()\n RETURNS trigger\nAS $f$ BEGIN RETURN NEW; END $f$"}}}},
+	}, ex)
+	all := export.SQL(m)
+	if v, f, tr := strings.Index(all, `CREATE VIEW "shelf"`), strings.Index(all, "FUNCTION public.add_book()"), strings.Index(all, trig+";"); v < 0 || f < v || tr < f {
+		t.Errorf("SQL export lacks the view, then its trigger function, then its trigger:\n%s", all)
+	}
+	if one, _ := export.TableSQL(m, "shelf"); !strings.HasSuffix(one, trig+";\n") {
+		t.Errorf("shelf SQL does not end with its trigger:\n%s", one)
+	}
+	if p := export.Prisma(m); !strings.Contains(p, "// "+trig+";") {
+		t.Errorf("Prisma lacks the view trigger as a comment:\n%s", p)
+	}
+}

@@ -531,6 +531,14 @@ function ViewStructure({ view, tables, views, onSelectTable, onOpenData, hrefFor
         </section>
       )}
 
+      {/* Most views take no triggers; the section shows only for those that do. */}
+      {view.triggers && view.triggers.length > 0 && (
+        <section aria-labelledby="structure-triggers" className="mt-5">
+          <Heading title="Triggers" count={view.triggers.length} />
+          <TriggerList triggers={view.triggers} />
+        </section>
+      )}
+
       <DdlBox table={view.name} title={`CREATE ${view.materialized ? "MATERIALIZED VIEW" : "VIEW"} statement`} />
     </>
   );

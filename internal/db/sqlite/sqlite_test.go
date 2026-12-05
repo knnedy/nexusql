@@ -33,6 +33,10 @@ func TestConformance(t *testing.T) {
 			},
 			Want:   map[string]string{"counted_touch": "AFTER UPDATE", "counted_log": "AFTER INSERT"},
 			Logged: 1,
+			View: []string{`CREATE VIEW counted_view AS SELECT id, n FROM counted`,
+				`CREATE TRIGGER counted_view_add INSTEAD OF INSERT ON counted_view BEGIN
+					INSERT INTO counted (id, n) VALUES (NEW.id, NEW.n);
+				END`},
 		},
 		Collation: dbtest.Collation{Want: "NOCASE", Setup: []string{`CREATE TABLE sorted (id INTEGER PRIMARY KEY,
 			code TEXT COLLATE NOCASE, plain TEXT COLLATE BINARY CHECK (plain COLLATE NOCASE <> 'x'), UNIQUE (plain COLLATE NOCASE))`}},

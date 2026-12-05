@@ -57,7 +57,7 @@ func SQL(m *Model) string {
 	for _, v := range m.Views {
 		b.WriteString("\n" + ViewSQL(m, v) + "\n")
 	}
-	if ts := w.triggers(m.Tables); len(ts) > 0 {
+	if ts := w.triggers(allTriggers(m)); len(ts) > 0 {
 		b.WriteString("\n")
 		for _, s := range ts {
 			b.WriteString("\n" + s + "\n")
@@ -66,22 +66,32 @@ func SQL(m *Model) string {
 	return strings.TrimRight(b.String(), "\n") + "\n"
 }
 
+// allTriggers are the tables' triggers, then the views'.
+func allTriggers(m *Model) []db.Trigger {
+	var out []db.Trigger
+	for _, t := range m.Tables {
+		out = append(out, t.Triggers...)
+	}
+	for _, v := range m.Views {
+		out = append(out, v.Triggers...)
+	}
+	return out
+}
+
 // triggers are the CREATE TRIGGERs of ts, each Postgres function once, before its first trigger.
-func (w sqlWriter) triggers(ts []*Table) []string {
+func (w sqlWriter) triggers(ts []db.Trigger) []string {
 	var out []string
 	seen := map[string]bool{}
-	for _, t := range ts {
-		for _, tr := range t.Triggers {
-			if tr.Function != "" && !seen[tr.Function] {
-				seen[tr.Function] = true
-				out = append(out, statement(tr.Function))
-			}
-			s := statement(tr.SQL)
-			if w.d.TriggerDelimiter && strings.Contains(strings.TrimSuffix(s, ";"), ";") {
-				s = "-- The mysql command-line client needs this between DELIMITER // and //.\n" + s
-			}
-			out = append(out, s)
+	for _, tr := range ts {
+		if tr.Function != "" && !seen[tr.Function] {
+			seen[tr.Function] = true
+			out = append(out, statement(tr.Function))
 		}
+		s := statement(tr.SQL)
+		if w.d.TriggerDelimiter && strings.Contains(strings.TrimSuffix(s, ";"), ";") {
+			s = "-- The mysql command-line client needs this between DELIMITER // and //.\n" + s
+		}
+		out = append(out, s)
 	}
 	return out
 }
@@ -97,13 +107,13 @@ func TableSQL(m *Model, name string) (string, bool) {
 	for _, t := range m.Tables {
 		if t.Name == name {
 			parts := append([]string{w.create(t)}, w.indexes(t)...)
-			parts = append(append(parts, w.foreignKeys(t)...), w.triggers([]*Table{t})...)
+			parts = append(append(parts, w.foreignKeys(t)...), w.triggers(t.Triggers)...)
 			return strings.Join(parts, "\n") + "\n", true
 		}
 	}
 	for _, v := range m.Views {
 		if v.Name == name {
-			return ViewSQL(m, v) + "\n", true
+			return strings.Join(append([]string{ViewSQL(m, v)}, w.triggers(v.Triggers)...), "\n") + "\n", true
 		}
 	}
 	return "", false
@@ -372,7 +382,7 @@ func sqlNotes(m *Model, comment, format string) string {
 		seqs = append(seqs, w.sequence(s))
 	}
 	return sqlNote(seqs, comment, format, "sequences; create them before the tables") +
-		sqlNote(w.triggers(m.Tables), comment, format, "triggers; create them in a migration") +
+		sqlNote(w.triggers(allTriggers(m)), comment, format, "triggers; create them in a migration") +
 		sqlNote(w.outsideKeys(), comment, format, "keys into other schemas; add them once those tables exist")
 }
 

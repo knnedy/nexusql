@@ -35,6 +35,10 @@ func TestConformance(t *testing.T) {
 			Want:     map[string]string{"counted_touch": "BEFORE UPDATE", "counted_log": "AFTER INSERT OR DELETE"},
 			Logged:   1,
 			Function: true,
+			View: []string{`CREATE VIEW counted_view AS SELECT id, n FROM counted`,
+				`CREATE FUNCTION add_counted() RETURNS trigger LANGUAGE plpgsql AS $$
+				BEGIN INSERT INTO counted (id, n) VALUES (NEW.id, NEW.n); RETURN NEW; END $$`,
+				`CREATE TRIGGER counted_view_add INSTEAD OF INSERT ON counted_view FOR EACH ROW EXECUTE FUNCTION add_counted()`},
 		},
 		Materialized: []string{
 			`CREATE TABLE books (id INTEGER PRIMARY KEY, title VARCHAR(80) NOT NULL, price INTEGER NOT NULL)`,

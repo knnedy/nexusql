@@ -155,6 +155,8 @@ export interface View {
   indexes?: Index[];
   /** A materialized view never refreshed: it has no rows to read until it is. */
   unpopulated?: boolean;
+  /** INSTEAD OF triggers that take the view's writes (PostgreSQL, SQLite). */
+  triggers?: Trigger[];
 }
 
 export interface SchemaResponse {

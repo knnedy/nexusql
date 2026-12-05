@@ -80,6 +80,7 @@ func Run(t *testing.T, h Harness) {
 	t.Run("OnUpdate", func(t *testing.T) { testOnUpdate(t, h) })
 	t.Run("Collation", func(t *testing.T) { testCollation(t, h) })
 	t.Run("Triggers", func(t *testing.T) { testTriggers(t, h) })
+	t.Run("ViewTriggers", func(t *testing.T) { testViewTriggers(t, h) })
 	t.Run("Sequences", func(t *testing.T) { testSequences(t, h) })
 	t.Run("Schemas", func(t *testing.T) { testSchemas(t, h) })
 }

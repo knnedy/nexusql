@@ -166,3 +166,24 @@ it("counts the overview in words that agree with the numbers", () => {
   rerender(<StructureView table={null} tables={[books]} relations={[]} onSelectTable={() => {}} onOpenData={() => {}} hrefFor={(t) => t} />);
   expect(screen.getByText(/between them/)).toHaveTextContent("1 table · 1 column · 0 keys between them");
 });
+
+it("lists a view's triggers, and leaves the section out when it has none", () => {
+  const shelf: View = {
+    ...views[0],
+    triggers: [{ name: "in_stock_add", timing: "INSTEAD OF", events: ["INSERT"], sql: "CREATE TRIGGER in_stock_add INSTEAD OF INSERT ON in_stock BEGIN SELECT 1; END" }],
+  };
+  const { rerender } = render(
+    <QueryClientProvider client={new QueryClient()}>
+      <StructureView table="in_stock" tables={tables} views={[shelf]} relations={[]} onSelectTable={() => {}} onOpenData={() => {}} hrefFor={(t) => t} />
+    </QueryClientProvider>,
+  );
+  const triggers = screen.getByRole("region", { name: /Triggers/ });
+  expect(within(triggers).getByText("in_stock_add")).toBeInTheDocument();
+  expect(within(triggers).getByText("INSTEAD OF INSERT")).toBeInTheDocument();
+  rerender(
+    <QueryClientProvider client={new QueryClient()}>
+      <StructureView table="in_stock" tables={tables} views={[{ ...views[0], triggers: [] }]} relations={[]} onSelectTable={() => {}} onOpenData={() => {}} hrefFor={(t) => t} />
+    </QueryClientProvider>,
+  );
+  expect(screen.queryByRole("region", { name: /Triggers/ })).toBeNull();
+});

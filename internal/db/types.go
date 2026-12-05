@@ -265,6 +265,8 @@ type View struct {
 	Indexes      []Index `json:"indexes,omitempty"`
 	// Unpopulated: a materialized view never refreshed; reading it fails until it is.
 	Unpopulated bool `json:"unpopulated,omitempty"`
+	// Triggers on a view run INSTEAD OF its writes (Postgres, SQLite), by name.
+	Triggers []Trigger `json:"triggers,omitempty"`
 }
 
 // Table returns the introspected table with this exact name.

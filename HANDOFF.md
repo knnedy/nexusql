@@ -1604,3 +1604,10 @@ SCHEMA SWITCHER (feat/schema-switcher; user OK'd 2026-12-05). Step 1: Provider.S
  (notes: schema switcher, keys into other schemas kept, sequences now reach the client).
  feat/schema-switcher fast-forwarded into main and pushed 2026-12-06; release notes
  docs/releases/v0.10.0.md written; tag v0.10.0 only when the user says release.
+VIEW TRIGGERS (feat/view-triggers, 2026-12-06; user: "start with easier items", order: view
+ triggers, seeder vs CHECK ranges, MySQL CALL result sets, then CLI freeze; app SQLite db later).
+ db.View.Triggers; Postgres relkind 'v' + SQLite tbl_name matching a view (MySQL has none).
+ Conformance ViewTriggers (INSTEAD OF INSERT recreated and run in an empty db). Export:
+ allTriggers(m) = tables' then views', after the views; a view's TableSQL ends with its
+ triggers; ORM notes include them. Structure lists a view's triggers only when it has some.
+ Releases from here are 0.10.x patches until 1.0.0 (user, 2026-12-06).

@@ -34,6 +34,7 @@ type View struct {
 	// Materialized views store their rows (Postgres) and may have indexes.
 	Materialized bool
 	Indexes      []Index
+	Triggers     []db.Trigger // INSTEAD OF its writes
 }
 
 type Enum struct {
@@ -172,7 +173,7 @@ func Build(schema *db.Schema, dialect db.Exporter) *Model {
 	nameRelations(m)
 	order, reads := viewOrder(schema.Views)
 	for _, v := range order {
-		vw := &View{Name: v.Name, Ident: unique(ident(v.Name), tableIdents), Definition: v.Definition, Reads: reads[v.Name], Materialized: v.Materialized}
+		vw := &View{Name: v.Name, Ident: unique(ident(v.Name), tableIdents), Definition: v.Definition, Reads: reads[v.Name], Materialized: v.Materialized, Triggers: v.Triggers}
 		used := map[string]bool{}
 		for _, f := range v.Fields {
 			vw.Fields = append(vw.Fields, &Field{Field: f, Ident: unique(ident(f.Name), used), Enum: enums[string(f.Type)]})

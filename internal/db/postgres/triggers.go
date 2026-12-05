@@ -15,7 +15,7 @@ FROM pg_trigger t
 JOIN pg_class c ON c.oid = t.tgrelid
 JOIN pg_namespace n ON n.oid = c.relnamespace
 JOIN pg_proc f ON f.oid = t.tgfoid
-WHERE n.nspname = $1 AND c.relkind IN ('r', 'p') AND NOT t.tgisinternal AND t.tgparentid = 0
+WHERE n.nspname = $1 AND c.relkind IN ('r', 'p', 'v') AND NOT t.tgisinternal AND t.tgparentid = 0
 ORDER BY c.relname, t.tgname
 `
 
@@ -29,15 +29,19 @@ const (
 	tgInstead  = 1 << 6
 )
 
-func (p *provider) introspectTriggers(ctx context.Context, schema string, tables []db.Table) error {
+// introspectTriggers gives each table and view of schema its triggers, by name.
+func (p *provider) introspectTriggers(ctx context.Context, schema string, tables []db.Table, views []db.View) error {
 	rows, err := p.pool.Query(ctx, queryTriggers, schema)
 	if err != nil {
 		return err
 	}
 	defer rows.Close()
-	byName := map[string]*db.Table{}
+	byName := map[string]*[]db.Trigger{}
 	for i := range tables {
-		byName[tables[i].Name] = &tables[i]
+		byName[tables[i].Name] = &tables[i].Triggers
+	}
+	for i := range views {
+		byName[views[i].Name] = &views[i].Triggers
 	}
 	for rows.Next() {
 		var table string
@@ -47,8 +51,8 @@ func (p *provider) introspectTriggers(ctx context.Context, schema string, tables
 			return err
 		}
 		tg.Timing, tg.Events = triggerType(typ)
-		if t := byName[table]; t != nil {
-			t.Triggers = append(t.Triggers, tg)
+		if ts := byName[table]; ts != nil {
+			*ts = append(*ts, tg)
 		}
 	}
 	return rows.Err()
