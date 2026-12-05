@@ -322,3 +322,6 @@ func defaultExpr(v string) string {
 	}
 	return "(" + v + ")"
 }
+
+// Schemas is nil: a connection reaches one database.
+func (p *provider) Schemas(context.Context) ([]db.SchemaName, error) { return nil, nil }

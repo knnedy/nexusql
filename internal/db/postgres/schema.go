@@ -303,3 +303,32 @@ func refAction(code string) db.RefAction {
 		"a": db.NoAction, "r": db.Restrict, "c": db.Cascade, "n": db.SetNull, "d": db.SetDefault,
 	}[code]
 }
+
+// querySchemas lists schemas the user may use that hold tables or views, and public.
+const querySchemas = `
+SELECT n.nspname, COUNT(c.oid) FILTER (WHERE c.relkind IN ('r', 'p', 'v', 'm'))
+FROM pg_namespace n
+LEFT JOIN pg_class c ON c.relnamespace = n.oid
+WHERE n.nspname <> 'information_schema' AND n.nspname NOT LIKE 'pg\_%'
+  AND has_schema_privilege(n.oid, 'USAGE')
+GROUP BY n.nspname
+HAVING COUNT(c.oid) FILTER (WHERE c.relkind IN ('r', 'p', 'v', 'm')) > 0 OR n.nspname = 'public'
+ORDER BY n.nspname
+`
+
+func (p *provider) Schemas(ctx context.Context) ([]db.SchemaName, error) {
+	rows, err := p.pool.Query(ctx, querySchemas)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []db.SchemaName
+	for rows.Next() {
+		var s db.SchemaName
+		if err := rows.Scan(&s.Name, &s.Tables); err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}

@@ -242,6 +242,12 @@ type Sequence struct {
 	Cycle     bool   `json:"cycle,omitempty"`
 }
 
+// SchemaName is a schema worth showing, with how many tables and views it holds.
+type SchemaName struct {
+	Name   string `json:"name"`
+	Tables int    `json:"tables"`
+}
+
 // View is a stored query; it has columns to read but no keys, and nothing writes to it.
 type View struct {
 	Name   string  `json:"name"`

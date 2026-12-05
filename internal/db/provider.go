@@ -80,6 +80,8 @@ func (r QueryResult) Records() []map[string]any {
 type ScriptOptions struct {
 	MaxRows  int  // rows returned from the last statement; 0 means no cap
 	ReadOnly bool // the database itself refuses every write in the run
+	// Schema resolves unqualified names in that schema for this run only; "" keeps the default.
+	Schema string
 }
 
 // KeyValue pins one primary-key column of a row.
@@ -134,6 +136,9 @@ type Provider interface {
 	Kind() ProviderKind
 
 	IntrospectSchema(ctx context.Context, schema string) (*Schema, error)
+	// Schemas lists the schemas holding tables or views, and the default one; nil where a
+	// connection has a single schema (MySQL, SQLite).
+	Schemas(ctx context.Context) ([]SchemaName, error)
 
 	// Row methods take introspected tables and fields only; callers resolve
 	// client input against the schema first, so providers never see raw names.

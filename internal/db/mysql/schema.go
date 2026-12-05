@@ -457,3 +457,6 @@ func (p *provider) introspectTableCollations(ctx context.Context, schema string,
 	}
 	return nil
 }
+
+// Schemas is nil: a connection reaches one database.
+func (p *provider) Schemas(context.Context) ([]db.SchemaName, error) { return nil, nil }

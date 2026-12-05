@@ -47,6 +47,7 @@ type Harness struct {
 	Collation Collation
 	Triggers  Triggers
 	Sequences Sequences
+	Schemas   Schemas
 	// URI names a fresh, empty database for outside tools; Connect opens one.
 	URI     func(t *testing.T) string
 	Connect func(t *testing.T, uri string) db.Provider
@@ -80,6 +81,7 @@ func Run(t *testing.T, h Harness) {
 	t.Run("Collation", func(t *testing.T) { testCollation(t, h) })
 	t.Run("Triggers", func(t *testing.T) { testTriggers(t, h) })
 	t.Run("Sequences", func(t *testing.T) { testSequences(t, h) })
+	t.Run("Schemas", func(t *testing.T) { testSchemas(t, h) })
 }
 
 // setup opens a fresh database with the fixture schema and rows loaded.

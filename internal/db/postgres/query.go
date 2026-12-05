@@ -19,7 +19,7 @@ func (p *provider) ExecuteScript(ctx context.Context, stmts []sqlscan.Statement,
 		return db.QueryResult{}, err
 	}
 	defer func() {
-		if err == nil && !res.Truncated && !opts.ReadOnly && sqlscan.OnlyReads(stmts) {
+		if err == nil && !res.Truncated && !opts.ReadOnly && opts.Schema == "" && sqlscan.OnlyReads(stmts) {
 			c.Release()
 			return
 		}
@@ -29,6 +29,11 @@ func (p *provider) ExecuteScript(ctx context.Context, stmts []sqlscan.Statement,
 		_ = c.Hijack().Close(cctx)
 	}()
 
+	if opts.Schema != "" { // the session is closed after the run, so the path goes with it
+		if _, err = exec(ctx, c, "SET search_path TO "+p.QuoteIdentifier(opts.Schema)+", public"); err != nil {
+			return db.QueryResult{}, err
+		}
+	}
 	if opts.ReadOnly {
 		// The snapshot taken by SELECT locks the mode: SET TRANSACTION READ WRITE
 		// is refused after a transaction's first query.

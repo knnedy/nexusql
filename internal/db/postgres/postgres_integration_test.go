@@ -44,6 +44,11 @@ func TestConformance(t *testing.T) {
 		RowStatements: []string{"(SELECT email FROM users) UNION (SELECT 'x')"},
 		Collation: dbtest.Collation{Want: "C", Setup: []string{`CREATE TABLE sorted (id INTEGER PRIMARY KEY,
 			code VARCHAR(20) COLLATE "C", plain VARCHAR(20))`}},
+		Schemas: dbtest.Schemas{Setup: []string{
+			`CREATE SCHEMA app`, `CREATE SCHEMA bare`,
+			`CREATE TABLE app.invoices (id integer PRIMARY KEY, total numeric)`,
+			`INSERT INTO app.invoices VALUES (1, 9.5)`,
+		}},
 		Sequences: dbtest.Sequences{Draws: "invoice_no", Setup: []string{
 			`CREATE SEQUENCE invoice_no AS integer START WITH 1000 INCREMENT BY 5 MINVALUE 10 MAXVALUE 99999 CACHE 3 CYCLE`,
 			`CREATE SEQUENCE ticket_no`,

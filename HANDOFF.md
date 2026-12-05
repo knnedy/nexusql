@@ -1572,3 +1572,15 @@ SEQUENCES step 2 (feat/sequences): MariaDB sequences were listed as TABLES (8 in
  (order_no via cmp.Or(maria(...), "DO 0")). MySQL, MariaDB 10.11/11.4, export-check green.
  NOTE: zsh does not word-split $VAR; write mutation backups with explicit paths.
 RELEASE v0.9.0 notes docs/releases/v0.9.0.md (sequences). Next: v0.10.0 = keys into other schemas (agree approach first), then v1.0.0.
+RESUME HERE (2026-12-05): v0.10.0 = multiple PostgreSQL schemas. Found: DefaultSchema() is hard-coded
+ "public" (postgres/schema.go), studio's schemaCache + identifier checks use only it, so an app in
+ its own schema shows an EMPTY database and Supabase auth/storage are invisible. PROPOSED (awaiting
+ user OK): schema switcher, one schema at a time (list schemas with tables; open on public, else the
+ first with tables); everything follows the choice; keys into other schemas shown in Structure /
+ details card ("-> auth.users.id") and kept as a commented ALTER TABLE in the SQL export. Backend
+ first; show a comp of the switcher in the user's browser before UI. MySQL/MariaDB databases later.
+SCHEMA SWITCHER (feat/schema-switcher; user OK'd 2026-12-05). Step 1: Provider.Schemas (Postgres:
+ usable schemas with tables/views + public, no pg_*/information_schema; MySQL/SQLite nil = no
+ switcher); ScriptOptions.Schema sets search_path "<s>", public for one console run and closes the
+ session after, so it never leaks into the pool. Steps: 2 studio/API active schema, 3 keys into
+ other schemas, 4 UI switcher (comp first).
