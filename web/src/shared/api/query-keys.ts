@@ -26,6 +26,7 @@ export const queryKeys = {
   tableRows: (table: string) => [...scope(), "rows", table] as const,
   export: (target: string | null, tables: readonly string[] = []) => [...scope(), "export", target, ...tables] as const,
   readOnly: () => [...scope(), "read-only"] as const,
+  schemas: () => [...scope(), "schemas"] as const,
 };
 
 /** Drops everything cached from any connection; call on connect and disconnect. */

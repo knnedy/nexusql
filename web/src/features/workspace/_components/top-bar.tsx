@@ -14,6 +14,7 @@ import { PROVIDERS } from "@/shared/types/provider";
 import { Kbd } from "@/shared/ui/kbd";
 import { Menu, MenuContent, MenuItem, MenuSeparator } from "@/shared/ui/menu";
 import { ThemeButton } from "@/shared/ui/theme-button";
+import { SchemaMenu } from "./schema-menu";
 
 function ConnectionStatus() {
   const { isSuccess, isError } = useSchema();
@@ -45,8 +46,16 @@ function AccessSwitch() {
   );
 }
 
-/** The app bar: project menu, connection, access and theme. */
-export function TopBar({ onSearch, skipTo }: { onSearch: () => void; /** Id of what the skip link focuses. */ skipTo: string }) {
+/** The app bar: project menu, schema, connection, access and theme. */
+export function TopBar({
+  onSearch,
+  skipTo,
+  onSchemaSwitched,
+}: {
+  onSearch: () => void;
+  /** Id of what the skip link focuses. */ skipTo: string;
+  /** Another schema is shown: whatever was selected belongs to the old one. */ onSchemaSwitched?: () => void;
+}) {
   const router = useRouter();
   const disconnect = useDisconnect();
   // The session lives in sessionStorage, which the server never sees.
@@ -85,6 +94,7 @@ export function TopBar({ onSearch, skipTo }: { onSearch: () => void; /** Id of w
           </MenuItem>
         </MenuContent>
       </Menu.Root>
+      <SchemaMenu onSwitched={onSchemaSwitched} />
       <div className="flex min-w-0 flex-1 justify-center px-4">
         <button
           type="button"

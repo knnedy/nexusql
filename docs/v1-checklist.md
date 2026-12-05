@@ -48,7 +48,8 @@ Exports and Structure either keep a schema feature or say plainly that they leav
       ORM formats list them as SQL comments. MariaDB sequences no longer show up as tables.
 - [x] **Keys into other schemas** (and MySQL databases) are read apart from relations, naming
       their schema; the SQL export keeps them as commented `ALTER TABLE`, ORM formats as notes.
-      One schema is shown at a time; PostgreSQL can switch (API done, UI switcher next).
+      One schema is shown at a time; PostgreSQL switches from the top bar, and Structure lists
+      keys into other schemas by their schema.
 - [x] **MySQL table-level collation** (which sets the charset) is read and recreated by the SQL
       export; a column taking it now reports it, so every format keeps it per column.
 - [x] A MySQL `CALL` shows only its first result set: a known limit (ADR 0010), in the README.

@@ -1595,3 +1595,10 @@ SCHEMA SWITCHER (feat/schema-switcher; user OK'd 2026-12-05). Step 1: Provider.S
  ORM formats get it via sqlNotes. Studio filters Outside by IsUserTable. TS types added
  (SchemaList, SchemaName, outside, targetSchema). Next: step 4 UI (switcher + outside keys in
  Structure), comp in the user's browser first.
+ Step 4: SchemaMenu (top bar, after the project; hidden under 2 schemas) via useSchemas
+ (PUT then invalidate the connection's queries, clears the selected table). Structure lists
+ Outside keys under "Points to" as schema.table, plain text. Fixes found on screenshots:
+ GET /api/schema now sends db.Schema whole (outside + sequences were dropped; API Postgres
+ test api_integration_test.go), overview plurals ("1 key"). Diagram details card does not
+ show outside keys (not drawn). SCHEMA SWITCHER COMPLETE; v0.10.0 ready to release when asked
+ (notes: schema switcher, keys into other schemas kept, sequences now reach the client).

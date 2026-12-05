@@ -22,6 +22,8 @@ interface StructureViewProps {
   tables: Table[];
   views?: View[];
   relations: Relation[];
+  /** Keys into other schemas, listed with the table's own but not linked. */
+  outside?: Relation[];
   counts?: RowCounts;
   onSelectTable: (table: string) => void;
   onOpenData: (table: string) => void;
@@ -47,13 +49,13 @@ function TableLink({ table, hrefFor, onSelectTable, className, children }: { tab
 }
 
 /** The chosen table's columns, keys and DDL; every table at a glance when none is chosen. */
-export function StructureView({ table, tables, views = [], relations, counts, onSelectTable, onOpenData, hrefFor }: StructureViewProps) {
+export function StructureView({ table, tables, views = [], relations, outside = [], counts, onSelectTable, onOpenData, hrefFor }: StructureViewProps) {
   const chosen = tables.find((t) => t.name === table);
   const chosenView = chosen ? undefined : views.find((v) => v.name === table);
   return (
     <div className="absolute inset-0 overflow-auto px-6 pt-5 pb-7">
       {chosen ? (
-        <TableStructure key={chosen.name} table={chosen} relations={relations} onSelectTable={onSelectTable} onOpenData={onOpenData} hrefFor={hrefFor} />
+        <TableStructure key={chosen.name} table={chosen} relations={relations} outside={outside} onSelectTable={onSelectTable} onOpenData={onOpenData} hrefFor={hrefFor} />
       ) : chosenView ? (
         <ViewStructure key={chosenView.name} view={chosenView} tables={tables} views={views} onSelectTable={onSelectTable} onOpenData={onOpenData} hrefFor={hrefFor} />
       ) : (
@@ -96,6 +98,11 @@ const Box = ({ className, ...rest }: React.ComponentProps<"div">) => (
   <div className={cx("overflow-hidden rounded-card border border-line-strong bg-panel", className)} {...rest} />
 );
 
+/** "1 table", "2 tables": English plurals for the overview's nouns, which all take an s. */
+function counted(n: number, noun: string) {
+  return `${n} ${noun}${n === 1 ? "" : "s"}`;
+}
+
 function Overview({ tables, relations, counts, onSelectTable, hrefFor }: Pick<StructureViewProps, "tables" | "relations" | "counts" | "onSelectTable" | "hrefFor">) {
   const rows = tableOverview(tables, relations);
   const columns = rows.reduce((n, r) => n + r.columns, 0);
@@ -104,7 +111,7 @@ function Overview({ tables, relations, counts, onSelectTable, hrefFor }: Pick<St
     <>
       <h2 className="text-heading font-semibold tracking-tight text-fg">Structure</h2>
       <p className="mt-0.5 text-body text-fg-subtle tabular-nums">
-        {rows.length} tables · {columns} columns · {keys} keys between them
+        {counted(rows.length, "table")} · {counted(columns, "column")} · {counted(keys, "key")} between them
       </p>
       <p className="mt-3 mb-4 text-body text-fg-subtle">Choose a table to see its columns, keys and indexes.</p>
       <Box>
@@ -239,10 +246,10 @@ function RuleTag({ rule, onSelectTable, hrefFor }: { rule: Rule; onSelectTable: 
   }
 }
 
-function TableStructure({ table, relations, onSelectTable, onOpenData, hrefFor }: { table: Table; relations: Relation[]; onSelectTable: (t: string) => void; onOpenData: (t: string) => void; hrefFor: (t: string) => string }) {
+function TableStructure({ table, relations, outside, onSelectTable, onOpenData, hrefFor }: { table: Table; relations: Relation[]; outside: Relation[]; onSelectTable: (t: string) => void; onOpenData: (t: string) => void; hrefFor: (t: string) => string }) {
   const rules = columnRules(table, relations);
   const keys = tableKeys(table, relations).filter((k) => k.kind !== "FOREIGN KEY");
-  const out = relations.filter((r) => r.sourceTable === table.name);
+  const out = [...relations, ...outside].filter((r) => r.sourceTable === table.name);
   const into = relations.filter((r) => r.targetTable === table.name && r.sourceTable !== table.name);
 
   return (
@@ -537,17 +544,25 @@ function Links({ label, direction, relations, onSelectTable, hrefFor }: { label:
       {relations.map((r) => {
         const other = direction === "out" ? r.targetTable : r.sourceTable;
         const effect = deleteEffect(r.onDelete, direction, other);
+        // In another schema: named with it, and not a link, since it is not in view.
+        const away = direction === "out" && r.targetSchema;
         return (
           <div key={r.constraintName + direction} className="grid grid-cols-[1rem_minmax(0,1fr)_auto] items-baseline gap-2 border-t border-line px-3 py-2.5">
             <span aria-hidden className="font-mono text-label text-relation">{direction === "out" ? "→" : "←"}</span>
             <span className="min-w-0">
-              <TableLink
-                table={other}
-                hrefFor={hrefFor}
-                onSelectTable={onSelectTable}
-                className="font-mono font-medium text-relation hover:underline focus-visible:outline-2 focus-visible:outline-accent">
-                {other}
-              </TableLink>
+              {away ? (
+                <span translate="no" title={`In schema ${r.targetSchema}; switch schema to open it`} className="font-mono font-medium text-fg-muted">
+                  {r.targetSchema}.{other}
+                </span>
+              ) : (
+                <TableLink
+                  table={other}
+                  hrefFor={hrefFor}
+                  onSelectTable={onSelectTable}
+                  className="font-mono font-medium text-relation hover:underline focus-visible:outline-2 focus-visible:outline-accent">
+                  {other}
+                </TableLink>
+              )}
               <span translate="no" className="block truncate font-mono text-label text-fg-subtle">
                 {r.sourceFields.join(", ")} → {r.targetFields.join(", ")}
               </span>

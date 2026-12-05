@@ -20,7 +20,7 @@ import {
   UpdateRowRequest,
   UpdateRowResponse,
 } from "@/shared/types/rows";
-import { SchemaResponse, RowCounts } from "@/shared/types/schema";
+import { SchemaResponse, RowCounts, type SchemaList } from "@/shared/types/schema";
 import type { SeedRequest, SeedResponse, SeedSample } from "@/shared/types/seed";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
@@ -117,6 +117,19 @@ export const api = {
 
   schema(): Promise<SchemaResponse> {
     return request<SchemaResponse>("/api/schema");
+  },
+
+  schemas: {
+    list(): Promise<SchemaList> {
+      return request<SchemaList>("/api/schemas");
+    },
+
+    setActive(name: string): Promise<SchemaList> {
+      return request<SchemaList>("/api/schemas/active", {
+        method: "PUT",
+        body: JSON.stringify({ name }),
+      });
+    },
   },
 
   rows(

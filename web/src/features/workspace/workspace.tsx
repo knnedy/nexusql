@@ -154,6 +154,7 @@ function WorkspaceInner() {
           setSearchOpen(true);
         }}
         skipTo={tabId(TABS_ID, view)}
+        onSchemaSwitched={() => selectTable(null)}
       />
       <TablesSidebar
         counts={counts}
@@ -208,6 +209,7 @@ function WorkspaceInner() {
                   tables={schema?.tables ?? []}
                   views={schema?.views}
                   relations={relations}
+                  outside={schema?.outside}
                   onSelectTable={selectTable}
                   onOpenData={(name) => go({ ...selectTableUpdates(name), view: "data" })}
                   hrefFor={(name) => `/studio/?${nextSearch(params, selectTableUpdates(name))}`}
