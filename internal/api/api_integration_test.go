@@ -38,3 +38,30 @@ CREATE SEQUENCE order_no; CREATE TABLE orders (id integer PRIMARY KEY, buyer int
 		t.Errorf("sequences = %+v, want order_no", res.Sequences)
 	}
 }
+
+// POST /query sends every result set a MySQL CALL returns, the first as today.
+func TestQuerySendsEveryResultSet(t *testing.T) {
+	h := newAPI(t)
+	if w := call(h, "POST", "/connect", `{"uri":"`+dbtest.MySQLDB(t)+`","name":"sets"}`); w.Code != http.StatusOK {
+		t.Fatalf("connect: %d %s", w.Code, w.Body)
+	}
+	sql := "CREATE PROCEDURE two() BEGIN SELECT 1 AS a; SELECT 2 AS b, 3 AS c; END; CALL two()"
+	w := call(h, "POST", "/query", `{"sql":`+strconv.Quote(sql)+`,"confirmed":true}`)
+	var res struct {
+		Columns []string
+		More    []struct {
+			Columns, ColumnTypes []string
+			Rows                 [][]any
+			Truncated            bool
+		}
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &res); err != nil || w.Code != http.StatusOK {
+		t.Fatalf("POST /query: %d %s", w.Code, w.Body)
+	}
+	if len(res.Columns) != 1 || res.Columns[0] != "a" || len(res.More) != 1 {
+		t.Fatalf("got %s, want a then one more set", w.Body)
+	}
+	if m := res.More[0]; len(m.Columns) != 2 || m.Columns[1] != "c" || len(m.ColumnTypes) != 2 || len(m.Rows) != 1 || m.Truncated {
+		t.Fatalf("more[0] = %+v, want b, c with one row", m)
+	}
+}

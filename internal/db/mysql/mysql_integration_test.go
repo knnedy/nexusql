@@ -243,6 +243,62 @@ func TestStatementsThatMayReturnRows(t *testing.T) {
 	}
 }
 
+func TestCallShowsEveryResultSet(t *testing.T) {
+	ctx := context.Background()
+	p, err := mysql.Connect(ctx, dbtest.MySQLDB(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(p.Close)
+	if _, err := dbtest.Script(ctx, p, `CREATE TABLE nums (n INT); INSERT INTO nums VALUES (3), (1), (2);
+		CREATE PROCEDURE report() BEGIN
+			SELECT count(*) AS total FROM nums;
+			SELECT n FROM nums ORDER BY n;
+			SELECT 'x' AS a, 'y' AS b;
+		END`, 0); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Run("in order, after the first", func(t *testing.T) {
+		res, err := dbtest.Script(ctx, p, "CALL report()", 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(res.Columns) != 1 || res.Columns[0] != "total" || dbtestStr(res.Rows[0][0]) != "3" {
+			t.Fatalf("first set %v %v, want total 3", res.Columns, res.Rows)
+		}
+		if len(res.More) != 2 {
+			t.Fatalf("got %d more sets, want 2 (the status packet is not a set)", len(res.More))
+		}
+		if m := res.More[0]; len(m.Columns) != 1 || m.Columns[0] != "n" || len(m.Rows) != 3 || dbtestStr(m.Rows[0][0]) != "1" || m.Truncated {
+			t.Fatalf("second set %+v, want n 1,2,3", m)
+		}
+		if m := res.More[1]; len(m.Columns) != 2 || m.Columns[1] != "b" || len(m.ColumnTypes) != 2 || dbtestStr(m.Rows[0][1]) != "y" {
+			t.Fatalf("third set %+v, want a, b = x, y", m)
+		}
+	})
+
+	t.Run("a later set that fails fails the run", func(t *testing.T) {
+		_, err := dbtest.Script(ctx, p, "CREATE PROCEDURE broken() BEGIN SELECT 1 AS a; SELECT * FROM missing; END; CALL broken()", 0)
+		if err == nil || !strings.Contains(err.Error(), "missing") {
+			t.Fatalf("err = %v, want the missing table reported", err)
+		}
+	})
+
+	t.Run("caps each set and reads none after a cut one", func(t *testing.T) {
+		res, err := dbtest.Script(ctx, p, "CALL report()", 2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.Truncated || len(res.More) != 1 || len(res.More[0].Rows) != 2 || !res.More[0].Truncated {
+			t.Fatalf("got first truncated=%v, more %+v; want the second set cut at 2 rows and no third", res.Truncated, res.More)
+		}
+		if _, err := dbtest.Script(ctx, p, "SELECT 1", 0); err != nil {
+			t.Fatalf("the pool is unusable after a cut set: %v", err)
+		}
+	})
+}
+
 func dbtestStr(v any) string {
 	if b, ok := v.([]byte); ok {
 		return string(b)

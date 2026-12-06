@@ -62,6 +62,8 @@ type QueryResult struct {
 	RowsAffected int64
 	IsWrite      bool
 	Truncated    bool // more rows existed beyond the cap
+	// More holds the last statement's further result sets (a MySQL CALL), each capped alone.
+	More []QueryResult
 }
 
 // Records keys each row by column name, for results whose names are unique.

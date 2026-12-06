@@ -18,6 +18,15 @@ type queryResponse struct {
 	Truncated            bool     `json:"truncated"`
 	Statements           int      `json:"statements"`
 	RequiresConfirmation bool     `json:"requiresConfirmation"`
+	// More is the last statement's further result sets, after the one above; usually empty.
+	More []resultSet `json:"more"`
+}
+
+type resultSet struct {
+	Columns     []string `json:"columns"`
+	ColumnTypes []string `json:"columnTypes"`
+	Rows        [][]any  `json:"rows"`
+	Truncated   bool     `json:"truncated"`
 }
 
 func (h *handler) handleQuery(w http.ResponseWriter, r *http.Request) {
@@ -42,6 +51,10 @@ func (h *handler) handleQuery(w http.ResponseWriter, r *http.Request) {
 	if res.Rows == nil {
 		res.Rows = [][]any{}
 	}
+	more := make([]resultSet, len(res.More))
+	for i, m := range res.More {
+		more[i] = resultSet{Columns: m.Columns, ColumnTypes: m.ColumnTypes, Rows: m.Rows, Truncated: m.Truncated}
+	}
 	writeJSON(w, http.StatusOK, queryResponse{
 		Columns:              res.Columns,
 		ColumnTypes:          res.ColumnTypes,
@@ -51,5 +64,6 @@ func (h *handler) handleQuery(w http.ResponseWriter, r *http.Request) {
 		Truncated:            res.Truncated,
 		Statements:           res.Statements,
 		RequiresConfirmation: res.RequiresConfirmation,
+		More:                 more,
 	})
 }

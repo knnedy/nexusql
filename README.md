@@ -122,11 +122,10 @@ The full test suite, exports recreated by their own tools included, runs on ever
 
 Known limits:
 
-- **Not read yet:** schemas other than `public` on PostgreSQL, and foreign keys into them. Exports leave these out.
+- **One PostgreSQL schema at a time:** switch it from the top bar. Foreign keys into other schemas (or MySQL databases) are listed in Structure and kept as commented `ALTER TABLE` in the SQL export, as notes in ORM formats.
 - **Sequences** (PostgreSQL, MariaDB) are recreated by the SQL export, before the tables that draw from them; ORM formats list them as SQL comments.
 - **A MySQL table's own collation** is recreated by the SQL export; ORM formats keep each column's collation but not the table default, which only matters for columns added later.
 - Where an export format has no way to say something (an index shape, a CHECK, a view, a trigger), the export keeps it as a comment, usually with the SQL to add it.
-- A MySQL `CALL` whose procedure returns several result sets shows the first in the SQL console.
 - In the SQL console, a MariaDB JSON value shows as text; the data grid shows it as JSON.
 
 ---

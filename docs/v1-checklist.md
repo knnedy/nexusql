@@ -53,7 +53,8 @@ Exports and Structure either keep a schema feature or say plainly that they leav
       keys into other schemas by their schema.
 - [x] **MySQL table-level collation** (which sets the charset) is read and recreated by the SQL
       export; a column taking it now reports it, so every format keeps it per column.
-- [x] A MySQL `CALL` shows only its first result set: a known limit (ADR 0010), in the README.
+- [x] A MySQL `CALL` that returns several result sets shows each in its own tab in the SQL console
+      (each capped at the row limit; a cut set ends the reading).
 
 ## Before tagging
 

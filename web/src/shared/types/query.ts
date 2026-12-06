@@ -21,4 +21,14 @@ export interface QueryResponse {
   /** Statements run; rows and columns come from the last one. */
   statements: number;
   requiresConfirmation: boolean;
+  /** The last statement's further result sets (a MySQL CALL), after the one above. */
+  more: ResultSet[];
+}
+
+/** One further result set; capped on its own. */
+export interface ResultSet {
+  columns: string[];
+  columnTypes: string[];
+  rows: unknown[][];
+  truncated: boolean;
 }

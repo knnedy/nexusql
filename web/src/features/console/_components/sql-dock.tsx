@@ -10,10 +10,11 @@ import { clampHeight, errorLine, isNumeric, loadHistory, MIN_DOCK, nearMiss, sav
 import { toCsv } from "@/shared/lib/csv";
 import { cx } from "@/shared/lib/cx";
 import { studioSession } from "@/shared/lib/session-storage";
-import type { QueryResponse } from "@/shared/types/query";
+import type { QueryResponse, ResultSet } from "@/shared/types/query";
 import { Button, IconButton } from "@/shared/ui/button";
 import { Kbd } from "@/shared/ui/kbd";
 import { Menu, MenuContent, MenuItem } from "@/shared/ui/menu";
+import { TabPanel, Tabs } from "@/shared/ui/tabs";
 import { useToast } from "@/shared/ui/toast";
 
 const MAX_HISTORY = 20;
@@ -27,12 +28,13 @@ function plural(n: number, word: string) {
   return `${n} ${word}${n === 1 ? "" : "s"}`;
 }
 
+const rowCount = (set: ResultSet) => (set.truncated ? `first ${plural(set.rows.length, "row")}, more not shown` : plural(set.rows.length, "row"));
+
 /** One line on what the last run gave back. */
 function summary(result: QueryResponse): string {
   const tail = result.statements > 1 ? ` · last of ${result.statements} statements` : "";
-  if (result.columns.length > 0) {
-    return (result.truncated ? `first ${plural(result.rows.length, "row")}, more not shown` : plural(result.rows.length, "row")) + tail;
-  }
+  if (result.more.length > 0) return `${result.more.length + 1} result sets` + tail;
+  if (result.columns.length > 0) return rowCount(result) + tail;
   return (result.isWrite ? `${plural(result.rowsAffected, "row")} affected` : "Done") + tail;
 }
 
@@ -70,6 +72,7 @@ export function SqlDock({ open, onOpenChange, tables = [] }: { open: boolean; on
   const [hasSelection, setHasSelection] = useState(false);
   const [height, setHeight] = useState(storedHeight);
   const [maximized, setMaximized] = useState(false);
+  const [setAt, setSetAt] = useState(0);
   const started = useRef(0);
   const editorRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ y: number; h: number } | null>(null);
@@ -79,6 +82,8 @@ export function SqlDock({ open, onOpenChange, tables = [] }: { open: boolean; on
   const result = runQuery.data;
   const confirming = !!result?.requiresConfirmation && pendingConfirm;
   const done = result && !result.requiresConfirmation ? result : null;
+  const sets: ResultSet[] = done ? [done, ...done.more] : [];
+  const shownSet = sets[Math.min(setAt, sets.length - 1)];
   const errorText = runQuery.isError ? (runQuery.error instanceof Error ? runQuery.error.message : "Query failed") : "";
   const miss = errorText ? nearMiss(errorText, tables, ranSql) : null;
   const failedLine = miss ? errorLine(ranSql, miss.wrong) : null;
@@ -135,6 +140,7 @@ export function SqlDock({ open, onOpenChange, tables = [] }: { open: boolean; on
             return;
           }
           setPendingConfirm(false);
+          setSetAt(0);
           const next = [{ sql: target.sql, ranAt: Date.now() }, ...history.filter((e) => e.sql !== target.sql)].slice(0, MAX_HISTORY);
           setHistory(next);
           saveHistory(project, next);
@@ -151,9 +157,9 @@ export function SqlDock({ open, onOpenChange, tables = [] }: { open: boolean; on
   }
 
   async function copy(format: "json" | "csv") {
-    if (!done || done.columns.length === 0) return;
+    if (!shownSet || shownSet.columns.length === 0) return;
     try {
-      await navigator.clipboard.writeText(format === "json" ? JSON.stringify(toRecords(done.columns, done.rows), null, 2) : toCsv(done.columns, done.rows));
+      await navigator.clipboard.writeText(format === "json" ? JSON.stringify(toRecords(shownSet.columns, shownSet.rows), null, 2) : toCsv(shownSet.columns, shownSet.rows));
       setCopied(format);
       setTimeout(() => setCopied(null), 1500);
     } catch {
@@ -372,13 +378,32 @@ export function SqlDock({ open, onOpenChange, tables = [] }: { open: boolean; on
               </div>
             )}
             {!done && !confirming && !runQuery.isError && <p className="m-auto text-label text-fg-subtle">Results of the last query show here.</p>}
-            {done && done.columns.length > 0 && (
+            {shownSet && shownSet.columns.length > 0 && (
               <>
-                <div className="flex h-8 shrink-0 items-center gap-1 border-b border-line pr-2 pl-3 text-label text-fg-subtle">
-                  <span className="mr-auto tabular-nums">
-                    {summary(done)}
-                    {elapsedMs !== null && ` · ${elapsedMs.toFixed(0)} ms`}
-                  </span>
+                <div className={cx("flex h-8 shrink-0 items-center gap-1 border-b border-line pr-2 text-label text-fg-subtle", sets.length > 1 ? "pl-1" : "pl-3")}>
+                  {sets.length > 1 ? (
+                    <Tabs
+                      label="Result sets"
+                      idPrefix="result-set"
+                      value={String(setAt)}
+                      onChange={(id) => setSetAt(Number(id))}
+                      className="mr-auto min-w-0 overflow-x-auto"
+                      items={sets.map((set, i) => ({
+                        id: String(i),
+                        label: (
+                          <>
+                            Result {i + 1}
+                            <span className="text-caption font-normal whitespace-nowrap text-fg-subtle tabular-nums">{rowCount(set)}</span>
+                          </>
+                        ),
+                      }))}
+                    />
+                  ) : (
+                    <span className="mr-auto tabular-nums">
+                      {summary(done!)}
+                      {elapsedMs !== null && ` · ${elapsedMs.toFixed(0)} ms`}
+                    </span>
+                  )}
                   <Button size="sm" variant="ghost" onClick={() => copy("csv")}>
                     {copied === "csv" ? <Check aria-hidden /> : <Copy aria-hidden />}
                     Copy CSV
@@ -391,7 +416,13 @@ export function SqlDock({ open, onOpenChange, tables = [] }: { open: boolean; on
                     {copied ? `Copied as ${copied.toUpperCase()}` : ""}
                   </span>
                 </div>
-                <ResultTable result={done} />
+                {sets.length > 1 ? (
+                  <TabPanel idPrefix="result-set" id={String(setAt)} className="flex min-h-0 flex-1 flex-col">
+                    <ResultTable result={shownSet} />
+                  </TabPanel>
+                ) : (
+                  <ResultTable result={shownSet} />
+                )}
               </>
             )}
             {done && done.columns.length === 0 && <p className="m-auto text-label text-fg-subtle">The statement returns no rows.</p>}
@@ -402,7 +433,7 @@ export function SqlDock({ open, onOpenChange, tables = [] }: { open: boolean; on
   );
 }
 
-function ResultTable({ result }: { result: QueryResponse }) {
+function ResultTable({ result }: { result: ResultSet }) {
   if (result.rows.length === 0) return <p className="m-auto text-label text-fg-subtle">The query returned no rows.</p>;
   const numeric = result.columns.map((c, i) => isNumeric(result.columnTypes?.[i] ?? "", result.rows.find((r) => r[i] !== null)?.[i]));
   return (

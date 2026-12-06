@@ -206,6 +206,15 @@ type QueryResult struct {
 	Truncated            bool // only the first MaxRows rows are included
 	Statements           int  // how many ran; the rows are the last one's
 	RequiresConfirmation bool
+	More                 []ResultSet // the last statement's further result sets (a MySQL CALL)
+}
+
+// ResultSet is one further result set of a console query, capped on its own.
+type ResultSet struct {
+	Columns     []string
+	ColumnTypes []string
+	Rows        [][]any
+	Truncated   bool
 }
 
 // Query runs console SQL; destructive SQL needs confirmed=true.
@@ -245,8 +254,16 @@ func (s *Service) Query(ctx context.Context, sql string, confirmed bool) (QueryR
 	}
 	return QueryResult{
 		Columns: res.Columns, ColumnTypes: res.ColumnTypes, Rows: res.Rows, RowsAffected: res.RowsAffected,
-		IsWrite: res.IsWrite, Truncated: res.Truncated, Statements: len(stmts),
+		IsWrite: res.IsWrite, Truncated: res.Truncated, Statements: len(stmts), More: moreSets(res.More),
 	}, nil
+}
+
+func moreSets(more []db.QueryResult) []ResultSet {
+	out := make([]ResultSet, len(more))
+	for i, m := range more {
+		out[i] = ResultSet{Columns: m.Columns, ColumnTypes: m.ColumnTypes, Rows: m.Rows, Truncated: m.Truncated}
+	}
+	return out
 }
 
 // Seed inserts fake rows into every table of the active connection.

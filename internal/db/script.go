@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"database/sql/driver"
 	"fmt"
+	"slices"
 
 	"github.com/knnedy/nexusql/internal/sqlscan"
 )
@@ -35,7 +36,7 @@ func RunScript(ctx context.Context, s SQLSession, stmts []sqlscan.Statement, opt
 	}
 	defer func() {
 		switch {
-		case err == nil && !res.Truncated && !opts.ReadOnly && sqlscan.OnlyReads(stmts):
+		case err == nil && !res.Cut() && !opts.ReadOnly && sqlscan.OnlyReads(stmts):
 		case s.Keep: // closing would drop the database; undo the session instead
 			bg := context.Background()
 			_, _ = c.ExecContext(bg, "ROLLBACK")
@@ -85,9 +86,24 @@ func queryCapped(ctx context.Context, c *sql.Conn, text string, maxRows int,
 		return QueryResult{}, err
 	}
 	res, err := scan(rows, maxRows)
-	if res.Truncated {
+	// A cut set ends the reading: the rest of the stream is dropped with the connection.
+	for err == nil && !res.Cut() && rows.NextResultSet() {
+		var more QueryResult
+		if more, err = scan(rows, maxRows); err == nil { // the driver skips CALL's closing status set
+			res.More = append(res.More, more)
+		}
+	}
+	if err == nil {
+		err = rows.Err()
+	}
+	if res.Cut() {
 		cancel() // before Close: MySQL would otherwise read every remaining row
 	}
 	rows.Close()
 	return res, err
+}
+
+// Cut reports whether any result set stopped at the row cap.
+func (r QueryResult) Cut() bool {
+	return r.Truncated || slices.ContainsFunc(r.More, func(m QueryResult) bool { return m.Truncated })
 }

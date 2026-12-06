@@ -1615,3 +1615,13 @@ VIEW TRIGGERS (feat/view-triggers, 2026-12-06; user: "start with easier items", 
  CLI FROZEN (2026-12-06): flags moved to defineFlags(fs)/usage(fs) in cmd/nexusql/main.go;
  frozen_test.go pins names, defaults, usage forms. Seeder vs CHECK backlog was already done
  (seed-checks, 2026-12-02). MySQL CALL result sets deferred: needs API + results UI (comp first).
+CALL RESULT SETS (feat/call-result-sets, 2026-12-06; user: "I'll trust you", double-check asked).
+ Comp .impeccable/mocks/workspace-sql-sets.html?state=sets. Revised after review: tabs share the
+ result bar with Copy (no extra row), use the Tabs primitive (arrows/Home/End), each tab names its
+ row count, Copy acts on the open tab, a new run opens on Result 1; one set = no tabs, as before.
+ Backend: db.QueryResult.More (queryCapped loops NextResultSet; go-sql-driver already skips CALL's
+ closing status set, checked on MySQL 8.4 + MariaDB 10.11/11.4). Each set capped alone; a cut set
+ ends the reading (Cut() closes the connection). An error in a later set fails the run. studio
+ ResultSet, API `more` (always an array). README limit removed; its stale "schemas other than
+ public not read" line rewritten (switcher shipped in 0.10.0). ADR 0010 + checklist updated.
+ Real screenshots (bin + mysql:8.4 container, scratch HOME): matches the comp in both themes.

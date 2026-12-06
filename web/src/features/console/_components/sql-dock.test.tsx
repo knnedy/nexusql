@@ -12,7 +12,7 @@ import { SqlDock } from "./sql-dock";
 
 const base: QueryResponse = {
   columns: [], columnTypes: [], rows: [], rowsAffected: 0, isWrite: false,
-  truncated: false, statements: 1, requiresConfirmation: false,
+  truncated: false, statements: 1, requiresConfirmation: false, more: [],
 };
 const pets: QueryResponse = { ...base, columns: ["name"], rows: [["Rex"], ["Tom"]] };
 
@@ -57,6 +57,41 @@ it("runs on Ctrl+Enter and shows the rows with their count", async () => {
   expect(screen.getByRole("status")).toHaveTextContent(/2 rows/);
   // Scrollable by keyboard: the results can take focus.
   expect(screen.getByRole("region", { name: "Query results" })).toHaveAttribute("tabindex", "0");
+});
+
+const report: QueryResponse = {
+  ...base, isWrite: true, columns: ["total"], columnTypes: ["bigint"], rows: [[3]],
+  more: [{ columns: ["n"], columnTypes: ["int"], rows: [[1], [2]], truncated: false }],
+};
+
+it("shows each result set of a CALL in its own tab, copying the open one", async () => {
+  vi.spyOn(api, "query").mockResolvedValue(report);
+  const write = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, "clipboard", { value: { writeText: write }, configurable: true });
+  renderDock();
+  await run("CALL report()");
+  const first = await screen.findByRole("tab", { name: /Result 1\s*1 row/ });
+  expect(first).toHaveAttribute("aria-selected", "true");
+  expect(screen.getByRole("cell", { name: "3" })).toBeInTheDocument();
+  expect(screen.getByRole("status")).toHaveTextContent("2 result sets");
+
+  await userEvent.click(screen.getByRole("tab", { name: /Result 2\s*2 rows/ }));
+  expect(screen.getByRole("cell", { name: "2" })).toBeInTheDocument();
+  expect(screen.queryByRole("cell", { name: "3" })).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Copy CSV" }));
+  expect(write).toHaveBeenCalledWith("n\n1\n2");
+
+  await userEvent.click(editor()); // a new run opens on the first set
+  await userEvent.keyboard("{Control>}{Enter}{/Control}");
+  await waitFor(() => expect(screen.getByRole("tab", { name: /Result 1/ })).toHaveAttribute("aria-selected", "true"));
+});
+
+it("shows no tabs for a single result set", async () => {
+  vi.spyOn(api, "query").mockResolvedValue(pets);
+  renderDock();
+  await run("SELECT name FROM pets");
+  await screen.findByRole("cell", { name: "Rex" });
+  expect(screen.queryByRole("tablist")).toBeNull();
 });
 
 it("asks before a write and sends the confirmation when told to run it", async () => {

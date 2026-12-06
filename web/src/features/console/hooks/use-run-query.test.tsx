@@ -9,7 +9,7 @@ import { useRunQuery } from "./use-run-query";
 
 const write: QueryResponse = {
   columns: [], columnTypes: [], rows: [], rowsAffected: 0, isWrite: true,
-  truncated: false, statements: 1, requiresConfirmation: false,
+  truncated: false, statements: 1, requiresConfirmation: false, more: [],
 };
 
 it("a console write marks everything read from the connection stale", async () => {
