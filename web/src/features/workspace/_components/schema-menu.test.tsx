@@ -64,3 +64,20 @@ it("calls them databases on MySQL", async () => {
   await userEvent.click(await screen.findByRole("button", { name: "Database: shop" }));
   expect(await screen.findByRole("group", { name: "Databases" })).toBeInTheDocument();
 });
+
+it("filters a long list of schemas", async () => {
+  const names = ["auth", "billing", "extensions", "graphql", "public", "realtime", "storage", "vault", "archive"];
+  vi.spyOn(api.schemas, "list").mockResolvedValue({ schemas: names.map((name) => ({ name, tables: 2 })), active: "public" });
+  renderMenu();
+  await userEvent.click(await screen.findByRole("button", { name: "Schema: public" }));
+  await userEvent.type(await screen.findByRole("textbox", { name: "Filter schemas" }), "ra");
+  expect(screen.getAllByRole("menuitemradio").map((i) => i.textContent?.replace(/\d+ tables?/, ""))).toEqual(["graphql", "storage"]);
+});
+
+it("needs no filter for a few schemas", async () => {
+  vi.spyOn(api.schemas, "list").mockResolvedValue({ schemas: [{ name: "app", tables: 1 }, { name: "public", tables: 3 }], active: "public" });
+  renderMenu();
+  await userEvent.click(await screen.findByRole("button", { name: "Schema: public" }));
+  await screen.findByRole("menuitemradio", { name: /app/ });
+  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+});

@@ -85,3 +85,11 @@ export function placeLabel(target: ConnectionTarget): string {
 export function targetDetail(target: ConnectionTarget): string {
   return target.path ? shortPath(target.path) : (target.database ?? "");
 }
+
+/** Where it is, in one short line: host:port/database, a file by its short path, or memory. */
+export function targetAddress(target: ConnectionTarget): string {
+  if (target.place === "memory") return "In memory";
+  if (target.path) return shortPath(target.path);
+  const host = target.host ? target.host + (target.port ? `:${target.port}` : "") : "";
+  return [host, target.database].filter(Boolean).join("/");
+}

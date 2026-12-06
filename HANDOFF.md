@@ -1647,3 +1647,10 @@ UI ISSUES (fix/ui-issues, user 2026-12-07): 1 dark Read-only/Read-write switch l
  primitive (Access with lock/pencil icons, Export Include, Projects Where); toggles on = accent
  tint; Copied = relation. All hover/popup/highlight states moved to bg-hover; DESIGN.md updated.
  Next: 3 (comp first: 768 sidebar eats a third, search shrinks to "G…"; 390 broken).
+ TOP BAR LEFT (user 2026-12-07: logo-to-schema part "is bad"; picked A from
+ .impeccable/mocks/topbar-left.html, refined in topbar-left-v2.html, approved): logo 40px -mx-1.5;
+ one context control (rounded-control, line border, p-0.5) holding ProjectMenu (provider mark +
+ name; menu: current connection card with targetAddress + Connected, 5 most recent other projects
+ via useConnect, All projects, New connection, Disconnect) and SchemaMenu (Layers icon, MySQL
+ Database icon/noun; filter from 9 schemas; footer line). MenuItem brandIcon keeps logo colours.
+ Mutation-checked (7 killed). Next: tablet/phone layout (comp .impeccable/mocks/responsive.html).

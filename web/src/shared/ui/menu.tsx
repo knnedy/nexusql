@@ -27,11 +27,13 @@ interface MenuItemProps {
   hint?: string;
   danger?: boolean;
   disabled?: boolean;
+  /** The icon keeps its own colour, as a database logo does. */
+  brandIcon?: boolean;
 }
 
-export function MenuItem({ children, onClick, icon, hint, danger, disabled }: MenuItemProps) {
+export function MenuItem({ children, onClick, icon, hint, danger, disabled, brandIcon }: MenuItemProps) {
   return (
-    <Menu.Item onClick={onClick} disabled={disabled} className={cx(ITEM, danger ? "text-danger [&_svg]:text-danger" : "[&_svg]:text-fg-subtle")}>
+    <Menu.Item onClick={onClick} disabled={disabled} className={cx(ITEM, danger ? "text-danger [&_svg]:text-danger" : !brandIcon && "[&_svg]:text-fg-subtle")}>
       {icon}
       <span className="flex-1">{children}</span>
       {hint && <span className="text-label text-fg-subtle">{hint}</span>}

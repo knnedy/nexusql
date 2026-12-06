@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asConnectionString, connectionTarget, placeLabel, shortPath, suggestedName, targetDetail } from "./connection-target";
+import { asConnectionString, connectionTarget, placeLabel, shortPath, suggestedName, targetAddress, targetDetail } from "./connection-target";
 
 describe("connectionTarget", () => {
   it("reads a server address: database, host, port and user, never the password", () => {
@@ -111,5 +111,17 @@ describe("asConnectionString", () => {
     expect(connectionTarget(asConnectionString("~/notes.db"))).toMatchObject({ place: "file", path: "~/notes.db" });
     expect(connectionTarget(asConnectionString("D:\\games\\saves.sqlite"))).toMatchObject({ path: "D:/games/saves.sqlite" });
     expect(targetDetail(connectionTarget(asConnectionString("~/notes.db"))!)).toBe("~/notes.db");
+  });
+});
+
+describe("targetAddress", () => {
+  it.each([
+    ["postgres://ana:****@localhost:5432/bookshop?sslmode=disable", "localhost:5432/bookshop"],
+    ["mysql://root@db.example.com/shop", "db.example.com/shop"],
+    ["postgres:///bookshop?host=/var/run/postgresql", "bookshop"],
+    ["sqlite:///home/ana/data/app.db", "~/data/app.db"],
+    ["sqlite://:memory:", "In memory"],
+  ])("%s reads as %s", (uri, want) => {
+    expect(targetAddress(connectionTarget(uri)!)).toBe(want);
   });
 });
