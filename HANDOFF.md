@@ -1625,3 +1625,5 @@ CALL RESULT SETS (feat/call-result-sets, 2026-12-06; user: "I'll trust you", dou
  ResultSet, API `more` (always an array). README limit removed; its stale "schemas other than
  public not read" line rewritten (switcher shipped in 0.10.0). ADR 0010 + checklist updated.
  Real screenshots (bin + mysql:8.4 container, scratch HOME): matches the comp in both themes.
+ feat/call-result-sets fast-forwarded into main 2026-12-06 (user: "merge, push and release").
+RELEASE v0.10.1 notes docs/releases/v0.10.1.md (CALL result sets, view triggers, CLI frozen).
