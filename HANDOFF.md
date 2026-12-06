@@ -1668,3 +1668,4 @@ UI ISSUES (fix/ui-issues, user 2026-12-07): 1 dark Read-only/Read-write switch l
  shows (Rename/Delete were hover-only). Guidelines review fixes: project switch failure toasts,
  drawer motion-reduce + overscroll-contain, schema filter placeholder/autocomplete, tab titles,
  touch-action: manipulation on controls.
+ v0.10.2 notes in docs/releases/v0.10.2.md (MySQL databases + UI batch).
