@@ -197,7 +197,7 @@ function WorkspaceInner() {
             <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/30 transition-opacity duration-200 ease-out-strong data-ending-style:opacity-0 data-starting-style:opacity-0" />
             <Dialog.Popup
               aria-label="Tables"
-              className="fixed inset-y-0 left-0 z-40 flex w-[min(18rem,86vw)] flex-col shadow-float outline-none transition-transform duration-250 ease-drawer data-ending-style:-translate-x-full data-starting-style:-translate-x-full">
+              className="fixed inset-y-0 left-0 z-40 flex w-[min(18rem,86vw)] flex-col shadow-float outline-none transition-transform duration-250 ease-drawer motion-reduce:transition-none data-ending-style:-translate-x-full data-starting-style:-translate-x-full">
               {sidebar("drawer")}
             </Dialog.Popup>
           </Dialog.Portal>

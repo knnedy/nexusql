@@ -220,10 +220,10 @@ function SeedPanel({ schema, table, onClose, onOpenData }: Omit<SeedDialogProps,
         </section>
       </div>
 
-      <footer className="flex items-center gap-2 border-t border-line bg-panel px-5 py-3">
+      <footer className="flex flex-wrap items-center gap-2 border-t border-line bg-panel px-5 py-3 max-sm:justify-end max-sm:px-4">
         {result ? (
           <>
-            <p id="seed-outcome" className="mr-auto text-label text-fg-muted">
+            <p id="seed-outcome" className="mr-auto text-label max-sm:mb-1 max-sm:basis-full text-fg-muted">
               <b className="font-semibold text-fg">
                 Added {plural(Object.values(result.rowsInserted).reduce((a, b) => a + b, 0), "row")} to {plural(Object.keys(result.rowsInserted).length, "table")}.
               </b>{" "}
@@ -249,14 +249,14 @@ function SeedPanel({ schema, table, onClose, onOpenData }: Omit<SeedDialogProps,
           </>
         ) : run.isPending ? (
           <>
-            <p className="mr-auto text-label font-semibold text-fg">Adding rows…</p>
+            <p className="mr-auto text-label max-sm:mb-1 max-sm:basis-full font-semibold text-fg">Adding rows…</p>
             <Button size="sm" onClick={() => abort.current?.abort()}>
               Stop
             </Button>
           </>
         ) : (
           <>
-            <p className="mr-auto text-label text-fg-muted" role={failed ? "alert" : undefined}>
+            <p className="mr-auto text-label max-sm:mb-1 max-sm:basis-full text-fg-muted" role={failed ? "alert" : undefined}>
               {failed ? (
                 <span className="text-danger">{failed}</span>
               ) : readOnly ? (

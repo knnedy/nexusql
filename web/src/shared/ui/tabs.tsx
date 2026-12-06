@@ -56,6 +56,7 @@ export function Tabs({ label, items, value, onChange, idPrefix, className }: Tab
             aria-selected={on}
             aria-controls={panelId(prefix, t.id)}
             tabIndex={on ? 0 : -1}
+            title={typeof t.label === "string" ? t.label : undefined}
             onClick={() => onChange(t.id)}
             className={cx(
               "-mb-px inline-flex shrink-0 cursor-pointer items-center gap-1.75 border-b-2 px-3 text-body max-sm:px-2.5 transition-colors duration-150",

@@ -7,6 +7,7 @@ import { studioSession } from "@/shared/lib/session-storage";
 import { useStudioStore } from "@/shared/store/studio-store";
 import type { Project } from "@/shared/types/project";
 import { withClient } from "@/test/connection-cache";
+import { ToastProvider } from "@/shared/ui/toast";
 import { ProjectMenu } from "./project-menu";
 
 const project = (id: string, provider: Project["provider"], displayUri: string, daysAgo: number): Project => ({
@@ -32,7 +33,9 @@ function renderMenu() {
   const Wrapper = withClient(new QueryClient());
   render(
     <Wrapper>
-      <ProjectMenu />
+      <ToastProvider>
+        <ProjectMenu />
+      </ToastProvider>
     </Wrapper>,
   );
 }
@@ -73,4 +76,13 @@ it("disconnects", async () => {
   await userEvent.click(screen.getByRole("button", { name: /Bookshop/ }));
   await userEvent.click(await screen.findByRole("menuitem", { name: "Disconnect" }));
   expect(disconnect).toHaveBeenCalled();
+});
+
+it("says so when another project will not open", async () => {
+  vi.spyOn(api, "connect").mockRejectedValue(new Error("password authentication failed"));
+  renderMenu();
+  await userEvent.click(screen.getByRole("button", { name: /Bookshop/ }));
+  await userEvent.click(await screen.findByRole("menuitem", { name: /Shop orders/ }));
+  expect(await screen.findByText("Could not open Shop orders")).toBeInTheDocument();
+  expect(screen.getByText("password authentication failed")).toBeInTheDocument();
 });

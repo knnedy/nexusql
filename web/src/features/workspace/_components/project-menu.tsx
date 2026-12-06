@@ -13,6 +13,7 @@ import { useStudioStore } from "@/shared/store/studio-store";
 import { PROVIDERS } from "@/shared/types/provider";
 import { Menu, MenuContent, MenuGroup, MenuItem, MenuSeparator } from "@/shared/ui/menu";
 import { ProviderMark } from "@/shared/ui/provider-mark";
+import { useToast } from "@/shared/ui/toast";
 
 const RECENT = 5;
 
@@ -34,6 +35,7 @@ export function ProjectMenu() {
   const projects = useProjects().data?.projects ?? [];
   const connect = useConnect();
   const disconnect = useDisconnect();
+  const toast = useToast();
 
   // The session lives in sessionStorage, which the server never sees.
   const id = mounted ? studioSession.projectId() : null;
@@ -71,7 +73,15 @@ export function ProjectMenu() {
                 icon={<ProviderMark provider={p.provider} size={15} />}
                 hint={`${providerLabel(p.provider)} · ${formatRelativeTime(p.lastOpenedAt)}`}
                 disabled={connect.isPending}
-                onClick={() => connect.mutate({ projectId: p.id, name: p.name })}>
+                onClick={() =>
+                  connect.mutate(
+                    { projectId: p.id, name: p.name },
+                    {
+                      onError: (err) =>
+                        toast({ title: `Could not open ${p.name}`, description: err instanceof Error ? err.message : undefined, tone: "danger" }),
+                    },
+                  )
+                }>
                 <span className="block max-w-40 truncate">{p.name}</span>
               </MenuItem>
             ))}

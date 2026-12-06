@@ -1663,3 +1663,8 @@ UI ISSUES (fix/ui-issues, user 2026-12-07): 1 dark Read-only/Read-write switch l
  actions icon-only; SQL dock stacks editor over results; details card is a bottom sheet; no minimap.
  e2e/narrow.spec.ts; canvas test at 1000px now opens the drawer. Next: user review on fix/ui-issues.
  Structure CREATE statement: Wrap uses the accent-tint pressed state and Copied turns relation green, as in Export.
+ PRE-RELEASE PASS: phone seed footer stacks (summary full width, buttons right); project card
+ name wraps its Connected badge; on touch (pointer-coarse) the project row's More menu always
+ shows (Rename/Delete were hover-only). Guidelines review fixes: project switch failure toasts,
+ drawer motion-reduce + overscroll-contain, schema filter placeholder/autocomplete, tab titles,
+ touch-action: manipulation on controls.

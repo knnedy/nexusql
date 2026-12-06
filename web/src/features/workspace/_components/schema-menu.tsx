@@ -46,7 +46,9 @@ export function SchemaMenu({ onSwitched, noun = "schema" }: { onSwitched?: () =>
               <Search aria-hidden className="size-3.5 shrink-0" />
               <input
                 aria-label={`Filter ${noun}s`}
-                placeholder={`Filter ${noun}s`}
+                placeholder={`Filter ${noun}s…`}
+                autoComplete="off"
+                spellCheck={false}
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
                 onKeyDown={onFilterKey}

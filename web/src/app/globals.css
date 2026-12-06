@@ -16,6 +16,11 @@
     text-rendering: optimizeLegibility;
   }
 
+  /* No double-tap zoom wait on a touchscreen; pinch zoom still works. */
+  button, a, input, select, textarea, label, [role="tab"], [role="menuitem"] {
+    touch-action: manipulation;
+  }
+
   body {
     background-color: var(--nx-ground);
     color: var(--nx-fg);
