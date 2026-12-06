@@ -180,7 +180,7 @@ function WorkspaceInner() {
           <RelationshipTrail trail={trail} relations={relations} onSelect={selectTable} />
           <Tabs label="View" idPrefix={TABS_ID} items={VIEW_TABS} value={view} onChange={(v) => go({ view: v })} />
           {view === "diagram" && !noTables && (
-            <Button size="sm" variant="ghost" className="ml-auto self-center aria-pressed:bg-sunk aria-pressed:text-fg" aria-pressed={detailsOpen} onClick={() => setDetailsOpen((o) => !o)}>
+            <Button size="sm" variant="ghost" className="ml-auto self-center aria-pressed:bg-accent-tint aria-pressed:text-accent" aria-pressed={detailsOpen} onClick={() => setDetailsOpen((o) => !o)}>
               <PanelRight aria-hidden />
               Details
             </Button>

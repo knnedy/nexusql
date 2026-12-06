@@ -18,6 +18,7 @@ import { Dialog, DialogContent } from "@/shared/ui/dialog";
 import { EmptyState } from "@/shared/ui/empty-state";
 import { Input } from "@/shared/ui/input";
 import { Kbd } from "@/shared/ui/kbd";
+import { Segmented } from "@/shared/ui/segmented";
 import { Menu, MenuContent, MenuItem, MenuRadioItem, MenuSeparator } from "@/shared/ui/menu";
 import { PlaceTag } from "@/shared/ui/place-tag";
 import { ProviderMark } from "@/shared/ui/provider-mark";
@@ -58,7 +59,7 @@ function ProjectRow({ project, connected, onDelete }: { project: Project; connec
 
   return (
     <li
-      className="group relative grid min-h-17 grid-cols-[2.25rem_minmax(0,1fr)_6rem] items-center gap-3.5 border-t border-line py-3 pr-3 pl-3.5 first:border-t-0 focus-within:bg-sunk hover:bg-sunk">
+      className="group relative grid min-h-17 grid-cols-[2.25rem_minmax(0,1fr)_6rem] items-center gap-3.5 border-t border-line py-3 pr-3 pl-3.5 first:border-t-0 focus-within:bg-hover hover:bg-hover">
       <span className="grid size-9 place-items-center rounded-card border border-line bg-sunk">
         <ProviderMark provider={project.provider} size={20} />
       </span>
@@ -124,7 +125,7 @@ function ProjectRow({ project, connected, onDelete }: { project: Project; connec
       <span className="text-right text-label text-fg-subtle tabular-nums">{formatRelativeTime(project.lastOpenedAt)}</span>
 
       {/* Over the database and date columns, shown on hover or focus. */}
-      <div className="absolute top-1/2 right-3 z-10 flex -translate-y-1/2 items-center gap-1 bg-sunk pl-3 opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 has-data-popup-open:opacity-100">
+      <div className="absolute top-1/2 right-3 z-10 flex -translate-y-1/2 items-center gap-1 bg-panel bg-[linear-gradient(var(--nx-hover),var(--nx-hover))] pl-3 opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 has-data-popup-open:opacity-100">
         <Button size="sm" variant="ghost" onClick={() => open("diagram")} disabled={connect.isPending}>
           <Network aria-hidden />
           Diagram
@@ -136,7 +137,7 @@ function ProjectRow({ project, connected, onDelete }: { project: Project; connec
         <Menu.Root>
           <Menu.Trigger
             aria-label={`More for ${project.name}`}
-            className="grid size-7 cursor-pointer place-items-center rounded-control text-fg-muted hover:bg-sunk hover:text-fg focus-visible:outline-2 focus-visible:outline-accent data-popup-open:bg-sunk">
+            className="grid size-7 cursor-pointer place-items-center rounded-control text-fg-muted hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-accent data-popup-open:bg-hover">
             <MoreHorizontal aria-hidden className="size-3.75" />
           </Menu.Trigger>
           <MenuContent align="end">
@@ -234,19 +235,20 @@ export default function ProjectsView() {
                   trailing={<Kbd>/</Kbd>}
                   wrapperClassName="min-w-56 flex-1 bg-panel"
                 />
-                <div role="group" aria-label="Where" className="inline-flex gap-0.5 rounded-card border border-line bg-sunk p-0.5">
-                  {PLACES.map((f) => (
-                    <button
-                      key={f.id}
-                      type="button"
-                      aria-pressed={place === f.id}
-                      onClick={() => setUrl(search, provider, f.id)}
-                      className="inline-flex h-6.5 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-label font-medium whitespace-nowrap text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-accent aria-pressed:bg-panel aria-pressed:text-fg aria-pressed:shadow-sm">
-                      {f.label}
-                      <span className="font-normal text-fg-subtle tabular-nums">{places[f.id]}</span>
-                    </button>
-                  ))}
-                </div>
+                <Segmented
+                  label="Where"
+                  value={place}
+                  onChange={(id) => setUrl(search, provider, id)}
+                  segments={PLACES.map((f) => ({
+                    value: f.id,
+                    label: (
+                      <>
+                        {f.label}
+                        <span className="font-normal text-fg-subtle tabular-nums">{places[f.id]}</span>
+                      </>
+                    ),
+                  }))}
+                />
                 <Menu.Root>
                   <Menu.Trigger
                     aria-label={`Database: ${FILTERS.find((f) => f.id === provider)?.label}`}

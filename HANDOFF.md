@@ -1640,3 +1640,10 @@ MYSQL DATABASES (feat/mysql-databases, 2026-12-07): the schema switcher now list
  session only when opts.Schema == ""). Menu says "Database"/"Databases" for MySQL (top bar passes
  noun). Conformance Schemas now on MySQL (+ row count, system names), TestRowCountsReadTheTablesOwn
  Database (20k rows here vs 1 there). MySQL 8.4, MariaDB 10.11/11.4 green; screenshots checked.
+UI ISSUES (fix/ui-issues, user 2026-12-07): 1 dark Read-only/Read-write switch lacks contrast and
+ looks poor; 2 Export Copy / Wrap lines active states lack contrast (both themes); 3 md and small
+ screens are bad. Cause of 1-2: every hover/pressed/selected state used bg-sunk, which in dark is
+ DARKER than panel. Fix: tokens hover (fg tint 6%/8%) and selected (#fff / #2c3237); Segmented
+ primitive (Access with lock/pencil icons, Export Include, Projects Where); toggles on = accent
+ tint; Copied = relation. All hover/popup/highlight states moved to bg-hover; DESIGN.md updated.
+ Next: 3 (comp first: 768 sidebar eats a third, search shrinks to "G…"; 390 broken).

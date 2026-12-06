@@ -82,6 +82,8 @@
   --color-ground: var(--nx-ground);
   --color-panel: var(--nx-panel);
   --color-sunk: var(--nx-sunk);
+  --color-hover: var(--nx-hover);
+  --color-selected: var(--nx-selected);
   --color-raised: var(--nx-raised);
   --color-line: var(--nx-line);
   --color-line-strong: var(--nx-line-strong);
@@ -119,6 +121,7 @@
   --text-display--line-height: 1.2;
 
   --radius-control: 7px;
+  --radius-segment: 5px;
   --radius-card: 11px;
   --radius-panel: 12px;
   --radius-region: 18px;
@@ -134,6 +137,8 @@
     --nx-ground: #f7f6f2;
     --nx-panel: #ffffff;
     --nx-sunk: #efede7;
+    --nx-hover: rgb(23 24 26 / 0.06); /* a tint, so it shows on every surface */
+    --nx-selected: #ffffff; /* the chosen segment, raised off its sunk track */
     --nx-raised: #ffffff;
     --nx-line: #e3e0d8;
     --nx-line-strong: #cdc9bf;
@@ -162,6 +167,8 @@
     --nx-ground: #0f1112;
     --nx-panel: #16191b;
     --nx-sunk: #121416;
+    --nx-hover: rgb(236 237 238 / 0.08);
+    --nx-selected: #2c3237;
     --nx-raised: #1c2023;
     --nx-line: #24282c;
     --nx-line-strong: #343a40;

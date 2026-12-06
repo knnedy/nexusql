@@ -37,9 +37,9 @@ function ToastList() {
           <Toast.Description className="text-label text-fg-muted" />
         </div>
         {t.actionProps && (
-          <Toast.Action className="-my-0.5 h-7 shrink-0 cursor-pointer rounded-control px-2 text-label font-medium text-accent hover:bg-sunk focus-visible:outline-2 focus-visible:outline-accent" />
+          <Toast.Action className="-my-0.5 h-7 shrink-0 cursor-pointer rounded-control px-2 text-label font-medium text-accent hover:bg-hover focus-visible:outline-2 focus-visible:outline-accent" />
         )}
-        <Toast.Close aria-label="Dismiss" className="-mt-0.5 -mr-1 grid size-6 cursor-pointer place-items-center rounded-control text-fg-subtle hover:bg-sunk hover:text-fg">
+        <Toast.Close aria-label="Dismiss" className="-mt-0.5 -mr-1 grid size-6 cursor-pointer place-items-center rounded-control text-fg-subtle hover:bg-hover hover:text-fg">
           <X size={14} aria-hidden />
         </Toast.Close>
       </Toast.Content>

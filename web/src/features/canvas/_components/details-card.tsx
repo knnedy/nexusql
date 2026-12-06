@@ -75,7 +75,7 @@ function LinkRows({ label, links, onSelect }: { label: string; links: LinkedTabl
           key={l.key + l.direction}
           type="button"
           onClick={() => onSelect(l.table)}
-          className="-mx-2 flex h-7 w-[calc(100%+1rem)] cursor-pointer items-center gap-2 rounded-control px-2 text-left text-body hover:bg-sunk focus-visible:outline-2 focus-visible:outline-accent">
+          className="-mx-2 flex h-7 w-[calc(100%+1rem)] cursor-pointer items-center gap-2 rounded-control px-2 text-left text-body hover:bg-hover focus-visible:outline-2 focus-visible:outline-accent">
           <span className="truncate font-medium text-relation">{l.table}</span>
           <span className="ml-auto truncate font-mono text-label text-fg-subtle">{l.via}</span>
         </button>

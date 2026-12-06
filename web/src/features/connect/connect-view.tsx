@@ -246,7 +246,7 @@ function RecentRow({
     <button
       type="button"
       onClick={onOpen}
-      className="grid w-full cursor-pointer grid-cols-[1.25rem_minmax(0,1fr)_auto] items-center gap-3 px-3.5 py-3 text-left transition-colors duration-150 hover:bg-sunk focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent">
+      className="grid w-full cursor-pointer grid-cols-[1.25rem_minmax(0,1fr)_auto] items-center gap-3 px-3.5 py-3 text-left transition-colors duration-150 hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent">
       <ProviderMark provider={project.provider} />
       <span className="min-w-0">
         <span className="block truncate text-title font-medium">
@@ -369,7 +369,7 @@ export default function ConnectView() {
           {projects.length > 0 && (
             <Link
               href="/projects"
-              className="inline-flex h-7.5 items-center gap-1.75 rounded-control px-3 text-body font-medium text-fg-muted hover:bg-sunk hover:text-fg focus-visible:outline-2 focus-visible:outline-accent">
+              className="inline-flex h-7.5 items-center gap-1.75 rounded-control px-3 text-body font-medium text-fg-muted hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-accent">
               <FolderOpen aria-hidden className="size-3.75" />
               Projects
             </Link>

@@ -102,7 +102,7 @@ function SeedPanel({ schema, table, onClose, onOpenData }: Omit<SeedDialogProps,
         <span className="font-mono text-label text-fg-subtle" translate="no">
           {studioSession.projectName()}
         </span>
-        <Dialog.Close aria-label="Close" className="ml-auto grid size-7 cursor-pointer place-items-center rounded-control text-fg-subtle hover:bg-sunk hover:text-fg">
+        <Dialog.Close aria-label="Close" className="ml-auto grid size-7 cursor-pointer place-items-center rounded-control text-fg-subtle hover:bg-hover hover:text-fg">
           <X size={16} aria-hidden />
         </Dialog.Close>
       </header>
@@ -153,8 +153,8 @@ function SeedPanel({ schema, table, onClose, onOpenData }: Omit<SeedDialogProps,
                     key={r.table}
                     aria-label={r.table}
                     className={cx(
-                      "grid min-h-10 grid-cols-[1.5rem_1rem_minmax(0,1fr)_6rem] items-center gap-2 border-l-2 px-4 py-1 hover:bg-sunk",
-                      r.table === selected ? "border-accent bg-sunk" : "border-transparent",
+                      "grid min-h-10 grid-cols-[1.5rem_1rem_minmax(0,1fr)_6rem] items-center gap-2 border-l-2 px-4 py-1 hover:bg-hover",
+                      r.table === selected ? "border-accent bg-accent-tint" : "border-transparent",
                     )}>
                     <span className="text-right font-mono text-caption text-fg-subtle">{i + 1}</span>
                     <input

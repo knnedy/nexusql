@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { ChevronDown, FolderOpen, Search, Unplug } from "lucide-react";
+import { ChevronDown, FolderOpen, Lock, PencilLine, Search, Unplug } from "lucide-react";
 import icon from "@/app/icon.png";
 import { useDisconnect } from "@/features/studio/hooks/use-disconnect";
 import { cx } from "@/shared/lib/cx";
@@ -14,6 +14,7 @@ import { PROVIDERS } from "@/shared/types/provider";
 import { Kbd } from "@/shared/ui/kbd";
 import { Menu, MenuContent, MenuItem, MenuSeparator } from "@/shared/ui/menu";
 import { ThemeButton } from "@/shared/ui/theme-button";
+import { Segmented } from "@/shared/ui/segmented";
 import { SchemaMenu } from "./schema-menu";
 
 function ConnectionStatus() {
@@ -29,20 +30,17 @@ function ConnectionStatus() {
 
 function AccessSwitch() {
   const { readOnly, setReadOnly, isPending } = useReadOnly();
-  const seg = (on: boolean) =>
-    cx(
-      "h-full cursor-pointer px-2.5 text-label transition-colors duration-150 disabled:cursor-default",
-      on ? "bg-sunk font-medium text-fg" : "text-fg-muted hover:text-fg",
-    );
   return (
-    <div role="group" aria-label="Access" className="inline-flex h-7.5 overflow-hidden rounded-control border border-line-strong">
-      <button type="button" aria-pressed={readOnly} disabled={isPending} onClick={() => setReadOnly(true)} className={seg(readOnly)}>
-        Read-only
-      </button>
-      <button type="button" aria-pressed={!readOnly} disabled={isPending} onClick={() => setReadOnly(false)} className={seg(!readOnly)}>
-        Read-write
-      </button>
-    </div>
+    <Segmented
+      label="Access"
+      value={readOnly ? "ro" : "rw"}
+      onChange={(v) => setReadOnly(v === "ro")}
+      disabled={isPending}
+      segments={[
+        { value: "ro", label: "Read-only", icon: <Lock aria-hidden /> },
+        { value: "rw", label: "Read-write", icon: <PencilLine aria-hidden /> },
+      ]}
+    />
   );
 }
 
@@ -79,7 +77,7 @@ export function TopBar({
       {/* The icon file has 17% clear padding; the negative margin takes it back. */}
       <Image src={icon} alt="NexusQL" width={44} height={44} className="-mx-2 shrink-0" priority />
       <Menu.Root>
-        <Menu.Trigger className="flex h-8.5 cursor-pointer items-center gap-2 rounded-control px-2.5 hover:bg-sunk focus-visible:outline-2 focus-visible:outline-accent data-popup-open:bg-sunk">
+        <Menu.Trigger className="flex h-8.5 cursor-pointer items-center gap-2 rounded-control px-2.5 hover:bg-hover focus-visible:outline-2 focus-visible:outline-accent data-popup-open:bg-hover">
           <span className="text-title font-semibold">{mounted ? projectName : ""}</span>
           <span className="text-label text-fg-subtle">{providerLabel}</span>
           <ChevronDown aria-hidden className="size-3.75 text-fg-subtle" />

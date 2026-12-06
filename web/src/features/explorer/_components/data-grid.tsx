@@ -639,7 +639,7 @@ export default function DataGrid({
           </thead>
           <tbody>
             {table.getRowModel().rows.map((row, r) => (
-              <tr key={row.id} className="hover:bg-sunk/60">
+              <tr key={row.id} className="hover:bg-hover">
                 {row.getVisibleCells().map((cell, c) => (
                   <td
                     key={cell.id}

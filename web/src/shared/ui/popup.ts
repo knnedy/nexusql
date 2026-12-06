@@ -6,4 +6,4 @@ export const POPUP =
 
 export const ITEM =
   "flex h-8 cursor-default items-center gap-2.5 rounded-control px-2.5 outline-none select-none " +
-  "data-highlighted:bg-sunk data-disabled:opacity-50 [&_svg]:size-3.75 [&_svg]:shrink-0";
+  "data-highlighted:bg-hover data-disabled:opacity-50 [&_svg]:size-3.75 [&_svg]:shrink-0";

@@ -32,7 +32,7 @@ export function DialogContent({ title, description, children, footer, className 
             <Dialog.Title className="text-subheading font-semibold">{title}</Dialog.Title>
             {description && <Dialog.Description className="mt-1 text-body text-fg-muted">{description}</Dialog.Description>}
           </div>
-          <Dialog.Close aria-label="Close" className="-mr-1.5 grid size-7 cursor-pointer place-items-center rounded-control text-fg-subtle hover:bg-sunk hover:text-fg focus-visible:outline-2 focus-visible:outline-accent">
+          <Dialog.Close aria-label="Close" className="-mr-1.5 grid size-7 cursor-pointer place-items-center rounded-control text-fg-subtle hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-accent">
             <X size={16} aria-hidden />
           </Dialog.Close>
         </div>

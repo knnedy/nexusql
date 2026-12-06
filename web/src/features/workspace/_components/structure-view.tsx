@@ -128,7 +128,7 @@ function Overview({ tables, relations, counts, onSelectTable, hrefFor }: Pick<St
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.name} className="hover:bg-sunk">
+              <tr key={r.name} className="hover:bg-hover">
                 <th scope="row" className="border-t border-line p-0 text-left font-normal">
                   <TableLink
                     table={r.name}
@@ -288,7 +288,7 @@ function TableStructure({ table, relations, outside, onSelectTable, onOpenData, 
             </thead>
             <tbody>
               {table.fields.map((f) => (
-                <tr key={f.name} className="hover:bg-sunk">
+                <tr key={f.name} className="hover:bg-hover">
                   <td className={cx(TD, "pr-0 font-mono text-caption leading-5 font-semibold")}>
                     {f.isPrimaryKey ? (
                       <abbr title="primary key" className="text-accent no-underline">PK</abbr>
@@ -487,7 +487,7 @@ function ViewStructure({ view, tables, views, onSelectTable, onOpenData, hrefFor
             </thead>
             <tbody>
               {view.fields.map((f) => (
-                <tr key={f.name} className="hover:bg-sunk">
+                <tr key={f.name} className="hover:bg-hover">
                   <th scope="row" translate="no" className={cx(TD, "text-left font-mono leading-5 font-medium whitespace-nowrap text-fg")}>
                     {f.name}
                     <Comment text={f.comment} />

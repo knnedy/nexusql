@@ -32,7 +32,7 @@ interface TablesSidebarProps {
 
 const ROW =
   "grid w-full cursor-pointer grid-cols-[1rem_minmax(0,1fr)_auto] items-center gap-x-2 rounded-control px-2 py-1.5 text-left text-body " +
-  "hover:bg-sunk focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent";
+  "hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent";
 
 function Size({ count, max, on }: { count: RowCount | undefined; max: number; on?: boolean }) {
   if (!count) return <span />;

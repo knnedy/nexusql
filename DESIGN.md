@@ -5,6 +5,8 @@ colors:
   ground: "#f7f6f2"
   panel: "#ffffff"
   sunk: "#efede7"
+  hover: "rgb(23 24 26 / 0.06)"
+  selected: "#ffffff"
   raised: "#ffffff"
   line: "#e3e0d8"
   line-strong: "#cdc9bf"
@@ -28,6 +30,8 @@ colors:
   dark-ground: "#0f1112"
   dark-panel: "#16191b"
   dark-sunk: "#121416"
+  dark-hover: "rgb(236 237 238 / 0.08)"
+  dark-selected: "#2c3237"
   dark-raised: "#1c2023"
   dark-line: "#24282c"
   dark-line-strong: "#343a40"
@@ -201,7 +205,9 @@ Warm paper and graphite neutrals with two semantic accents; colour is informatio
 ### Neutral
 - **Ground** (`#f7f6f2` / `#0f1112`): the app background and the diagram canvas.
 - **Panel** (`#ffffff` / `#16191b`): top bar, sidebar, context bar, toolbars, cards, dock.
-- **Sunk** (`#efede7` / `#121416`): hover rows, pressed segments, footers inside floating panels.
+- **Sunk** (`#efede7` / `#121416`): sunken surfaces: code, table heads, footers inside floating panels, segment tracks. In dark it is darker than panel, so it never marks a state.
+- **Hover** (6% / 8% tint of fg): hover and open states on any surface (ghost buttons, rows, menu items).
+- **Selected** (`#ffffff` / `#2c3237`): the chosen segment, raised off its sunk track with a line-strong ring.
 - **Raised** (`#ffffff` / `#1c2023`): popovers and the search panel.
 - **Line / Line strong** (`#e3e0d8`, `#cdc9bf` / `#24282c`, `#343a40`): hairlines between rows; control and card borders.
 - **Fg / Fg muted / Fg subtle** (`#17181a`, `#4a4d52`, `#63676e` / `#ecedee`, `#b0b4ba`, `#959aa2`): primary text, secondary text and labels, metadata. Every text token clears 4.5:1 on ground, panel, sunk and its tints.
@@ -260,7 +266,8 @@ Controls 7px, table cards 11px, floating panels 12px, chips and trail links full
 - **Shape:** 7px radius, 30px tall, 0 12px padding, 13px/500 text with an optional 15px icon.
 - **Primary:** accent fill with on-accent text. One per region.
 - **Secondary:** panel background, line-strong border. Ghost: no border, fg-muted text.
-- **States:** border darkens on hover; `scale(0.97)` on press (160ms ease-out); 2px accent focus ring offset 2px.
+- **States:** border darkens on hover (ghost: hover tint); `scale(0.97)` on press (160ms ease-out); 2px accent focus ring offset 2px. A toggle that is on (Wrap lines, Details) takes accent tint with accent text.
+- **Segmented** (`shared/ui/segmented`): sunk track with 2px padding, chosen segment selected + line-strong ring + 500 weight; Access, Include, Where.
 
 ### Chips
 - **Trail chip:** relation-tint pill with relation text and relation-faint border; the current table's chip uses accent tint, accent-line border and accent text. Between chips, the key column in Code small above a 2px teal arrow.

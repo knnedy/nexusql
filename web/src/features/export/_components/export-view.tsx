@@ -12,6 +12,7 @@ import { exportFormatsQueryOptions, exportQueryOptions } from "@/shared/hooks/us
 import { studioSession } from "@/shared/lib/session-storage";
 import { cx } from "@/shared/lib/cx";
 import { Button } from "@/shared/ui/button";
+import { Segmented } from "@/shared/ui/segmented";
 import { Skeleton } from "@/shared/ui/surface";
 import { useToast } from "@/shared/ui/toast";
 import type { SchemaResponse } from "@/shared/types/schema";
@@ -153,7 +154,7 @@ export function ExportView({ format, onFormatChange, schema, table, include, onI
                 onClick={() => onFormatChange(f.id)}
                 className={cx(
                   "flex w-full cursor-pointer items-center gap-2.5 rounded-control px-2 py-1.5 text-left transition-colors duration-150",
-                  f.id === chosen?.id ? "bg-accent-tint text-fg" : "text-fg-muted hover:bg-sunk hover:text-fg",
+                  f.id === chosen?.id ? "bg-accent-tint text-fg" : "text-fg-muted hover:bg-hover hover:text-fg",
                 )}>
                 <span className={cx("flex size-6 shrink-0 items-center justify-center rounded-md", formatTint(f.id, provider))}>
                   <FormatIcon id={f.id} provider={provider} size={13} />
@@ -181,12 +182,12 @@ export function ExportView({ format, onFormatChange, schema, table, include, onI
               </p>
             </div>
             {!isImage && (
-              <Button size="sm" variant="ghost" aria-pressed={wrap} className="aria-pressed:bg-sunk aria-pressed:text-fg" onClick={() => setWrap((w) => !w)}>
+              <Button size="sm" variant="ghost" aria-pressed={wrap} className="aria-pressed:bg-accent-tint aria-pressed:text-accent" onClick={() => setWrap((w) => !w)}>
                 <WrapText aria-hidden />
                 Wrap lines
               </Button>
             )}
-            <Button size="sm" variant="ghost" onClick={copy} disabled={!canSave}>
+            <Button size="sm" variant="ghost" onClick={copy} disabled={!canSave} className={cx(copied && "text-relation hover:text-relation")}>
               {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
               {copied ? "Copied" : isImage ? "Copy image" : "Copy"}
             </Button>
@@ -257,22 +258,8 @@ export function ExportView({ format, onFormatChange, schema, table, include, onI
 function IncludeSwitch({ options, scope, onChange }: { options: [Include, string][]; scope: Include; onChange: (include: Include) => void }) {
   return (
     <>
-      <span id="export-include">Include</span>
-      <div role="group" aria-labelledby="export-include" className="inline-flex h-7.5 overflow-hidden rounded-control border border-line-strong">
-        {options.map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={scope === id}
-            onClick={() => onChange(id)}
-            className={cx(
-              "h-full cursor-pointer px-2.5 whitespace-nowrap transition-colors duration-150",
-              scope === id ? "bg-sunk font-medium text-fg" : "text-fg-muted hover:text-fg",
-            )}>
-            {label}
-          </button>
-        ))}
-      </div>
+      <span aria-hidden>Include</span>
+      <Segmented label="Include" value={scope} onChange={onChange} segments={options.map(([value, label]) => ({ value, label }))} />
     </>
   );
 }

@@ -23,7 +23,7 @@ export function SchemaMenu({ onSwitched, noun = "schema" }: { onSwitched?: () =>
         <Menu.Trigger
           aria-label={`${Noun}: ${active}`}
           disabled={isPending}
-          className="flex h-8.5 min-w-0 cursor-pointer items-center gap-2 rounded-control px-2.5 hover:bg-sunk focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-progress data-popup-open:bg-sunk">
+          className="flex h-8.5 min-w-0 cursor-pointer items-center gap-2 rounded-control px-2.5 hover:bg-hover focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-progress data-popup-open:bg-hover">
           <span translate="no" className="truncate font-mono text-body font-medium">
             {active}
           </span>

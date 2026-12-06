@@ -242,7 +242,7 @@ export function SqlDock({ open, onOpenChange, tables = [] }: { open: boolean; on
             <Menu.Root>
               <Menu.Trigger
                 disabled={history.length === 0}
-                className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-control px-2.5 text-body text-fg-muted hover:bg-sunk hover:text-fg focus-visible:outline-2 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-50 data-popup-open:bg-sunk">
+                className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-control px-2.5 text-body text-fg-muted hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-50 data-popup-open:bg-hover">
                 <Clock aria-hidden className="size-3.5" />
                 History
                 {history.length > 0 && <span className="text-caption text-fg-subtle tabular-nums">{history.length}</span>}
@@ -451,7 +451,7 @@ function ResultTable({ result }: { result: ResultSet }) {
         </thead>
         <tbody>
           {result.rows.map((row, r) => (
-            <tr key={r} className="border-b border-line last:border-b-0 hover:bg-sunk">
+            <tr key={r} className="border-b border-line last:border-b-0 hover:bg-hover">
               {row.map((v, i) => (
                 <td key={i} className={cx("h-7.5 px-3 whitespace-nowrap", numeric[i] && "text-right tabular-nums", v === null ? "text-fg-subtle italic" : "text-fg")}>
                   {v === null ? "null" : typeof v === "object" ? JSON.stringify(v) : String(v)}
