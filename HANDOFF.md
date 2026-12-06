@@ -1654,3 +1654,11 @@ UI ISSUES (fix/ui-issues, user 2026-12-07): 1 dark Read-only/Read-write switch l
  via useConnect, All projects, New connection, Disconnect) and SchemaMenu (Layers icon, MySQL
  Database icon/noun; filter from 9 schemas; footer line). MenuItem brandIcon keeps logo colours.
  Mutation-checked (7 killed). Next: tablet/phone layout (comp .impeccable/mocks/responsive.html).
+ RESPONSIVE (comp .impeccable/mocks/responsive.html): below 1024px (useMediaQuery NARROW) the
+ tables sidebar is a left drawer (Dialog) opened by a "Tables · <table>" button by the view tabs,
+ closes on pick; Ctrl+B toggles it; details card starts closed; search is an icon; Connected is a
+ dot; access switch icon-only. Below 640px: logo hidden; status/access/theme move to a More (⋯)
+ menu (access radio, theme, all projects); schema stays in the context control (deviation from
+ the comp, which predates it); unchosen tabs icon-only; export formats become a Select and its
+ actions icon-only; SQL dock stacks editor over results; details card is a bottom sheet; no minimap.
+ e2e/narrow.spec.ts; canvas test at 1000px now opens the drawer. Next: user review on fix/ui-issues.

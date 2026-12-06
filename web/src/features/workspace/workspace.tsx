@@ -4,15 +4,17 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTheme } from "next-themes";
 import { useQuery } from "@tanstack/react-query";
-import { FileCode2, ListTree, Network, PanelRight, Sprout, Table2 } from "lucide-react";
+import { FileCode2, ListTree, Network, PanelLeft, PanelRight, Sprout, Table2 } from "lucide-react";
 import { CanvasStudio } from "@/features/canvas";
 import { SqlDock } from "@/features/console";
 import { ExportView, parseInclude } from "@/features/export";
 import { SeedDialog } from "@/features/seed";
 import { rowCountsQueryOptions } from "@/shared/hooks/use-row-counts";
+import { NARROW, useMediaQuery } from "@/shared/hooks/use-media-query";
 import { useSchema } from "@/shared/hooks/use-schema";
 import { cx } from "@/shared/lib/cx";
 import { Button } from "@/shared/ui/button";
+import { Dialog } from "@/shared/ui/dialog";
 import { Skeleton } from "@/shared/ui/surface";
 import { TabPanel, Tabs, tabId } from "@/shared/ui/tabs";
 import { ToastProvider } from "@/shared/ui/toast";
@@ -59,9 +61,15 @@ function WorkspaceInner() {
   const noTables = !!schema && schema.tables.length === 0;
   const counts = useQuery(rowCountsQueryOptions()).data?.counts;
   const [collapsed, setCollapsed] = useState(false);
+  // Below lg the tables open as a drawer over the view instead of a column.
+  const narrow = useMediaQuery(NARROW);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const toggleTables = useCallback(() => (narrow ? setDrawerOpen((o) => !o) : setCollapsed((c) => !c)), [narrow, setDrawerOpen]);
   const [dockOpen, setDockOpen] = useState(false);
   const [seedOpen, setSeedOpen] = useState(false);
-  const [detailsOpen, setDetailsOpen] = useState(true);
+  // Open by default on a wide screen; on a narrow one it would cover the diagram.
+  const [detailsChoice, setDetailsOpen] = useState<boolean | null>(null);
+  const detailsOpen = detailsChoice ?? !narrow;
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchView, setSearchView] = useState<SearchView>("search");
   const filterRef = useRef<HTMLInputElement>(null);
@@ -97,13 +105,13 @@ function WorkspaceInner() {
         setSearchView("shortcuts");
         setSearchOpen(true);
       }
-      if (shortcut === "sidebar") setCollapsed((c) => !c);
+      if (shortcut === "sidebar") toggleTables();
       if (shortcut === "sql") setDockOpen((o) => !o);
       if (shortcut === "filter") focusFilter();
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [focusFilter]);
+  }, [focusFilter, toggleTables]);
   function openSql() {
     setDockOpen(true);
     requestAnimationFrame(() => document.getElementById("sql-editor")?.focus());
@@ -136,17 +144,44 @@ function WorkspaceInner() {
     else if (kind === "column") selectTable(item.detail ?? null);
     else if (kind === "view") go({ view: rest });
     else if (rest === "sql") setDockOpen((o) => !o);
-    else if (rest === "sidebar") setCollapsed((c) => !c);
+    else if (rest === "sidebar") toggleTables();
     else if (rest === "seed") setSeedOpen(true);
     else if (rest === "theme") setTheme(resolvedTheme === "dark" ? "light" : "dark");
     else if (rest === "projects") router.push("/projects");
   }
 
+  const sidebar = (place: "column" | "drawer") => (
+    <TablesSidebar
+        counts={counts}
+        loading={schemaLoading}
+        tables={schema?.tables ?? []}
+        views={schema?.views}
+        relations={relations}
+        selected={table}
+        onSelect={(name) => {
+          selectTable(name);
+          setDrawerOpen(false);
+        }}
+        collapsed={place === "column" && collapsed}
+        onToggle={toggleTables}
+        filterRef={filterRef}
+        footer={
+          <Button variant="ghost" className="justify-start" onClick={() => {
+              setDrawerOpen(false);
+              setSeedOpen(true);
+            }}>
+            <Sprout aria-hidden />
+            Seed data
+          </Button>
+        }
+      />
+  );
+
   return (
     <div
       className={cx(
         "grid h-screen grid-rows-[auto_3rem_minmax(0,1fr)_auto] bg-ground text-body text-fg",
-        collapsed ? "grid-cols-[3.25rem_minmax(0,1fr)]" : "grid-cols-[16.5rem_minmax(0,1fr)]",
+        narrow ? "grid-cols-[minmax(0,1fr)]" : collapsed ? "grid-cols-[3.25rem_minmax(0,1fr)]" : "grid-cols-[16.5rem_minmax(0,1fr)]",
       )}>
       <TopBar
         onSearch={() => {
@@ -156,33 +191,36 @@ function WorkspaceInner() {
         skipTo={tabId(TABS_ID, view)}
         onSchemaSwitched={() => selectTable(null)}
       />
-      <TablesSidebar
-        counts={counts}
-        loading={schemaLoading}
-        tables={schema?.tables ?? []}
-        views={schema?.views}
-        relations={relations}
-        selected={table}
-        onSelect={selectTable}
-        collapsed={collapsed}
-        onToggle={() => setCollapsed((c) => !c)}
-        filterRef={filterRef}
-        footer={
-          <Button variant="ghost" className="justify-start" onClick={() => setSeedOpen(true)}>
-            <Sprout aria-hidden />
-            Seed data
-          </Button>
-        }
-      />
+      {narrow ? (
+        <Dialog.Root open={drawerOpen} onOpenChange={setDrawerOpen}>
+          <Dialog.Portal>
+            <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/30 transition-opacity duration-200 ease-out-strong data-ending-style:opacity-0 data-starting-style:opacity-0" />
+            <Dialog.Popup
+              aria-label="Tables"
+              className="fixed inset-y-0 left-0 z-40 flex w-[min(18rem,86vw)] flex-col shadow-float outline-none transition-transform duration-250 ease-drawer data-ending-style:-translate-x-full data-starting-style:-translate-x-full">
+              {sidebar("drawer")}
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+      ) : (
+        sidebar("column")
+      )}
       {/* No box of its own: its two rows stay in the page grid. */}
       <main className="contents">
-        <div className="flex min-w-0 items-stretch gap-3.5 border-b border-line bg-panel px-4">
+        <div className="flex min-w-0 items-stretch gap-3.5 overflow-x-auto border-b border-line bg-panel px-4 max-sm:gap-2 max-sm:px-2">
+          {narrow && (
+            <Button size="sm" variant="ghost" className="shrink-0 self-center" aria-haspopup="dialog" onClick={() => setDrawerOpen(true)}>
+              <PanelLeft aria-hidden />
+              Tables
+              {table && <span className="max-w-28 truncate font-mono text-fg-subtle max-sm:hidden">· {table}</span>}
+            </Button>
+          )}
           <RelationshipTrail trail={trail} relations={relations} onSelect={selectTable} />
           <Tabs label="View" idPrefix={TABS_ID} items={VIEW_TABS} value={view} onChange={(v) => go({ view: v })} />
           {view === "diagram" && !noTables && (
-            <Button size="sm" variant="ghost" className="ml-auto self-center aria-pressed:bg-accent-tint aria-pressed:text-accent" aria-pressed={detailsOpen} onClick={() => setDetailsOpen((o) => !o)}>
+            <Button size="sm" variant="ghost" className="ml-auto self-center aria-pressed:bg-accent-tint aria-pressed:text-accent" aria-pressed={detailsOpen} onClick={() => setDetailsOpen(!detailsOpen)}>
               <PanelRight aria-hidden />
-              Details
+              <span className="max-sm:sr-only">Details</span>
             </Button>
           )}
         </div>

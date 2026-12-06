@@ -37,7 +37,7 @@ export function DetailsCard(props: DetailsCardProps) {
     <aside
       aria-label="Details"
       data-export-exclude="true"
-      className="absolute top-3 right-3 bottom-3 z-10 flex w-76 flex-col overflow-hidden rounded-panel border border-line-strong bg-panel shadow-float">
+      className="absolute top-3 right-3 bottom-3 z-10 flex w-76 flex-col max-sm:top-auto max-sm:right-2 max-sm:bottom-2 max-sm:left-2 max-sm:max-h-[58%] max-sm:w-auto overflow-hidden rounded-panel border border-line-strong bg-panel shadow-float">
       <header className="flex items-start gap-2 border-b border-line py-3 pr-2 pl-4">
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-heading font-semibold tracking-tight text-fg">{relation ? relation.constraintName : table!.name}</h2>

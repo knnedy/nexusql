@@ -173,6 +173,7 @@ test("reopening with a table chosen keeps the whole schema in view", async ({ pa
   // Small enough that the whole schema opens below full-card zoom.
   await page.setViewportSize({ width: 1000, height: 640 });
   await connectSqlite(page, SHOP);
+  await page.getByRole("button", { name: /^Tables/ }).click(); // below 1024px the tables are a drawer
   await page.getByRole("complementary", { name: "Tables" }).getByRole("button", { name: /^items/ }).click();
   await expect(page).toHaveURL(/table=items/);
   await page.reload();

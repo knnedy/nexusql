@@ -42,6 +42,9 @@ export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonEle
 }
 
 /** An icon-only button; `label` is its accessible name and its tooltip. */
+/** The look of a ghost icon button, for triggers that render their own element. */
+export const ICON_BUTTON = cx(BASE, VARIANTS.ghost, "size-8");
+
 export function IconButton({ label, size = "md", type = "button", className, ...rest }: IconButtonProps) {
   return (
     <Tooltip label={label}>

@@ -230,7 +230,7 @@ export function SqlDock({ open, onOpenChange, tables = [] }: { open: boolean; on
       <div className="flex h-9.5 shrink-0 items-center gap-2.5 pr-2 pl-4 text-label text-fg-muted">
         <SquareTerminal aria-hidden className="size-3.75 text-fg-subtle" />
         <span className="text-body font-semibold text-fg">SQL</span>
-        <span className="flex gap-0.5" aria-hidden>
+        <span className="flex gap-0.5 max-sm:hidden" aria-hidden>
           <Kbd>Ctrl</Kbd>
           <Kbd>J</Kbd>
         </span>
@@ -244,7 +244,7 @@ export function SqlDock({ open, onOpenChange, tables = [] }: { open: boolean; on
                 disabled={history.length === 0}
                 className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-control px-2.5 text-body text-fg-muted hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-50 data-popup-open:bg-hover">
                 <Clock aria-hidden className="size-3.5" />
-                History
+                <span className="max-sm:sr-only">History</span>
                 {history.length > 0 && <span className="text-caption text-fg-subtle tabular-nums">{history.length}</span>}
               </Menu.Trigger>
               <MenuContent align="end" className="max-h-72 w-96 overflow-y-auto">
@@ -290,12 +290,12 @@ export function SqlDock({ open, onOpenChange, tables = [] }: { open: boolean; on
                 });
               }}>
               <Eraser aria-hidden />
-              Clear
+              <span className="max-sm:sr-only">Clear</span>
             </Button>
             <Button size="sm" variant={confirming ? "danger" : "primary"} disabled={!sql.trim() || runQuery.isPending} onClick={run}>
               {runQuery.isPending ? <Loader2 aria-hidden className="motion-safe:animate-spin" /> : <Play aria-hidden />}
               {confirming ? "Confirm & Run" : hasSelection ? "Run selection" : "Run"}
-              <span aria-hidden className="ml-0.5 rounded-sm border border-current/35 px-1 text-caption leading-4">
+              <span aria-hidden className="ml-0.5 rounded-sm border border-current/35 px-1 text-caption leading-4 max-sm:hidden">
                 Ctrl ↵
               </span>
             </Button>
@@ -310,11 +310,11 @@ export function SqlDock({ open, onOpenChange, tables = [] }: { open: boolean; on
       </div>
 
       {open && (
-        <div style={{ height: shown }} className="grid min-h-0 grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] border-t border-line">
+        <div style={{ height: shown }} className="grid min-h-0 grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] border-t border-line max-sm:grid-cols-1 max-sm:grid-rows-[minmax(0,2fr)_minmax(0,3fr)]">
           <div
             ref={editorRef}
             translate="no"
-            className="sql-code flex min-h-0 items-start overflow-auto border-r border-line bg-sunk focus-within:shadow-[inset_0_0_0_1px_var(--nx-accent-line)]"
+            className="sql-code flex min-h-0 items-start overflow-auto border-r border-line max-sm:border-r-0 max-sm:border-b bg-sunk focus-within:shadow-[inset_0_0_0_1px_var(--nx-accent-line)]"
             onKeyDown={(e) => {
               if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
                 e.preventDefault();

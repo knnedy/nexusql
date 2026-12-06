@@ -78,7 +78,7 @@ export function TablesSidebar({ tables, views = [], relations, loading, counts, 
   }
 
   return (
-    <aside aria-label="Tables" className="row-span-3 flex min-h-0 flex-col border-r border-line-strong bg-panel">
+    <aside aria-label="Tables" className="row-span-3 flex min-h-0 flex-1 flex-col border-r border-line-strong bg-panel">
       <div className="flex h-12 shrink-0 items-center gap-2 border-b border-line pr-2 pl-4">
         <span className="text-body font-semibold">Tables</span>
         {!loading && <span className="text-label text-fg-subtle tabular-nums">{tables.length}</span>}

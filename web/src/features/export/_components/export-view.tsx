@@ -13,6 +13,7 @@ import { studioSession } from "@/shared/lib/session-storage";
 import { cx } from "@/shared/lib/cx";
 import { Button } from "@/shared/ui/button";
 import { Segmented } from "@/shared/ui/segmented";
+import { Select } from "@/shared/ui/select";
 import { Skeleton } from "@/shared/ui/surface";
 import { useToast } from "@/shared/ui/toast";
 import type { SchemaResponse } from "@/shared/types/schema";
@@ -141,8 +142,8 @@ export function ExportView({ format, onFormatChange, schema, table, include, onI
   const canSave = isImage ? !!image.png : !!text;
 
   return (
-    <div className="grid h-full min-h-0 grid-cols-[15rem_minmax(0,1fr)] bg-ground">
-      <nav aria-label="Export formats" className="min-h-0 overflow-y-auto border-r border-line bg-panel p-2">
+    <div className="grid h-full min-h-0 grid-cols-[15rem_minmax(0,1fr)] bg-ground max-sm:grid-cols-1">
+      <nav aria-label="Export formats" className="min-h-0 overflow-y-auto border-r border-line bg-panel p-2 max-sm:hidden">
         {groupFormats(listed).map((g) => (
           <div key={g.label} role="group" aria-label={g.label} className="mb-3">
             <p className="px-2 pt-1 pb-1.5 text-caption font-medium text-fg-subtle">{g.label}</p>
@@ -170,6 +171,16 @@ export function ExportView({ format, onFormatChange, schema, table, include, onI
       </nav>
 
       <section aria-label={chosen?.label ?? "Export"} className="flex min-h-0 flex-col">
+        {/* A phone has no room for the list: the formats become one select. */}
+        <div className="border-b border-line bg-panel px-3 py-2 sm:hidden">
+          <Select
+            aria-label="Export format"
+            className="w-full"
+            value={chosen?.id ?? null}
+            onValueChange={onFormatChange}
+            items={listed.map((f) => ({ value: f.id, label: f.label }))}
+          />
+        </div>
         {chosen && (
           <header className="flex items-center gap-3 border-b border-line px-4 py-2">
             <div className="mr-auto min-w-0">
@@ -184,12 +195,12 @@ export function ExportView({ format, onFormatChange, schema, table, include, onI
             {!isImage && (
               <Button size="sm" variant="ghost" aria-pressed={wrap} className="aria-pressed:bg-accent-tint aria-pressed:text-accent" onClick={() => setWrap((w) => !w)}>
                 <WrapText aria-hidden />
-                Wrap lines
+                <span className="max-sm:sr-only">Wrap lines</span>
               </Button>
             )}
             <Button size="sm" variant="ghost" onClick={copy} disabled={!canSave} className={cx(copied && "text-relation hover:text-relation")}>
               {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
-              {copied ? "Copied" : isImage ? "Copy image" : "Copy"}
+              <span className="max-sm:sr-only">{copied ? "Copied" : isImage ? "Copy image" : "Copy"}</span>
             </Button>
             <span className="sr-only" aria-live="polite">
               {copied ? "Copied to the clipboard" : ""}
@@ -205,7 +216,7 @@ export function ExportView({ format, onFormatChange, schema, table, include, onI
                 toast({ title: `Saved ${filename}`, tone: "success" });
               }}>
               <Download aria-hidden />
-              Download
+              <span className="max-sm:sr-only">Download</span>
             </Button>
           </header>
         )}

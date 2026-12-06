@@ -43,6 +43,7 @@ import { Relation } from "@/shared/types/schema";
 import { DatabaseProvider } from "@/shared/types/provider";
 import { studioSession } from "@/shared/lib/session-storage";
 import { useCanvasFocus } from "@/features/canvas/lib/focus-store";
+import { PHONE, useMediaQuery } from "@/shared/hooks/use-media-query";
 
 // The details card's width plus its margin and a gap: the stage left of it is what shows.
 const CARD_SPACE = 304 + 12 + 12;
@@ -109,6 +110,8 @@ function CanvasInner({ selectedTable: selectedName, onSelectTable, detailsOpen, 
     Edge<RelationEdgeData>
   >([]);
   const [graphReady, setGraphReady] = useState(false);
+  // On a phone the details card is a bottom sheet, so a selected table centres in the whole pane.
+  const phone = useMediaQuery(PHONE);
   const [overview, setOverview] = useState<{ groups: Node<GroupNodeData>[]; links: GroupLink[] }>({ groups: [], links: [] });
   const [selectedRelation, setSelectedRelation] = useState<Relation | null>(
     null,
@@ -203,8 +206,8 @@ function CanvasInner({ selectedTable: selectedName, onSelectTable, detailsOpen, 
     if (!node) return;
     const box = { x: node.position.x, y: node.position.y, w: NODE_WIDTH, h: getNodeHeight(node.data.table.fields.length) };
     const room = { w: pane.clientWidth, h: pane.clientHeight };
-    setViewport(centreBeside(box, room, detailsOpen ? CARD_SPACE : 0, getViewport().zoom), { duration: reducedMotion() ? 0 : 300 });
-  }, [graphReady, selectedName, detailsOpen, getNodes, getViewport, setViewport]);
+    setViewport(centreBeside(box, room, detailsOpen && !phone ? CARD_SPACE : 0, getViewport().zoom), { duration: reducedMotion() ? 0 : 300 });
+  }, [graphReady, selectedName, detailsOpen, phone, getNodes, getViewport, setViewport]);
 
   const selectNode = useCallback(
     (id: string) => {
@@ -378,6 +381,7 @@ function CanvasInner({ selectedTable: selectedName, onSelectTable, detailsOpen, 
           <Background variant={BackgroundVariant.Dots} gap={18} size={1} color="var(--nx-grid-dot)" bgColor="var(--nx-ground)" />
           <MiniMap
             position="bottom-left"
+            className="max-sm:hidden"
             nodeColor={(n) => (n.type === "groupNode" ? "var(--nx-sunk)" : n.id === selectedName ? "var(--nx-accent)" : "var(--nx-line-strong)")}
             nodeBorderRadius={4}
             maskColor="color-mix(in srgb, var(--nx-ground) 70%, transparent)"

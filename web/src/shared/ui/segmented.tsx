@@ -7,6 +7,8 @@ export interface Segment<T extends string> {
   value: T;
   label: ReactNode;
   icon?: ReactNode;
+  /** Shown on hover; for segments whose label can hide. */
+  title?: string;
 }
 
 /** A row of mutually exclusive choices; the chosen one is raised off a sunk track. */
@@ -34,6 +36,7 @@ export function Segmented<T extends string>({
             key={s.value}
             type="button"
             aria-pressed={on}
+            title={s.title}
             disabled={disabled}
             onClick={() => !on && onChange(s.value)}
             className={cx(

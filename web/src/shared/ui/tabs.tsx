@@ -58,12 +58,13 @@ export function Tabs({ label, items, value, onChange, idPrefix, className }: Tab
             tabIndex={on ? 0 : -1}
             onClick={() => onChange(t.id)}
             className={cx(
-              "-mb-px inline-flex cursor-pointer items-center gap-1.75 border-b-2 px-3 text-body transition-colors duration-150",
+              "-mb-px inline-flex shrink-0 cursor-pointer items-center gap-1.75 border-b-2 px-3 text-body max-sm:px-2.5 transition-colors duration-150",
               "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent [&_svg]:size-3.75",
               on ? "border-accent font-medium text-fg" : "border-transparent text-fg-muted hover:text-fg",
             )}>
             {t.icon}
-            {t.label}
+            {/* A phone shows the chosen tab's name; the others keep theirs for screen readers. */}
+            <span className={cx(!on && t.icon ? "max-sm:sr-only" : undefined)}>{t.label}</span>
           </button>
         );
       })}
