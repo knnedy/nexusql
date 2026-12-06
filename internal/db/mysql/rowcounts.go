@@ -1,6 +1,7 @@
 package mysql
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 
@@ -11,17 +12,21 @@ import (
 const exactCountLimit = 10_000
 
 func (p *provider) RowCounts(ctx context.Context, tables []db.Table) (map[string]db.RowCount, error) {
-	estimates := p.rowEstimates(ctx)
+	database := p.database
+	if len(tables) > 0 {
+		database = cmp.Or(tables[0].Schema, database)
+	}
+	estimates := p.rowEstimates(ctx, database)
 	return db.CountTables(ctx, tables, exactCountLimit, estimates, func(ctx context.Context, t db.Table, limit int64) (n int64, err error) {
 		err = p.conn.QueryRowContext(ctx, db.CappedCountSQL(p.QuoteTable(t), limit)).Scan(&n)
 		return n, err
 	}), nil
 }
 
-// rowEstimates reads the current database's table statistics; without them every table is counted.
-func (p *provider) rowEstimates(ctx context.Context) map[string]int64 {
+// rowEstimates reads a database's table statistics; without them every table is counted.
+func (p *provider) rowEstimates(ctx context.Context, database string) map[string]int64 {
 	rows, err := p.conn.QueryContext(ctx,
-		"SELECT TABLE_NAME, TABLE_ROWS FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()")
+		"SELECT TABLE_NAME, TABLE_ROWS FROM information_schema.TABLES WHERE TABLE_SCHEMA = ?", database)
 	if err != nil {
 		return nil
 	}

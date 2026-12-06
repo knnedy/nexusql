@@ -15,5 +15,6 @@ func (p *provider) ExecuteScript(ctx context.Context, stmts []sqlscan.Statement,
 		Scan: scanRowsCapped,
 		// Session-wide, so BEGIN and DDL's implicit commits stay read-only too.
 		ReadOnlyOn: "SET SESSION TRANSACTION READ ONLY",
+		Enter:      func(database string) string { return "USE " + quoteIdent(database) },
 	}, stmts, opts)
 }

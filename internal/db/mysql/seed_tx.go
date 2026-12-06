@@ -22,10 +22,10 @@ func (p *provider) QuoteIdentifier(name string) string {
 	return quoteIdent(name)
 }
 
-// QuoteTable ignores t.Schema — like SQLite, MySQL has no separate
-// schema-qualification concept at the connection level the way Postgres
-// does (database and schema are the same thing; see resolveSchema in
-// schema.go).
+// QuoteTable names the table's database too, so tables of another database are reached.
 func (p *provider) QuoteTable(t db.Table) string {
-	return quoteIdent(t.Name)
+	if t.Schema == "" {
+		return quoteIdent(t.Name)
+	}
+	return quoteIdent(t.Schema) + "." + quoteIdent(t.Name)
 }

@@ -3,6 +3,7 @@ package dbtest
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/knnedy/nexusql/internal/db"
@@ -45,7 +46,7 @@ func testSchemas(t *testing.T, h Harness) {
 		if s.Name == "app" && s.Tables != 1 {
 			t.Errorf("app has %d tables, want 1", s.Tables)
 		}
-		if s.Name == "information_schema" || s.Name == "pg_catalog" || len(s.Name) > 3 && s.Name[:3] == "pg_" {
+		if slices.Contains([]string{"information_schema", "pg_catalog", "mysql", "performance_schema", "sys"}, s.Name) || strings.HasPrefix(s.Name, "pg_") {
 			t.Errorf("system schema %s listed", s.Name)
 		}
 	}
@@ -60,6 +61,10 @@ func testSchemas(t *testing.T, h Harness) {
 	}
 	if _, rows, err := p.FetchRows(ctx, db.RowsRequest{Table: inv, Limit: 10}); err != nil || len(rows) != 1 {
 		t.Fatalf("browse app.invoices: %d rows (err %v), want 1", len(rows), err)
+	}
+
+	if counts, err := p.RowCounts(ctx, []db.Table{inv}); err != nil || counts["invoices"].Rows != 1 {
+		t.Fatalf("row count of app.invoices = %+v (err %v), want 1", counts, err)
 	}
 
 	run := func(schema, sql string) error {

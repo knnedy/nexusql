@@ -7,11 +7,11 @@ import { schemasQueryOptions } from "@/shared/hooks/use-schemas";
 import { openProject, withClient } from "@/test/connection-cache";
 import { SchemaMenu } from "./schema-menu";
 
-function renderMenu(onSwitched = vi.fn(), client = new QueryClient()) {
+function renderMenu(onSwitched = vi.fn(), client = new QueryClient(), noun?: "schema" | "database") {
   const Wrapper = withClient(client);
   render(
     <Wrapper>
-      <SchemaMenu onSwitched={onSwitched} />
+      <SchemaMenu onSwitched={onSwitched} noun={noun} />
     </Wrapper>,
   );
   return onSwitched;
@@ -53,4 +53,14 @@ it("shows the schema in view and switches to another, leaving the selected table
   expect(set).toHaveBeenCalledWith("public");
   await vi.waitFor(() => expect(onSwitched).toHaveBeenCalled());
   expect(await screen.findByRole("button", { name: "Schema: public" })).toBeInTheDocument();
+});
+
+it("calls them databases on MySQL", async () => {
+  vi.spyOn(api.schemas, "list").mockResolvedValue({
+    schemas: [{ name: "billing", tables: 3 }, { name: "shop", tables: 9 }],
+    active: "shop",
+  });
+  renderMenu(vi.fn(), new QueryClient(), "database");
+  await userEvent.click(await screen.findByRole("button", { name: "Database: shop" }));
+  expect(await screen.findByRole("group", { name: "Databases" })).toBeInTheDocument();
 });

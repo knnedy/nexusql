@@ -1,6 +1,7 @@
 package mysql
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"fmt"
@@ -104,23 +105,10 @@ func (p *provider) IntrospectSchema(ctx context.Context, schema string) (*db.Sch
 	}, nil
 }
 
-// resolveSchema returns the database to introspect. Unlike Postgres, MySQL
-// has no separate "public"-style default schema — schema and database are
-// the same concept — so an empty schema falls back to whatever database
-// the connection's DSN selected, via SELECT DATABASE().
-func (p *provider) resolveSchema(ctx context.Context, schema string) (string, error) {
-	if schema != "" {
-		return schema, nil
-	}
-
-	var dbName sql.NullString
-	if err := p.conn.QueryRowContext(ctx, "SELECT DATABASE()").Scan(&dbName); err != nil {
-		return "", fmt.Errorf("query current database: %w", err)
-	}
-	if !dbName.Valid || dbName.String == "" {
-		return "", fmt.Errorf("no database selected on this connection")
-	}
-	return dbName.String, nil
+// resolveSchema returns the database to introspect; MySQL's schemas are its databases, and ""
+// means the one the URI names.
+func (p *provider) resolveSchema(_ context.Context, schema string) (string, error) {
+	return cmp.Or(schema, p.database), nil
 }
 
 type fkRow struct {
@@ -355,11 +343,9 @@ func parseEnumValues(columnType string) ([]string, error) {
 	return values, nil
 }
 
-// DefaultSchema returns "" so callers fall through to resolveSchema's
-// SELECT DATABASE() fallback, rather than a hardcoded literal that would
-// never match the user's actual database name.
+// DefaultSchema is the database the connection URI names.
 func (p *provider) DefaultSchema() string {
-	return ""
+	return p.database
 }
 
 // enumTypeName names the synthesized type of an inline MySQL ENUM column.
@@ -465,5 +451,32 @@ func (p *provider) introspectTableCollations(ctx context.Context, schema string,
 	return nil
 }
 
-// Schemas is nil: a connection reaches one database.
-func (p *provider) Schemas(context.Context) ([]db.SchemaName, error) { return nil, nil }
+// querySchemas lists the databases this user can see that hold tables or views, and the
+// connection's own; the server lists only those the user has some privilege on.
+const querySchemas = `
+SELECT s.SCHEMA_NAME, COUNT(t.TABLE_NAME)
+FROM information_schema.SCHEMATA s
+LEFT JOIN information_schema.TABLES t
+  ON t.TABLE_SCHEMA = s.SCHEMA_NAME AND t.TABLE_TYPE IN ('BASE TABLE', 'VIEW', 'SYSTEM VERSIONED')
+WHERE s.SCHEMA_NAME NOT IN ('information_schema', 'mysql', 'performance_schema', 'sys')
+GROUP BY s.SCHEMA_NAME
+HAVING COUNT(t.TABLE_NAME) > 0 OR s.SCHEMA_NAME = ?
+ORDER BY s.SCHEMA_NAME`
+
+// Schemas lists the server's databases worth showing; MySQL calls its databases schemas.
+func (p *provider) Schemas(ctx context.Context) ([]db.SchemaName, error) {
+	rows, err := p.conn.QueryContext(ctx, querySchemas, p.database)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []db.SchemaName
+	for rows.Next() {
+		var s db.SchemaName
+		if err := rows.Scan(&s.Name, &s.Tables); err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}

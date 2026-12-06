@@ -26,6 +26,7 @@ type SQLSession struct {
 	ReadOnlyOff string                                    // undoes ReadOnlyOn on a kept session
 	Reset       string                                    // restores a kept session's settings after any run
 	Keep        bool                                      // the connection is the database (in-memory)
+	Enter       func(schema string) string                // SQL resolving names in schema for the run
 }
 
 // RunScript is ExecuteScript for database/sql drivers.
@@ -36,7 +37,7 @@ func RunScript(ctx context.Context, s SQLSession, stmts []sqlscan.Statement, opt
 	}
 	defer func() {
 		switch {
-		case err == nil && !res.Cut() && !opts.ReadOnly && sqlscan.OnlyReads(stmts):
+		case err == nil && !res.Cut() && !opts.ReadOnly && opts.Schema == "" && sqlscan.OnlyReads(stmts):
 		case s.Keep: // closing would drop the database; undo the session instead
 			bg := context.Background()
 			_, _ = c.ExecContext(bg, "ROLLBACK")
@@ -55,6 +56,11 @@ func RunScript(ctx context.Context, s SQLSession, stmts []sqlscan.Statement, opt
 	if opts.ReadOnly {
 		if _, err = c.ExecContext(ctx, s.ReadOnlyOn); err != nil {
 			return QueryResult{}, fmt.Errorf("enter read-only mode: %w", err)
+		}
+	}
+	if opts.Schema != "" && s.Enter != nil { // the session is closed after the run, so this goes with it
+		if _, err = c.ExecContext(ctx, s.Enter(opts.Schema)); err != nil {
+			return QueryResult{}, fmt.Errorf("enter %s: %w", opts.Schema, err)
 		}
 	}
 	var affected int64

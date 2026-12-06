@@ -14,8 +14,9 @@ import (
 )
 
 type provider struct {
-	conn  *sql.DB
-	maria bool // MariaDB, whose catalog shows defaults as SQL
+	conn     *sql.DB
+	maria    bool   // MariaDB, whose catalog shows defaults as SQL
+	database string // the one the URI names; others are reached by qualified names
 }
 
 func init() {
@@ -59,7 +60,7 @@ func Connect(ctx context.Context, uri string) (db.Provider, error) {
 
 	var version string
 	_ = conn.QueryRowContext(ctx, "SELECT VERSION()").Scan(&version) // "11.4.2-MariaDB-…"
-	return &provider{conn: conn, maria: strings.Contains(strings.ToLower(version), "mariadb")}, nil
+	return &provider{conn: conn, maria: strings.Contains(strings.ToLower(version), "mariadb"), database: cfg.DBName}, nil
 }
 
 func (p *provider) Kind() db.ProviderKind {

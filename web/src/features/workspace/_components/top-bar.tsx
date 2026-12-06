@@ -94,7 +94,7 @@ export function TopBar({
           </MenuItem>
         </MenuContent>
       </Menu.Root>
-      <SchemaMenu onSwitched={onSchemaSwitched} />
+      <SchemaMenu onSwitched={onSchemaSwitched} noun={provider === "mysql" ? "database" : "schema"} />
       <div className="flex min-w-0 flex-1 justify-center px-4">
         <button
           type="button"

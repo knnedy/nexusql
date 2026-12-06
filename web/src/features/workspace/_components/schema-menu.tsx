@@ -8,10 +8,11 @@ function describe(tables: number) {
   return tables === 0 ? "empty" : tables === 1 ? "1 table" : `${tables} tables`;
 }
 
-/** Which schema the studio shows, beside the project; absent when the connection has one. */
-export function SchemaMenu({ onSwitched }: { onSwitched?: () => void }) {
+/** Which schema (MySQL: database) the studio shows, beside the project; absent when there is one. */
+export function SchemaMenu({ onSwitched, noun = "schema" }: { onSwitched?: () => void; noun?: "schema" | "database" }) {
   const { schemas, active, setActive, isPending } = useSchemas({ onSwitched });
   if (schemas.length < 2) return null;
+  const Noun = noun === "schema" ? "Schema" : "Database";
 
   return (
     <>
@@ -20,7 +21,7 @@ export function SchemaMenu({ onSwitched }: { onSwitched?: () => void }) {
       </span>
       <Menu.Root>
         <Menu.Trigger
-          aria-label={`Schema: ${active}`}
+          aria-label={`${Noun}: ${active}`}
           disabled={isPending}
           className="flex h-8.5 min-w-0 cursor-pointer items-center gap-2 rounded-control px-2.5 hover:bg-sunk focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-progress data-popup-open:bg-sunk">
           <span translate="no" className="truncate font-mono text-body font-medium">
@@ -29,7 +30,7 @@ export function SchemaMenu({ onSwitched }: { onSwitched?: () => void }) {
           <ChevronDown aria-hidden className="size-3.75 shrink-0 text-fg-subtle" />
         </Menu.Trigger>
         <MenuContent>
-          <MenuGroup label="Schemas">
+          <MenuGroup label={`${Noun}s`}>
             <Menu.RadioGroup value={active} onValueChange={(name: string) => name !== active && setActive(name)}>
               {schemas.map((s) => (
                 <MenuRadioItem key={s.name} value={s.name}>

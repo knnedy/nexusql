@@ -50,7 +50,14 @@ func TestConformance(t *testing.T) {
 			changed TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 			precise DATETIME(3) ON UPDATE CURRENT_TIMESTAMP(3))`},
 		Comments: []string{"CREATE TABLE noted (id INTEGER PRIMARY KEY, title VARCHAR(40) COMMENT 'Shown on the shelf; it''s kept short')"},
-		URI:      func(t *testing.T) string { return dbtest.MySQLDB(t) },
+		// Databases are server-wide, so a rerun starts by dropping the last run's.
+		Schemas: dbtest.Schemas{Setup: []string{
+			"DROP DATABASE IF EXISTS app", "DROP DATABASE IF EXISTS bare",
+			"CREATE DATABASE app", "CREATE DATABASE bare",
+			"CREATE TABLE app.invoices (id int PRIMARY KEY, total decimal(8,2))",
+			"INSERT INTO app.invoices VALUES (1, 9.5)",
+		}},
+		URI: func(t *testing.T) string { return dbtest.MySQLDB(t) },
 		Connect: func(t *testing.T, uri string) db.Provider {
 			p, err := mysql.Connect(context.Background(), uri)
 			if err != nil {
@@ -297,6 +304,33 @@ func TestCallShowsEveryResultSet(t *testing.T) {
 			t.Fatalf("the pool is unusable after a cut set: %v", err)
 		}
 	})
+}
+
+// Another database's table is sized from its own statistics, not a same-named table's here.
+func TestRowCountsReadTheTablesOwnDatabase(t *testing.T) {
+	ctx := context.Background()
+	p, err := mysql.Connect(ctx, dbtest.MySQLDB(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(p.Close)
+	other := fmt.Sprintf("ledger_%d", time.Now().UnixNano())
+	if _, err := dbtest.Script(ctx, p, fmt.Sprintf(`CREATE TABLE d (n int); INSERT INTO d VALUES (0), (1), (2), (3), (4), (5), (6), (7), (8), (9);
+		CREATE TABLE invoices (id int PRIMARY KEY);
+		INSERT INTO invoices SELECT a.n + 10*b.n + 100*c.n + 1000*e.n + 10000*f.n + 1 FROM d a, d b, d c, d e, d f WHERE f.n < 2;
+		ANALYZE TABLE invoices;
+		CREATE DATABASE %[1]s; CREATE TABLE %[1]s.invoices (id int PRIMARY KEY); INSERT INTO %[1]s.invoices VALUES (1)`, other), 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = dbtest.Script(context.Background(), p, "DROP DATABASE "+other, 0) })
+	sch, err := p.IntrospectSchema(ctx, other)
+	if err != nil {
+		t.Fatal(err)
+	}
+	counts, err := p.RowCounts(ctx, sch.Tables)
+	if err != nil || counts["invoices"] != (db.RowCount{Rows: 1, Kind: db.CountExact}) {
+		t.Fatalf("counts = %+v (err %v), want exactly 1", counts, err)
+	}
 }
 
 func dbtestStr(v any) string {

@@ -1631,3 +1631,12 @@ V1 CHECKLIST DROPPED (user 2026-12-07: "i dont need v1 checklist or Readme on v1
  stable app"). docs/v1-checklist.md deleted; no README 1.x section. Remaining work: MySQL/MariaDB
  database switching (now, feat/mysql-databases), 400-table first render, NexusQL's own SQLite db,
  user UI fixes, Windows/macOS on real machines.
+MYSQL DATABASES (feat/mysql-databases, 2026-12-07): the schema switcher now lists MySQL/MariaDB
+ databases. provider.database = the URI's (DefaultSchema; resolveSchema falls back to it, no more
+ SELECT DATABASE()). Schemas: information_schema.SCHEMATA (server shows only databases the user has
+ a privilege on) minus information_schema/mysql/performance_schema/sys, with tables or views, plus
+ the own one. QuoteTable always qualifies `db`.`t`; row estimates read the tables' own database;
+ console runs `USE db` via SQLSession.Enter and closes that connection after (RunScript keeps a
+ session only when opts.Schema == ""). Menu says "Database"/"Databases" for MySQL (top bar passes
+ noun). Conformance Schemas now on MySQL (+ row count, system names), TestRowCountsReadTheTablesOwn
+ Database (20k rows here vs 1 there). MySQL 8.4, MariaDB 10.11/11.4 green; screenshots checked.
