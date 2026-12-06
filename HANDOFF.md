@@ -1662,3 +1662,4 @@ UI ISSUES (fix/ui-issues, user 2026-12-07): 1 dark Read-only/Read-write switch l
  the comp, which predates it); unchosen tabs icon-only; export formats become a Select and its
  actions icon-only; SQL dock stacks editor over results; details card is a bottom sheet; no minimap.
  e2e/narrow.spec.ts; canvas test at 1000px now opens the drawer. Next: user review on fix/ui-issues.
+ Structure CREATE statement: Wrap uses the accent-tint pressed state and Copied turns relation green, as in Export.

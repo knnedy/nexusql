@@ -162,6 +162,7 @@ function CopyButton({ text, label, variant }: { text: string | undefined; label:
       size="sm"
       variant={variant}
       disabled={!text}
+      className={cx(copied && "text-relation hover:text-relation")}
       onClick={async () => {
         if (!text) return;
         await navigator.clipboard.writeText(text);
@@ -428,7 +429,7 @@ function DdlBox({ table, title }: { table: string; title: string }) {
       <Box>
         <div className="flex items-center gap-2 border-b border-line bg-sunk py-1.5 pr-2 pl-3">
           <h3 id="structure-create-statement" className="mr-auto text-label font-medium text-fg-subtle">{title}</h3>
-          <Button size="sm" variant="ghost" aria-pressed={wrap} className="aria-pressed:bg-panel aria-pressed:text-fg" onClick={() => setWrap((w) => !w)}>
+          <Button size="sm" variant="ghost" aria-pressed={wrap} className="aria-pressed:bg-accent-tint aria-pressed:text-accent" onClick={() => setWrap((w) => !w)}>
             <WrapText aria-hidden />
             Wrap
           </Button>
