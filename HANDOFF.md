@@ -1627,3 +1627,7 @@ CALL RESULT SETS (feat/call-result-sets, 2026-12-06; user: "I'll trust you", dou
  Real screenshots (bin + mysql:8.4 container, scratch HOME): matches the comp in both themes.
  feat/call-result-sets fast-forwarded into main 2026-12-06 (user: "merge, push and release").
 RELEASE v0.10.1 notes docs/releases/v0.10.1.md (CALL result sets, view triggers, CLI frozen).
+V1 CHECKLIST DROPPED (user 2026-12-07: "i dont need v1 checklist or Readme on v1 ... what i want is a
+ stable app"). docs/v1-checklist.md deleted; no README 1.x section. Remaining work: MySQL/MariaDB
+ database switching (now, feat/mysql-databases), 400-table first render, NexusQL's own SQLite db,
+ user UI fixes, Windows/macOS on real machines.

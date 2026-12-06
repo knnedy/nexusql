@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// The command line is frozen for 1.x (docs/v1-checklist.md): renaming, removing or changing the
+// The command line is frozen: renaming, removing or changing the
 // default of a flag or command breaks scripts, so it needs a deprecation first, not just an edit.
 func TestTheCommandLineIsFrozen(t *testing.T) {
 	fs := flag.NewFlagSet("nexusql", flag.ContinueOnError)
