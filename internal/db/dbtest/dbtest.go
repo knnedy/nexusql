@@ -60,6 +60,8 @@ func Run(t *testing.T, h Harness) {
 	t.Run("Filters", func(t *testing.T) { testFilters(t, h) })
 	t.Run("Paging", func(t *testing.T) { testPaging(t, h) })
 	t.Run("Update", func(t *testing.T) { testUpdate(t, h) })
+	t.Run("Insert", func(t *testing.T) { testInsert(t, h) })
+	t.Run("Delete", func(t *testing.T) { testDelete(t, h) })
 	t.Run("Query", func(t *testing.T) { testQuery(t, h) })
 	t.Run("Seed", func(t *testing.T) { testSeed(t, h) })
 	t.Run("SeedConstraints", func(t *testing.T) { testSeedConstraints(t, h) })

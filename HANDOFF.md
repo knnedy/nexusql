@@ -1669,3 +1669,12 @@ UI ISSUES (fix/ui-issues, user 2026-12-07): 1 dark Read-only/Read-write switch l
  drawer motion-reduce + overscroll-contain, schema filter placeholder/autocomplete, tab titles,
  touch-action: manipulation on controls.
  v0.10.2 notes in docs/releases/v0.10.2.md (MySQL databases + UI batch).
+ADD & DELETE ROWS (feat/add-delete-rows, 2026-12-07; user picked it over CSV import, saved queries,
+ schema compare). Step 1 backend: Provider.InsertRow(t, []ColumnValue) -> new row's PK map
+ (Postgres/SQLite RETURNING, MySQL LAST_INSERT_ID for AUTO_INCREMENT else the given value; no
+ values = DEFAULT VALUES / `() VALUES ()`) and DeleteRows(t, [][]KeyValue) in one transaction,
+ ErrRowNotFound (all or none) when a key matches nothing. dbtest Insert + Delete groups and a Values
+ insert round trip. studio.InsertRow/DeleteRows: read-only, views, unknown + generated columns,
+ full keys (rowKey), MaxDeleteRows 500. API POST /rows/{t} -> 201 {key}; POST /rows/{t}/delete
+ {keys} -> {deleted}. Mutation-checked. NOTE: an SQLite mutant that deletes outside the tx
+ deadlocks (one connection): run provider mutants with go test -timeout. Next: UI comp.

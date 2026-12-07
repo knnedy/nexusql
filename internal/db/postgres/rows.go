@@ -164,3 +164,69 @@ func numericText(n pgtype.Numeric) any {
 	}
 	return v
 }
+
+func (p *provider) InsertRow(ctx context.Context, t db.Table, values []db.ColumnValue) (map[string]any, error) {
+	query := "INSERT INTO " + p.QuoteTable(t) + " DEFAULT VALUES"
+	args := make([]any, len(values))
+	if len(values) > 0 {
+		cols := make([]string, len(values))
+		params := make([]string, len(values))
+		for i, v := range values {
+			cols[i] = p.QuoteIdentifier(v.Field.Name)
+			params[i] = fmt.Sprintf("$%d", i+1)
+			args[i] = v.Value // pgx sends a nil *string as NULL
+		}
+		query = fmt.Sprintf("INSERT INTO %s (%s) VALUES (%s)", p.QuoteTable(t), strings.Join(cols, ", "), strings.Join(params, ", "))
+	}
+	var pk []string
+	for _, f := range t.Fields {
+		if f.IsPrimaryKey {
+			pk = append(pk, p.QuoteIdentifier(f.Name))
+		}
+	}
+	if len(pk) == 0 {
+		if _, err := p.pool.Exec(ctx, query, args...); err != nil {
+			return nil, fmt.Errorf("insert row: %w", err)
+		}
+		return map[string]any{}, nil
+	}
+	rows, err := p.pool.Query(ctx, query+" RETURNING "+strings.Join(pk, ", "), args...)
+	if err != nil {
+		return nil, fmt.Errorf("insert row: %w", err)
+	}
+	_, got, err := collect(rows)
+	if err != nil {
+		return nil, fmt.Errorf("insert row: %w", err)
+	}
+	if len(got) != 1 {
+		return nil, fmt.Errorf("insert row: read back %d keys, want 1", len(got))
+	}
+	return got[0], nil
+}
+
+func (p *provider) DeleteRows(ctx context.Context, t db.Table, keys [][]db.KeyValue) error {
+	tx, err := p.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("delete rows: %w", err)
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck // a no-op after Commit
+	for _, key := range keys {
+		where := make([]string, len(key))
+		args := make([]any, len(key))
+		for i, k := range key {
+			where[i] = fmt.Sprintf("%s = $%d", p.QuoteIdentifier(k.Field.Name), i+1)
+			args[i] = k.Value
+		}
+		tag, err := tx.Exec(ctx, "DELETE FROM "+p.QuoteTable(t)+" WHERE "+strings.Join(where, " AND "), args...)
+		if err != nil {
+			return fmt.Errorf("delete rows: %w", err)
+		}
+		if tag.RowsAffected() == 0 {
+			return db.ErrRowNotFound
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("delete rows: %w", err)
+	}
+	return nil
+}

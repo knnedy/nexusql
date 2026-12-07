@@ -119,6 +119,53 @@ func TestUpdateRowBody(t *testing.T) {
 	}
 }
 
+func TestInsertAndDeleteRows(t *testing.T) {
+	h := newAPI(t)
+	uri := dbtest.SQLiteFile(t, "a.db")
+	if w := call(h, "POST", "/connect", `{"uri":"`+uri+`","name":"x"}`); w.Code != http.StatusOK {
+		t.Fatalf("connect: %d %s", w.Code, w.Body)
+	}
+	if w := call(h, "POST", "/query", `{"sql":"CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT NOT NULL, note TEXT)","confirmed":true}`); w.Code != http.StatusOK {
+		t.Fatalf("query: %d %s", w.Code, w.Body)
+	}
+
+	for _, c := range []struct {
+		body string
+		want int
+		out  string
+	}{
+		{`{"values":{"v":"a","note":null}}`, http.StatusCreated, `{"key":{"id":1}}`},
+		{`{"values":{"v":"b"}}`, http.StatusCreated, `{"key":{"id":2}}`},
+		{`{"values":{"v":5}}`, http.StatusBadRequest, ""},
+		{`{"values":{"ghost":"x"}}`, http.StatusBadRequest, ""},
+		{`{"values":{"note":"no v"}}`, http.StatusBadRequest, ""},
+	} {
+		w := call(h, "POST", "/rows/t", c.body)
+		if w.Code != c.want || (c.out != "" && strings.TrimSpace(w.Body.String()) != c.out) {
+			t.Errorf("insert %s: %d %s, want %d %s", c.body, w.Code, w.Body, c.want, c.out)
+		}
+	}
+
+	for _, c := range []struct {
+		body string
+		want int
+		out  string
+	}{
+		{`{"keys":[{"id":"1"},{"id":"9"}]}`, http.StatusNotFound, ""},
+		{`{"keys":[{"v":"a"}]}`, http.StatusBadRequest, ""},
+		{`{"keys":[]}`, http.StatusBadRequest, ""},
+		{`{"keys":[{"id":"1"},{"id":"2"}]}`, http.StatusOK, `{"deleted":2}`},
+	} {
+		w := call(h, "POST", "/rows/t/delete", c.body)
+		if w.Code != c.want || (c.out != "" && strings.TrimSpace(w.Body.String()) != c.out) {
+			t.Errorf("delete %s: %d %s, want %d %s", c.body, w.Code, w.Body, c.want, c.out)
+		}
+	}
+	if w := call(h, "GET", "/rows/t/count", ""); !strings.Contains(w.Body.String(), `"total":0`) {
+		t.Fatalf("rows left: %s, want none", w.Body)
+	}
+}
+
 func TestRowsFilterParam(t *testing.T) {
 	h := newAPI(t)
 	uri := dbtest.SQLiteFile(t, "a.db")

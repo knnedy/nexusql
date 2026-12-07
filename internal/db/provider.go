@@ -92,6 +92,12 @@ type KeyValue struct {
 	Value string
 }
 
+// ColumnValue is one column of a new row, as the grid's text; a nil Value writes NULL.
+type ColumnValue struct {
+	Field Field
+	Value *string
+}
+
 // ErrRowNotFound means no row matched the key of an update.
 var ErrRowNotFound = errors.New("no row matches the key")
 
@@ -152,6 +158,12 @@ type Provider interface {
 	// UpdateRow sets target on the row matching every key column; a nil value
 	// writes NULL. It returns ErrRowNotFound when no row matches.
 	UpdateRow(ctx context.Context, t Table, key []KeyValue, target Field, value *string) error
+	// InsertRow adds a row with values; columns left out take their default. It returns the
+	// new row's primary-key columns, read back from the database (empty without a key).
+	InsertRow(ctx context.Context, t Table, values []ColumnValue) (map[string]any, error)
+	// DeleteRows deletes the row matching each full key, all or none: ErrRowNotFound when
+	// any key matches no row.
+	DeleteRows(ctx context.Context, t Table, keys [][]KeyValue) error
 
 	// Syntax is the dialect's lexical rules, for splitting console SQL.
 	Syntax() sqlscan.Syntax

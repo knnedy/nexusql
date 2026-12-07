@@ -71,6 +71,8 @@ func TestOperationsWithoutConnection(t *testing.T) {
 		"Rows":       func() error { _, err := s.Rows(ctx, studio.RowsQuery{Table: "users"}); return err },
 		"Count":      func() error { _, err := s.Count(ctx, studio.CountQuery{Table: "users"}); return err },
 		"UpdateRow":  func() error { return s.UpdateRow(ctx, studio.RowUpdate{Table: "users"}) },
+		"InsertRow":  func() error { _, err := s.InsertRow(ctx, studio.RowInsert{Table: "users"}); return err },
+		"DeleteRows": func() error { return s.DeleteRows(ctx, studio.RowDelete{Table: "users"}) },
 		"Query":      func() error { _, err := s.Query(ctx, "SELECT 1", false); return err },
 		"Seed":       func() error { _, err := s.Seed(ctx, seed.Options{RowsPerTable: 1}); return err },
 		"Export":     func() error { _, err := s.Export(ctx, "prisma", nil); return err },
@@ -412,6 +414,12 @@ func TestReadOnly(t *testing.T) {
 		err := s.UpdateRow(ctx, studio.RowUpdate{Table: "users", Key: map[string]string{"id": "1"}, Column: "email", Value: &v})
 		if !errors.Is(err, studio.ErrConflict) {
 			t.Errorf("UpdateRow: err = %v, want ErrConflict", err)
+		}
+		if _, err := s.InsertRow(ctx, studio.RowInsert{Table: "users", Values: map[string]*string{"email": &v}}); !errors.Is(err, studio.ErrConflict) {
+			t.Errorf("InsertRow: err = %v, want ErrConflict", err)
+		}
+		if err := s.DeleteRows(ctx, studio.RowDelete{Table: "users", Keys: []map[string]string{{"id": "1"}}}); !errors.Is(err, studio.ErrConflict) {
+			t.Errorf("DeleteRows: err = %v, want ErrConflict", err)
 		}
 		if _, err := s.Seed(ctx, seed.Options{RowsPerTable: 1}); !errors.Is(err, studio.ErrConflict) {
 			t.Errorf("Seed: err = %v, want ErrConflict", err)

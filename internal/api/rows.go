@@ -37,6 +37,16 @@ type updateRowRequest struct {
 	Value  json.RawMessage   `json:"value"`
 }
 
+// insertRowRequest is a new row: column to text, null for NULL; columns left out take their default.
+type insertRowRequest struct {
+	Values map[string]*string `json:"values"`
+}
+
+// deleteRowsRequest names each row by its full primary key.
+type deleteRowsRequest struct {
+	Keys []map[string]string `json:"keys"`
+}
+
 func (h *handler) handleRows(w http.ResponseWriter, r *http.Request) {
 	tableName := chi.URLParam(r, "tableName")
 	if tableName == "" {
@@ -177,4 +187,29 @@ func (h *handler) handleUpdateRow(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (h *handler) handleInsertRow(w http.ResponseWriter, r *http.Request) {
+	var req insertRowRequest
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	key, err := h.studio.InsertRow(r.Context(), studio.RowInsert{Table: chi.URLParam(r, "tableName"), Values: req.Values})
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{"key": key})
+}
+
+func (h *handler) handleDeleteRows(w http.ResponseWriter, r *http.Request) {
+	var req deleteRowsRequest
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	if err := h.studio.DeleteRows(r.Context(), studio.RowDelete{Table: chi.URLParam(r, "tableName"), Keys: req.Keys}); err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]int{"deleted": len(req.Keys)})
 }

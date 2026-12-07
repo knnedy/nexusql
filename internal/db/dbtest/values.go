@@ -86,6 +86,34 @@ func testValues(t *testing.T, h Harness) {
 			}
 		}
 	})
+	t.Run("a new row from the shown text reads back the same", func(t *testing.T) {
+		tbl := tableOf(t, p, "vals")
+		values := []db.ColumnValue{{Field: fieldOf(t, tbl, "id"), Value: ptr("2")}}
+		for col, want := range h.Values.Want {
+			if col == "id" {
+				continue
+			}
+			var value *string
+			if want != "null" {
+				value = ptr(shownText(want))
+			}
+			values = append(values, db.ColumnValue{Field: fieldOf(t, tbl, col), Value: value})
+		}
+		if _, err := p.InsertRow(context.Background(), tbl, values); err != nil {
+			t.Fatalf("insert: %v", err)
+		}
+		_, rows, err := lookup(t, p, "vals", "id", "2")
+		if err != nil || len(rows) != 1 {
+			t.Fatalf("rows %v err %v", rows, err)
+		}
+		check(t, rows[0], map[string]string{"id": "2"}) // applies only where Want lists id
+		for expr, want := range h.Values.Stored {
+			res, err := Script(context.Background(), p, "SELECT "+expr+" AS v FROM vals WHERE id = 2", 0)
+			if err != nil || len(res.Rows) != 1 || str(res.Records()[0]["v"]) != want {
+				t.Errorf("%s = %v (err %v), want %s", expr, res.Rows, err, want)
+			}
+		}
+	})
 }
 
 // shownText is what the grid displays, and sends back, for a JSON cell value.

@@ -62,6 +62,8 @@ func Router(svc *studio.Service, cfg Config) *chi.Mux {
 	r.Get("/rows/{tableName}", h.handleRows)
 	r.Get("/rows/{tableName}/count", h.handleRowCount)
 	r.Patch("/rows/{tableName}", h.handleUpdateRow)
+	r.Post("/rows/{tableName}", h.handleInsertRow)
+	r.Post("/rows/{tableName}/delete", h.handleDeleteRows)
 
 	// SQL console
 	r.Post("/query", h.handleQuery)
