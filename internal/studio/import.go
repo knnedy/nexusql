@@ -37,7 +37,8 @@ type CSVImport struct {
 }
 
 // PreviewCSV reads the whole file, so a malformed line is found before anything is written.
-func (s *Service) PreviewCSV(ctx context.Context, table string, r io.Reader) (*CSVPreview, error) {
+// An empty delimiter is found.
+func (s *Service) PreviewCSV(ctx context.Context, table, delimiter string, r io.Reader) (*CSVPreview, error) {
 	conn, err := s.conn()
 	if err != nil {
 		return nil, err
@@ -50,7 +51,10 @@ func (s *Service) PreviewCSV(ctx context.Context, table string, r io.Reader) (*C
 	if err != nil {
 		return nil, invalid(fmt.Errorf("read the file: %w", err))
 	}
-	delim := sniff(data)
+	delim, err := delimiterOf(delimiter, data)
+	if err != nil {
+		return nil, err
+	}
 	cr, headers, err := openCSV(data, delim)
 	if err != nil {
 		return nil, err
@@ -89,13 +93,9 @@ func (s *Service) ImportCSV(ctx context.Context, in CSVImport, r io.Reader) (int
 	if err != nil {
 		return 0, invalid(fmt.Errorf("read the file: %w", err))
 	}
-	delim := sniff(data)
-	if in.Delimiter != "" {
-		d := []rune(in.Delimiter)
-		if len(d) != 1 {
-			return 0, invalid(fmt.Errorf("delimiter %q is not one character", in.Delimiter))
-		}
-		delim = d[0]
+	delim, err := delimiterOf(in.Delimiter, data)
+	if err != nil {
+		return 0, err
 	}
 	cr, headers, err := openCSV(data, delim)
 	if err != nil {
@@ -160,6 +160,18 @@ func (s *Service) ImportCSV(ctx context.Context, in CSVImport, r io.Reader) (int
 		return 0, s.classify(ctx, err, invalid)
 	}
 	return n, nil
+}
+
+// delimiterOf is the one character given, or the one the file uses when none is.
+func delimiterOf(given string, data []byte) (rune, error) {
+	if given == "" {
+		return sniff(data), nil
+	}
+	d := []rune(given)
+	if len(d) != 1 {
+		return 0, invalid(fmt.Errorf("delimiter %q is not one character", given))
+	}
+	return d[0], nil
 }
 
 // openCSV reads the header, so later reads are data rows; a UTF-8 BOM is dropped.

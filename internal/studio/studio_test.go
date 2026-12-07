@@ -73,7 +73,7 @@ func TestOperationsWithoutConnection(t *testing.T) {
 		"UpdateRow":  func() error { return s.UpdateRow(ctx, studio.RowUpdate{Table: "users"}) },
 		"InsertRow":  func() error { _, err := s.InsertRow(ctx, studio.RowInsert{Table: "users"}); return err },
 		"DeleteRows": func() error { return s.DeleteRows(ctx, studio.RowDelete{Table: "users"}) },
-		"PreviewCSV": func() error { _, err := s.PreviewCSV(ctx, "users", strings.NewReader("a\n1\n")); return err },
+		"PreviewCSV": func() error { _, err := s.PreviewCSV(ctx, "users", "", strings.NewReader("a\n1\n")); return err },
 		"ImportCSV": func() error {
 			_, err := s.ImportCSV(ctx, studio.CSVImport{Table: "users"}, strings.NewReader("a\n1\n"))
 			return err

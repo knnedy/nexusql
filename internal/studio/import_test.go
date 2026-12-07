@@ -24,7 +24,7 @@ func TestPreviewCSV(t *testing.T) {
 		for i := 1; i <= 30; i++ {
 			fmt.Fprintf(&b, "%d;%d;;n%d\n", i, i*10, i)
 		}
-		p, err := s.PreviewCSV(ctx, "items", strings.NewReader(b.String()))
+		p, err := s.PreviewCSV(ctx, "items", "", strings.NewReader(b.String()))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -45,29 +45,39 @@ func TestPreviewCSV(t *testing.T) {
 
 	t.Run("finds a comma or a tab when there is no semicolon", func(t *testing.T) {
 		for want, csv := range map[string]string{",": "id,unit_price\n1,2\n", "\t": "id\tunit_price\n1\t2\n"} {
-			p, err := s.PreviewCSV(ctx, "items", strings.NewReader(csv))
+			p, err := s.PreviewCSV(ctx, "items", "", strings.NewReader(csv))
 			if err != nil || p.Delimiter != want {
 				t.Errorf("%q: delimiter %q (%v), want %q", csv, p.Delimiter, err, want)
 			}
 		}
 	})
 
+	t.Run("reads with the delimiter it is given", func(t *testing.T) {
+		p, err := s.PreviewCSV(ctx, "items", ",", strings.NewReader("a;b\n1;2\n"))
+		if err != nil || p.Delimiter != "," || !reflect.DeepEqual(p.Headers, []string{"a;b"}) {
+			t.Fatalf("got %+v (%v), want one column a;b read with commas", p, err)
+		}
+		if _, err := s.PreviewCSV(ctx, "items", ";;", strings.NewReader("a\n1\n")); !errors.Is(err, studio.ErrInvalid) {
+			t.Fatalf("two-character delimiter: err = %v, want ErrInvalid", err)
+		}
+	})
+
 	t.Run("suggests a column once, for its first header", func(t *testing.T) {
-		p, err := s.PreviewCSV(ctx, "items", strings.NewReader("id,ID\n1,2\n"))
+		p, err := s.PreviewCSV(ctx, "items", "", strings.NewReader("id,ID\n1,2\n"))
 		if err != nil || !reflect.DeepEqual(p.Columns, []string{"id", ""}) {
 			t.Fatalf("columns = %q (%v), want id then none", p.Columns, err)
 		}
 	})
 
 	t.Run("names the line a malformed file breaks on", func(t *testing.T) {
-		_, err := s.PreviewCSV(ctx, "items", strings.NewReader("id,unit_price\n1,2\n3,4,5\n"))
+		_, err := s.PreviewCSV(ctx, "items", "", strings.NewReader("id,unit_price\n1,2\n3,4,5\n"))
 		if !errors.Is(err, studio.ErrInvalid) || !strings.Contains(err.Error(), "line 3") {
 			t.Fatalf("err = %v, want ErrInvalid naming line 3", err)
 		}
 	})
 
 	t.Run("refuses an empty file", func(t *testing.T) {
-		if _, err := s.PreviewCSV(ctx, "items", strings.NewReader("")); !errors.Is(err, studio.ErrInvalid) {
+		if _, err := s.PreviewCSV(ctx, "items", "", strings.NewReader("")); !errors.Is(err, studio.ErrInvalid) {
 			t.Fatalf("err = %v, want ErrInvalid", err)
 		}
 	})

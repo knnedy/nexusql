@@ -26,6 +26,7 @@ import DataGrid, {
 import { asRowKey, editKey, keyId, type RowKey } from "@/features/explorer/lib/row-key";
 import { NewRowPanel } from "@/features/explorer/_components/new-row-panel";
 import { DeleteRowsDialog } from "@/features/explorer/_components/delete-rows-dialog";
+import { ImportCsvDialog } from "@/features/explorer/_components/import-csv-dialog";
 import { api } from "@/shared/api/client";
 import { useToast } from "@/shared/ui/toast";
 import { isUnchanged } from "@/features/explorer/lib/cell";
@@ -117,6 +118,7 @@ function ExplorerInner() {
   const [picked, setPicked] = useState<{ scope: string; ids: Set<string>; keys: RowKey[] }>({ scope: "", ids: new Set(), keys: [] });
   const [deleting, setDeleting] = useState<RowKey[]>([]);
   const [addingTo, setAddingTo] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
   // Rows added here, shown on top of the page until the table changes.
   const [added, setAdded] = useState<{ table: string; rows: Record<string, unknown>[] }>({ table: "", rows: [] });
   const toast = useToast();
@@ -202,6 +204,13 @@ function ExplorerInner() {
       const row = res?.rows[0];
       if (row) setAdded((a) => ({ table: selectedTable, rows: [row, ...(a.table === selectedTable ? a.rows : [])] }));
     }
+    await qc.invalidateQueries({ queryKey: queryKeys.rows() });
+  }
+
+  async function handleImported(count: number) {
+    if (!selectedTable) return;
+    setImporting(false);
+    toast({ title: `Imported ${count === 1 ? "1 row" : `${count.toLocaleString()} rows`} into ${selectedTable}`, tone: "success" });
     await qc.invalidateQueries({ queryKey: queryKeys.rows() });
   }
 
@@ -364,6 +373,7 @@ function ExplorerInner() {
         onSaveChanges={handleSaveChanges}
         onDiscardChanges={handleDiscardChanges}
         onAddRow={canWrite && !notRefreshed ? () => setAddingTo(selectedTable) : undefined}
+        onImportCsv={canWrite && !notRefreshed ? () => setImporting(true) : undefined}
         selectedCount={selection.keys.length}
         onClearSelection={() => setPicked({ scope: pickScope, ids: new Set(), keys: [] })}
         onDeleteSelected={() => setDeleting(selection.keys)}
@@ -407,6 +417,9 @@ function ExplorerInner() {
         />
       )}
       </div>
+      {importing && selectedTable && (
+        <ImportCsvDialog table={selectedTable} fields={selectedTableFields} onClose={() => setImporting(false)} onImported={handleImported} />
+      )}
       <DeleteRowsDialog
         table={selectedTable ?? ""}
         keys={deleting}

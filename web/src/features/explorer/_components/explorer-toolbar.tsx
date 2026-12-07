@@ -1,6 +1,6 @@
 "use client";
 
-import { Columns3, Download, Loader2, Plus, RotateCw, Save, Search, Trash2 } from "lucide-react";
+import { Columns3, Download, Loader2, Plus, RotateCw, Save, Search, Trash2, Upload } from "lucide-react";
 import type { EnumType, Field } from "@/shared/types/schema";
 import { Button, IconButton } from "@/shared/ui/button";
 import { FilterChip } from "@/shared/ui/chip";
@@ -31,6 +31,8 @@ interface ExplorerToolbarProps {
   onDiscardChanges: () => void;
   /** Opens the new-row form; absent where rows cannot be added. */
   onAddRow?: () => void;
+  /** Opens the CSV import; absent where rows cannot be added. */
+  onImportCsv?: () => void;
   /** Rows picked for deleting. */
   selectedCount: number;
   onClearSelection: () => void;
@@ -132,6 +134,12 @@ export default function ExplorerToolbar(p: ExplorerToolbarProps) {
           <IconButton label="Refresh rows" size="sm" onClick={p.onRefresh} disabled={p.isRefreshing}>
             <RotateCw aria-hidden className={p.isRefreshing ? "motion-safe:animate-spin" : undefined} />
           </IconButton>
+          {p.onImportCsv && (
+            <Button size="sm" variant="ghost" onClick={p.onImportCsv}>
+              <Upload aria-hidden />
+              Import CSV
+            </Button>
+          )}
           <Button size="sm" onClick={p.onExportCsv}>
             <Download aria-hidden />
             Export CSV

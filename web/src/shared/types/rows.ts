@@ -37,3 +37,25 @@ export interface InsertRowResponse {
 export interface DeleteRowsResponse {
   deleted: number;
 }
+
+/** A CSV file read before importing it. */
+export interface CsvPreview {
+  delimiter: string;
+  headers: string[];
+  /** The first rows, as text. */
+  sample: string[][];
+  rows: number;
+  /** The table column suggested for each CSV column, "" for none. */
+  columns: string[];
+}
+
+export interface CsvImportOptions {
+  /** One character; "" lets the server find it. */
+  delimiter: string;
+  /** The target of each CSV column in order; "" skips it. */
+  columns: string[];
+}
+
+export interface CsvImportResponse {
+  imported: number;
+}

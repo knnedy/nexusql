@@ -1701,4 +1701,10 @@ CSV IMPORT (feat/csv-import, 2026-12-07; user picked it next). Step 0 fix: on Po
  ' formula guard is dropped, so an exported file imports back unchanged; one SeedTx, all or none;
  a refusal names the file line via csv FieldPos). No QueryTimeout, like seeding. API POST
  /rows/{t}/import/preview (raw CSV body) and /rows/{t}/import (multipart: options JSON part, then
- file), both 64 MiB (413). Multipart is CSRF-safe: SameSite=Strict cookie + Origin check. Next: comp.
+ file), both 64 MiB (413). Multipart is CSRF-safe: SameSite=Strict cookie + Origin check (67c4d0c).
+ Step 2 UI (comp .impeccable/mocks/csv-import.html, approved "ok good continue"): toolbar "Import
+ CSV" (ghost, beside Export CSV; writable tables only) opens ImportCsvDialog: drop zone / file
+ picker -> preview (file name, row count, separator Select that re-reads via ?delimiter=), one line
+ per CSV column (header, first values, target Select; Skip; no generated columns; picking a column
+ already used moves it), warning for required columns nothing feeds, refusal inline ("Nothing was
+ imported"), toast + rows invalidated on success. Full-screen on phones. e2e/import.spec.ts.

@@ -16,6 +16,9 @@ import {
   ReadOnlyState,
 } from "@/shared/types/query";
 import {
+  CsvImportOptions,
+  CsvImportResponse,
+  CsvPreview,
   DeleteRowsResponse,
   InsertRowRequest,
   InsertRowResponse,
@@ -184,6 +187,25 @@ export const api = {
   /** Deletes every row named by its full key, or none when one is already gone. */
   deleteRows(tableName: string, keys: Record<string, string>[]): Promise<DeleteRowsResponse> {
     return request<DeleteRowsResponse>(`/api/rows/${encodeURIComponent(tableName)}/delete`, { method: "POST", body: JSON.stringify({ keys }) });
+  },
+
+  /** Reads a CSV file for import; an empty delimiter lets the server find it. */
+  previewCsv(tableName: string, file: Blob, delimiter = ""): Promise<CsvPreview> {
+    const q = delimiter ? `?delimiter=${encodeURIComponent(delimiter)}` : "";
+    return request<CsvPreview>(`/api/rows/${encodeURIComponent(tableName)}/import/preview${q}`, {
+      method: "POST",
+      headers: { "Content-Type": "text/csv" },
+      body: file,
+    });
+  },
+
+  /** Adds every row of a CSV file, all or none. */
+  importCsv(tableName: string, file: Blob, options: CsvImportOptions): Promise<CsvImportResponse> {
+    const form = new FormData();
+    form.append("options", JSON.stringify(options)); // the server reads this part first
+    form.append("file", file);
+    // no Content-Type: the browser sets multipart's boundary
+    return request<CsvImportResponse>(`/api/rows/${encodeURIComponent(tableName)}/import`, { method: "POST", headers: {}, body: form });
   },
 
   updateRow(

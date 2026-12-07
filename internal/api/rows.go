@@ -227,7 +227,7 @@ type importOptions struct {
 // handlePreviewImport reads a CSV file sent as the request body.
 func (h *handler) handlePreviewImport(w http.ResponseWriter, r *http.Request) {
 	defer r.Body.Close()
-	p, err := h.studio.PreviewCSV(r.Context(), chi.URLParam(r, "tableName"), http.MaxBytesReader(w, r.Body, maxImport))
+	p, err := h.studio.PreviewCSV(r.Context(), chi.URLParam(r, "tableName"), r.URL.Query().Get("delimiter"), http.MaxBytesReader(w, r.Body, maxImport))
 	if err != nil {
 		writeImportError(w, err)
 		return

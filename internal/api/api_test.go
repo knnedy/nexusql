@@ -602,6 +602,9 @@ func TestImportCSV(t *testing.T) {
 	if w := send("/rows/t/import/preview", "text/csv", "v\n"+strings.Repeat("a", 64<<20)); w.Code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("a file over 64 MiB: %d, want 413", w.Code)
 	}
+	if w := send("/rows/t/import/preview?delimiter=,", "text/csv", "V;id\na;1\n"); !strings.Contains(w.Body.String(), `"headers":["V;id"]`) {
+		t.Fatalf("preview with a delimiter: %d %s", w.Code, w.Body)
+	}
 	if w := send("/rows/t/import/preview", "text/csv", "a,b\n1,2,3\n"); w.Code != http.StatusBadRequest {
 		t.Fatalf("malformed preview: %d %s, want 400", w.Code, w.Body)
 	}
