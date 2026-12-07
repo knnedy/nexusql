@@ -670,3 +670,41 @@ func TestSavedQueries(t *testing.T) {
 		t.Fatalf("after delete: %s", w.Body)
 	}
 }
+
+func TestSchemaEditing(t *testing.T) {
+	h := newAPI(t)
+	uri := dbtest.SQLiteFile(t, "a.db")
+	if w := call(h, "POST", "/connect", `{"uri":"`+uri+`","name":"x"}`); w.Code != http.StatusOK {
+		t.Fatalf("connect: %d %s", w.Code, w.Body)
+	}
+	if w := call(h, "GET", "/schema/editing", ""); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `{"kind":"auto_number","type":"INTEGER"}`) || !strings.Contains(w.Body.String(), `"requiredNeedsDefault":true`) {
+		t.Fatalf("editing: %d %s", w.Code, w.Body)
+	}
+	table := `{"name":"books","columns":[{"name":"id","kind":"auto_number","key":"primary"},{"name":"title","kind":"text","required":true}]}`
+	w := call(h, "POST", "/schema/tables/preview", table)
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"sql":"CREATE TABLE \"books\"`) {
+		t.Fatalf("preview: %d %s", w.Code, w.Body)
+	}
+	if w := call(h, "GET", "/schema", ""); strings.Contains(w.Body.String(), `"books"`) {
+		t.Fatalf("a preview created the table: %s", w.Body)
+	}
+	if w := call(h, "POST", "/schema/tables", table); w.Code != http.StatusCreated {
+		t.Fatalf("create: %d %s", w.Code, w.Body)
+	}
+	if w := call(h, "POST", "/schema/tables", table); w.Code != http.StatusConflict {
+		t.Fatalf("create again: %d %s, want 409", w.Code, w.Body)
+	}
+	col := `{"name":"author_id","references":{"table":"books","column":"id","onDelete":"SET NULL"}}`
+	if w := call(h, "POST", "/schema/tables/books/columns/preview", col); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `ADD COLUMN \"author_id\" INTEGER REFERENCES`) {
+		t.Fatalf("column preview: %d %s", w.Code, w.Body)
+	}
+	if w := call(h, "POST", "/schema/tables/books/columns", col); w.Code != http.StatusCreated {
+		t.Fatalf("add column: %d %s", w.Code, w.Body)
+	}
+	if w := call(h, "GET", "/schema", ""); !strings.Contains(w.Body.String(), `"author_id"`) {
+		t.Fatalf("schema after add: %s", w.Body)
+	}
+	if w := call(h, "POST", "/schema/tables/books/columns", `{"name":"x","kind":"text","key":"unique"}`); w.Code != http.StatusBadRequest {
+		t.Fatalf("unique on SQLite: %d %s, want 400", w.Code, w.Body)
+	}
+}

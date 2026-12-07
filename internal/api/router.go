@@ -57,6 +57,11 @@ func Router(svc *studio.Service, cfg Config) *chi.Mux {
 	r.Put("/schemas/active", h.handleSetSchema)
 
 	r.Get("/tables/{tableName}/ddl", h.handleTableDDL)
+	r.Get("/schema/editing", h.handleEditing)
+	r.Post("/schema/tables/preview", h.handleCreateTable)
+	r.Post("/schema/tables", h.handleCreateTable)
+	r.Post("/schema/tables/{tableName}/columns/preview", h.handleAddColumn)
+	r.Post("/schema/tables/{tableName}/columns", h.handleAddColumn)
 
 	// Rows
 	r.Get("/rows/{tableName}", h.handleRows)

@@ -85,6 +85,7 @@ func Run(t *testing.T, h Harness) {
 	t.Run("ViewTriggers", func(t *testing.T) { testViewTriggers(t, h) })
 	t.Run("Sequences", func(t *testing.T) { testSequences(t, h) })
 	t.Run("Schemas", func(t *testing.T) { testSchemas(t, h) })
+	t.Run("Editing", func(t *testing.T) { testEditing(t, h) })
 }
 
 // setup opens a fresh database with the fixture schema and rows loaded.

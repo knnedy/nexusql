@@ -173,6 +173,9 @@ type Provider interface {
 
 	BeginSeedTx(ctx context.Context) (SeedTx, error)
 
+	// Editing is how the dialect writes the schema editor's CREATE TABLE and ADD COLUMN.
+	Editing() EditDialect
+
 	// QuoteIdentifier quotes a single identifier (column or table name)
 	// per the provider's SQL dialect — double quotes for Postgres/SQLite,
 	// backticks for MySQL.

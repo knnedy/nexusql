@@ -1723,4 +1723,20 @@ SAVED QUERIES (feat/saved-queries, 2026-12-07; user picked it next). Step 1 back
  an open query's name chip (dot when edited; Rename/Save as new/Close/Delete). Opening replaces the
  editor with Undo in the toast. Ctrl+K has a "Saved queries" group (kind "query") that opens the
  dock via SqlDock openRequest. Phones: Clear hidden, the chip stands in for the SQL title.
- Shared MenuItem label got min-w-0 (long items now truncate). e2e/saved-queries.spec.ts.
+ Shared MenuItem label got min-w-0 (long items now truncate). e2e/saved-queries.spec.ts. Merged to
+ main + pushed 7b65cad 2026-12-07.
+
+SCHEMA EDITING (feat/schema-editing, 2026-12-07; user picked it next). Comp .impeccable/mocks/
+ schema-editing.html approved: New table (Structure overview, Ctrl+K) and Add column (table page),
+ portable types with each dialect's name, SQL shown before it runs, no typed SQL in the form;
+ rename/drop columns later. Step 1 backend: db/edit.go ColumnKinds (11), EditDialect (Types, bool
+ literals, BackslashEscapes, ParenDefaults: MySQL text/json, AddRules), CreateTableSQL (single key
+ inline, composite PRIMARY KEY line, FOREIGN KEY lines at the end: MySQL ignores inline REFERENCES),
+ AddColumnSQL (PG/MySQL: ", ADD FOREIGN KEY"; SQLite inline REFERENCES; SQLite refuses UNIQUE, time
+ default, referencing default, NOT NULL without default). Auto number only as the sole key; a
+ referencing column takes the key's NativeType. Provider.Editing() per dialect. Studio Editing/
+ CreateTable/AddColumn(run bool): names trimmed, <=63, no control chars, unique ignoring case
+ (tables+views: 409); references must be a single-column PK or unique; runs via ExecuteScript with
+ the console schema, read-only refuses running (preview ok), schema cache invalidated. API GET
+ /schema/editing, POST /schema/tables[/preview], POST /schema/tables/{t}/columns[/preview].
+ dbtest Editing on SQLite, PG 18, MySQL 8.4, MariaDB 10.11/11.4. Next: UI per comp.

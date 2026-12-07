@@ -84,6 +84,17 @@ func (c *schemaCache) console(ctx context.Context, conn *db.Connection) (string,
 	return c.active, nil
 }
 
+// shown is the name of the schema the studio shows, which new tables go in.
+func (c *schemaCache) shown(ctx context.Context, conn *db.Connection) (string, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.forConn(conn)
+	if err := c.pick(ctx, conn); err != nil {
+		return "", err
+	}
+	return c.active, nil
+}
+
 // introspect reads a schema without migration-tool bookkeeping tables (goose,
 // Flyway, Prisma...): the studio never shows them; console SQL still reaches them.
 func introspect(ctx context.Context, conn *db.Connection, name string) (*db.Schema, error) {

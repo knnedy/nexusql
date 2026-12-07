@@ -1,0 +1,274 @@
+package db
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"regexp"
+	"strings"
+)
+
+// ColumnKind is a column type every dialect can make, by its portable name.
+type ColumnKind string
+
+const (
+	KindText       ColumnKind = "text"
+	KindShortText  ColumnKind = "short_text"
+	KindInteger    ColumnKind = "integer"
+	KindBigInteger ColumnKind = "big_integer"
+	KindAutoNumber ColumnKind = "auto_number" // numbered by the database; only as the primary key
+	KindDecimal    ColumnKind = "decimal"
+	KindBoolean    ColumnKind = "boolean"
+	KindDate       ColumnKind = "date"
+	KindDateTime   ColumnKind = "datetime"
+	KindJSON       ColumnKind = "json"
+	KindUUID       ColumnKind = "uuid"
+)
+
+// ColumnKinds lists every kind in the order a menu shows them.
+var ColumnKinds = []ColumnKind{
+	KindText, KindShortText, KindInteger, KindBigInteger, KindAutoNumber, KindDecimal,
+	KindBoolean, KindDate, KindDateTime, KindJSON, KindUUID,
+}
+
+// EditDialect is what one dialect needs to write CREATE TABLE and ADD COLUMN.
+type EditDialect struct {
+	// Types is each kind's DDL type; AutoNumber's includes how it numbers.
+	Types       map[ColumnKind]string `json:"types"`
+	True, False string                `json:"-"`
+	// BackslashEscapes: a backslash in a string literal escapes the next character.
+	BackslashEscapes bool `json:"-"`
+	// ParenDefaults are kinds whose literal defaults must be written as (expression).
+	ParenDefaults map[ColumnKind]bool `json:"-"`
+	Add           AddRules            `json:"add"`
+}
+
+// AddRules are what ALTER TABLE ... ADD COLUMN allows beyond a plain column.
+type AddRules struct {
+	Unique bool `json:"unique"` // the column may be UNIQUE
+	// SeparateForeignKey: a reference is its own ADD FOREIGN KEY action, not REFERENCES on the column.
+	SeparateForeignKey   bool `json:"-"`
+	ReferenceDefault     bool `json:"referenceDefault"`     // a referencing column may have a default
+	TimeDefault          bool `json:"timeDefault"`          // the default may be the current time
+	RequiredNeedsDefault bool `json:"requiredNeedsDefault"` // NOT NULL needs a default, rows or not
+}
+
+// ColumnKey is a column's part in the table's keys.
+type ColumnKey string
+
+const (
+	KeyNone    ColumnKey = ""
+	KeyPrimary ColumnKey = "primary"
+	KeyUnique  ColumnKey = "unique"
+)
+
+// NewDefault is a column's default: none, the current time, or a plain value.
+type NewDefault struct {
+	Now   bool
+	Value *string
+}
+
+// Reference points a new column at an introspected table's key column.
+type Reference struct {
+	Table    Table
+	Field    Field
+	OnDelete RefAction // "" means NO ACTION
+}
+
+// NewColumn describes a column to create; names are checked by the caller, the rest here.
+type NewColumn struct {
+	Name       string
+	Kind       ColumnKind // ignored with References: the column takes the key's type
+	Required   bool
+	Default    NewDefault
+	Key        ColumnKey
+	References *Reference
+}
+
+// Quoter quotes names for one dialect; every Provider is one.
+type Quoter interface {
+	QuoteIdentifier(name string) string
+	QuoteTable(t Table) string
+}
+
+// CreateTableSQL writes CREATE TABLE for t with cols, keys and references at the end.
+func CreateTableSQL(q Quoter, d EditDialect, t Table, cols []NewColumn) (string, error) {
+	if len(cols) == 0 {
+		return "", errors.New("a table needs at least one column")
+	}
+	var keys []string
+	for _, c := range cols {
+		if c.Key == KeyPrimary {
+			keys = append(keys, q.QuoteIdentifier(c.Name))
+		}
+	}
+	lines := make([]string, 0, len(cols)+2)
+	for _, c := range cols {
+		auto := c.Kind == KindAutoNumber && c.References == nil
+		if auto && c.Key != KeyPrimary {
+			return "", fmt.Errorf("%s: an auto number must be the primary key", c.Name)
+		}
+		if auto && len(keys) > 1 {
+			return "", fmt.Errorf("%s: an auto number must be the only primary key column", c.Name)
+		}
+		def, err := column(q, d, c)
+		if err != nil {
+			return "", err
+		}
+		switch {
+		case c.Key == KeyPrimary && len(keys) == 1:
+			def += " PRIMARY KEY"
+		case c.Key == KeyUnique:
+			def += " UNIQUE"
+		}
+		lines = append(lines, def)
+	}
+	if len(keys) > 1 {
+		lines = append(lines, "PRIMARY KEY ("+strings.Join(keys, ", ")+")")
+	}
+	for _, c := range cols {
+		if c.References != nil {
+			lines = append(lines, "FOREIGN KEY ("+q.QuoteIdentifier(c.Name)+") "+references(q, c.References))
+		}
+	}
+	return "CREATE TABLE " + q.QuoteTable(t) + " (\n  " + strings.Join(lines, ",\n  ") + "\n);", nil
+}
+
+// AddColumnSQL writes ALTER TABLE t ADD COLUMN c, within what the dialect allows.
+func AddColumnSQL(q Quoter, d EditDialect, t Table, c NewColumn) (string, error) {
+	r := d.Add
+	switch {
+	case c.Key == KeyPrimary || (c.Kind == KindAutoNumber && c.References == nil):
+		return "", fmt.Errorf("%s: a primary key cannot be added to a table that exists", c.Name)
+	case c.Key == KeyUnique && !r.Unique:
+		return "", fmt.Errorf("%s: this database cannot add a unique column to a table that exists", c.Name)
+	case c.Required && r.RequiredNeedsDefault && c.Default.Value == nil && !c.Default.Now:
+		return "", fmt.Errorf("%s: a required column needs a default here", c.Name)
+	case c.Default.Now && !r.TimeDefault:
+		return "", fmt.Errorf("%s: this database cannot add a column whose default is the current time", c.Name)
+	case c.References != nil && c.Default.Value != nil && !r.ReferenceDefault:
+		return "", fmt.Errorf("%s: this database cannot add a referencing column with a default", c.Name)
+	}
+	def, err := column(q, d, c)
+	if err != nil {
+		return "", err
+	}
+	if c.Key == KeyUnique {
+		def += " UNIQUE"
+	}
+	out := "ALTER TABLE " + q.QuoteTable(t) + " ADD COLUMN " + def
+	if c.References != nil {
+		if r.SeparateForeignKey {
+			out += ", ADD FOREIGN KEY (" + q.QuoteIdentifier(c.Name) + ") " + references(q, c.References)
+		} else {
+			out += " " + references(q, c.References)
+		}
+	}
+	return out + ";", nil
+}
+
+// column writes c's name, type, NOT NULL and default.
+func column(q Quoter, d EditDialect, c NewColumn) (string, error) {
+	var typ string
+	if c.References != nil {
+		switch c.References.OnDelete {
+		case "", NoAction, Restrict, Cascade:
+		case SetNull:
+			if c.Required {
+				return "", fmt.Errorf("%s: a required column cannot be set to null when its row is deleted", c.Name)
+			}
+		default:
+			return "", fmt.Errorf("%s: unknown on delete rule %q", c.Name, c.References.OnDelete)
+		}
+		typ = c.References.Field.NativeType
+	} else {
+		var ok bool
+		if typ, ok = d.Types[c.Kind]; !ok {
+			return "", fmt.Errorf("%s: unknown type %q", c.Name, c.Kind)
+		}
+	}
+	switch c.Key {
+	case KeyNone, KeyPrimary, KeyUnique:
+	default:
+		return "", fmt.Errorf("%s: unknown key %q", c.Name, c.Key)
+	}
+	auto := c.Kind == KindAutoNumber && c.References == nil
+	out := q.QuoteIdentifier(c.Name) + " " + typ
+	if !auto && (c.Required || c.Key == KeyPrimary) {
+		out += " NOT NULL"
+	}
+	switch {
+	case auto && (c.Default.Now || c.Default.Value != nil):
+		return "", fmt.Errorf("%s: an auto number is numbered by the database and takes no default", c.Name)
+	case c.Default.Now:
+		if c.References != nil || c.Kind != KindDateTime {
+			return "", fmt.Errorf("%s: only a date and time column can default to the current time", c.Name)
+		}
+		out += " DEFAULT CURRENT_TIMESTAMP"
+	case c.Default.Value != nil:
+		lit, err := defaultLiteral(d, c, *c.Default.Value)
+		if err != nil {
+			return "", err
+		}
+		out += " DEFAULT " + lit
+	}
+	return out, nil
+}
+
+var (
+	wholeNumber = regexp.MustCompile(`^-?[0-9]+$`)
+	decimal     = regexp.MustCompile(`^-?[0-9]+(\.[0-9]+)?$`)
+)
+
+// defaultLiteral writes a default value for c's kind: numbers and booleans bare, the rest quoted.
+func defaultLiteral(d EditDialect, c NewColumn, v string) (string, error) {
+	kind := c.Kind
+	if c.References != nil {
+		if wholeNumber.MatchString(v) { // keys are mostly numbers; others go quoted
+			return v, nil
+		}
+		kind = KindText
+	}
+	switch kind {
+	case KindInteger, KindBigInteger:
+		if !wholeNumber.MatchString(v) {
+			return "", fmt.Errorf("%s: the default must be a whole number", c.Name)
+		}
+		return v, nil
+	case KindDecimal:
+		if !decimal.MatchString(v) {
+			return "", fmt.Errorf("%s: the default must be a number such as 12.50", c.Name)
+		}
+		return v, nil
+	case KindBoolean:
+		switch strings.ToLower(v) {
+		case "true":
+			return d.True, nil
+		case "false":
+			return d.False, nil
+		}
+		return "", fmt.Errorf("%s: the default must be true or false", c.Name)
+	case KindJSON:
+		if !json.Valid([]byte(v)) {
+			return "", fmt.Errorf("%s: the default is not valid JSON", c.Name)
+		}
+	}
+	s := strings.ReplaceAll(v, "'", "''")
+	if d.BackslashEscapes {
+		s = strings.ReplaceAll(strings.ReplaceAll(v, `\`, `\\`), "'", "''")
+	}
+	s = "'" + s + "'"
+	if d.ParenDefaults[kind] {
+		s = "(" + s + ")"
+	}
+	return s, nil
+}
+
+// references writes REFERENCES and its delete rule; NO ACTION, the default, goes unsaid.
+func references(q Quoter, r *Reference) string {
+	out := "REFERENCES " + q.QuoteTable(r.Table) + " (" + q.QuoteIdentifier(r.Field.Name) + ")"
+	if r.OnDelete != "" && r.OnDelete != NoAction {
+		out += " ON DELETE " + string(r.OnDelete)
+	}
+	return out
+}
