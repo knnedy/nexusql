@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -41,6 +42,17 @@ type EditDialect struct {
 	// ParenDefaults are kinds whose literal defaults must be written as (expression).
 	ParenDefaults map[ColumnKind]bool `json:"-"`
 	Add           AddRules            `json:"add"`
+	Drop          DropRules           `json:"drop"`
+	// TransactionalDDL: schema changes between BEGIN and COMMIT undo together on failure.
+	TransactionalDDL bool `json:"transactional"`
+}
+
+// DropRules are what ALTER TABLE ... DROP COLUMN refuses beyond keys and columns pointed to.
+type DropRules struct {
+	Unique       bool `json:"unique"`       // a column in a unique constraint
+	Indexed      bool `json:"indexed"`      // a column in an index
+	OwnReference bool `json:"ownReference"` // a column that references a table
+	Checked      bool `json:"checked"`      // a column a CHECK constraint names
 }
 
 // AddRules are what ALTER TABLE ... ADD COLUMN allows beyond a plain column.
@@ -271,4 +283,52 @@ func references(q Quoter, r *Reference) string {
 		out += " ON DELETE " + string(r.OnDelete)
 	}
 	return out
+}
+
+// RenameColumnSQL writes ALTER TABLE t RENAME COLUMN from TO to; the values stay.
+func RenameColumnSQL(q Quoter, t Table, from, to string) string {
+	return "ALTER TABLE " + q.QuoteTable(t) + " RENAME COLUMN " + q.QuoteIdentifier(from) + " TO " + q.QuoteIdentifier(to) + ";"
+}
+
+// DropColumnSQL writes ALTER TABLE t DROP COLUMN col.
+func DropColumnSQL(q Quoter, t Table, col string) string {
+	return "ALTER TABLE " + q.QuoteTable(t) + " DROP COLUMN " + q.QuoteIdentifier(col) + ";"
+}
+
+// DropTableSQL writes DROP TABLE t; never CASCADE.
+func DropTableSQL(q Quoter, t Table) string {
+	return "DROP TABLE " + q.QuoteTable(t) + ";"
+}
+
+// DropBlocked says why col can't be dropped from t, or "" when it can; rels are the schema's keys.
+func DropBlocked(d EditDialect, t Table, col string, rels []Relation) string {
+	if slices.Contains(t.PrimaryKey, col) {
+		if len(t.PrimaryKey) == 1 {
+			return col + " is the primary key."
+		}
+		return col + " is part of the primary key."
+	}
+	for _, r := range rels {
+		if r.TargetSchema == "" && r.TargetTable == t.Name && slices.Contains(r.TargetFields, col) {
+			return r.SourceTable + "." + strings.Join(r.SourceFields, ", ") + " points to it."
+		}
+	}
+	r := d.Drop
+	switch {
+	case r.OwnReference && slices.ContainsFunc(rels, func(x Relation) bool { return x.SourceTable == t.Name && slices.Contains(x.SourceFields, col) }):
+		return "This database can't delete a column that references another table."
+	case r.Unique && slices.ContainsFunc(t.Unique, func(u []string) bool { return slices.Contains(u, col) }):
+		return "This database can't delete a unique column."
+	case r.Indexed && slices.ContainsFunc(t.Indexes, func(ix Index) bool { return slices.Contains(ix.Columns, col) }):
+		return "This database can't delete an indexed column."
+	case r.Checked && slices.ContainsFunc(t.Checks, func(c Check) bool { return names(c.Expr, col) }):
+		return "This database can't delete a column a CHECK constraint uses."
+	}
+	return ""
+}
+
+// names reports whether expr mentions col as a whole name, quoted or not.
+func names(expr, col string) bool {
+	re := regexp.MustCompile(`(?i)(^|[^\w$])["` + "`" + `\[]?` + regexp.QuoteMeta(col) + `["` + "`" + `\]]?($|[^\w$])`)
+	return re.MatchString(expr)
 }

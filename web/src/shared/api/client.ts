@@ -202,8 +202,8 @@ export const api = {
 
   /** The ALTER TABLE ... ADD COLUMN spec makes; runs it unless preview. */
   addColumn(table: string, spec: ColumnSpec, preview = false): Promise<{ sql: string }> {
-    const path = `/api/schema/tables/${encodeURIComponent(table)}/columns${preview ? "/preview" : ""}`;
-    return request<{ sql: string }>(path, { method: "POST", body: JSON.stringify(spec) });
+    const path = `/api/schema/tables/${encodeURIComponent(table)}/changes${preview ? "/preview" : ""}`;
+    return request<{ sql: string }>(path, { method: "POST", body: JSON.stringify({ adds: [spec] }) });
   },
 
   savedQueries(projectId: string): Promise<{ queries: SavedQuery[] }> {

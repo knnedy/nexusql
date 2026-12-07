@@ -164,3 +164,57 @@ func TestParenDefaults(t *testing.T) {
 		t.Fatalf("got %s, %v", got, err)
 	}
 }
+
+func TestChangeSQL(t *testing.T) {
+	books := Table{Name: "books", Schema: "public"}
+	for got, want := range map[string]string{
+		RenameColumnSQL(pgQuote{}, books, "pages", `page "count"`): `ALTER TABLE "public"."books" RENAME COLUMN "pages" TO "page ""count""";`,
+		DropColumnSQL(pgQuote{}, books, "isbn"):                    `ALTER TABLE "public"."books" DROP COLUMN "isbn";`,
+		DropTableSQL(pgQuote{}, books):                             `DROP TABLE "public"."books";`,
+	} {
+		if got != want {
+			t.Errorf("got  %s\nwant %s", got, want)
+		}
+	}
+}
+
+func TestDropBlocked(t *testing.T) {
+	books := Table{
+		Name: "books", PrimaryKey: []string{"id"}, Unique: [][]string{{"isbn"}},
+		Indexes: []Index{{Name: "by_title", Columns: []string{"title"}}},
+		Checks:  []Check{{Name: "pages", Expr: `"pages" > 0 AND slot < 9`}},
+	}
+	pair := Table{Name: "book_genres", PrimaryKey: []string{"book_id", "genre_id"}}
+	rels := []Relation{
+		{SourceTable: "reviews", SourceFields: []string{"book_id"}, TargetTable: "books", TargetFields: []string{"id"}},
+		{SourceTable: "books", SourceFields: []string{"author_id"}, TargetTable: "authors", TargetFields: []string{"id"}},
+		{SourceTable: "copies", SourceFields: []string{"isbn"}, TargetTable: "books", TargetFields: []string{"isbn"}, TargetSchema: "archive"},
+		{SourceTable: "loans", SourceFields: []string{"code"}, TargetTable: "books", TargetFields: []string{"code"}},
+	}
+	strict := EditDialect{Drop: DropRules{Unique: true, Indexed: true, OwnReference: true, Checked: true}}
+	for _, c := range []struct {
+		d    EditDialect
+		t    Table
+		col  string
+		want string
+	}{
+		{EditDialect{}, books, "id", "id is the primary key."},
+		{EditDialect{}, pair, "genre_id", "genre_id is part of the primary key."},
+		{EditDialect{}, books, "code", "loans.code points to it."},
+		{EditDialect{}, books, "isbn", ""}, // the key into it is another schema's table of the same name
+		{EditDialect{}, books, "author_id", ""},
+		{EditDialect{}, books, "title", ""},
+		{EditDialect{}, books, "pages", ""},
+		{strict, books, "author_id", "This database can't delete a column that references another table."},
+		{strict, books, "isbn", "This database can't delete a unique column."},
+		{strict, books, "title", "This database can't delete an indexed column."},
+		{strict, books, "pages", "This database can't delete a column a CHECK constraint uses."},
+		{strict, books, "slot", "This database can't delete a column a CHECK constraint uses."},
+		{strict, books, "lot", ""},
+		{strict, books, "free", ""},
+	} {
+		if got := DropBlocked(c.d, c.t, c.col, rels); got != c.want {
+			t.Errorf("DropBlocked(%s) = %q, want %q", c.col, got, c.want)
+		}
+	}
+}

@@ -10,12 +10,23 @@ import (
 	"github.com/knnedy/nexusql/internal/sqlscan"
 )
 
-// InStatement prefixes err with its statement's position in a multi-statement run.
+// StatementError is a refusal at statement Index (from 0) of a run of Of statements.
+type StatementError struct {
+	Index, Of int
+	Err       error
+}
+
+func (e *StatementError) Error() string {
+	return fmt.Sprintf("statement %d of %d: %v", e.Index+1, e.Of, e.Err)
+}
+func (e *StatementError) Unwrap() error { return e.Err }
+
+// InStatement marks err with its statement's position in a multi-statement run.
 func InStatement(err error, i, n int) error {
 	if n == 1 {
 		return err
 	}
-	return fmt.Errorf("statement %d of %d: %w", i+1, n, err)
+	return &StatementError{Index: i, Of: n, Err: err}
 }
 
 // SQLSession is how a database/sql dialect runs a console session.

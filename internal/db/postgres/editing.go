@@ -9,7 +9,8 @@ var editing = db.EditDialect{
 		db.KindBoolean: "boolean", db.KindDate: "date", db.KindDateTime: "timestamptz", db.KindJSON: "jsonb", db.KindUUID: "uuid",
 	},
 	True: "true", False: "false",
-	Add: db.AddRules{Unique: true, SeparateForeignKey: true, ReferenceDefault: true, TimeDefault: true},
+	Add:              db.AddRules{Unique: true, SeparateForeignKey: true, ReferenceDefault: true, TimeDefault: true},
+	TransactionalDDL: true,
 }
 
 func (p *provider) Editing() db.EditDialect { return editing }

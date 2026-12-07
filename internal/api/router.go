@@ -60,8 +60,11 @@ func Router(svc *studio.Service, cfg Config) *chi.Mux {
 	r.Get("/schema/editing", h.handleEditing)
 	r.Post("/schema/tables/preview", h.handleCreateTable)
 	r.Post("/schema/tables", h.handleCreateTable)
-	r.Post("/schema/tables/{tableName}/columns/preview", h.handleAddColumn)
-	r.Post("/schema/tables/{tableName}/columns", h.handleAddColumn)
+	r.Get("/schema/tables/{tableName}/editing", h.handleTableEditing)
+	r.Post("/schema/tables/{tableName}/changes/preview", h.handleChanges)
+	r.Post("/schema/tables/{tableName}/changes", h.handleChanges)
+	r.Post("/schema/tables/{tableName}/drop/preview", h.handleDropTable)
+	r.Post("/schema/tables/{tableName}/drop", h.handleDropTable)
 
 	// Rows
 	r.Get("/rows/{tableName}", h.handleRows)

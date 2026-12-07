@@ -3,6 +3,7 @@ package studio_test
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -122,37 +123,229 @@ func TestCreateTable(t *testing.T) {
 	})
 }
 
-func TestAddColumn(t *testing.T) {
-	ctx := context.Background()
-	s := connected(t)
+// withPosts adds posts, pointing to users, with a row and an index; and tags, with no key.
+func withPosts(t *testing.T, s *studio.Service) {
+	t.Helper()
+	for _, q := range []string{
+		`CREATE TABLE posts (id INTEGER PRIMARY KEY, user_id INTEGER, title TEXT, body TEXT, FOREIGN KEY (user_id) REFERENCES users (id))`,
+		`CREATE INDEX posts_title ON posts (title)`,
+		`INSERT INTO posts (user_id, title, body) VALUES (1, 'Hello', 'first')`,
+		`CREATE TABLE tags (a TEXT, b TEXT)`,
+	} {
+		if _, err := s.Query(context.Background(), q, true); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+}
 
-	sql, err := s.AddColumn(ctx, "users", studio.ColumnSpec{Name: "active", Kind: "boolean", Required: true, Default: studio.DefaultSpec{Kind: "value", Value: "true"}}, true)
+func columnNames(t *testing.T, s *studio.Service, table string) []string {
+	t.Helper()
+	sch, err := s.Schema(context.Background(), "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if sql != `ALTER TABLE "users" ADD COLUMN "active" BOOLEAN NOT NULL DEFAULT 1;` {
-		t.Fatalf("sql = %s", sql)
+	for _, tb := range sch.Tables {
+		if tb.Name == table {
+			var out []string
+			for _, f := range tb.Fields {
+				out = append(out, f.Name)
+			}
+			return out
+		}
 	}
-	if rows, err := rowsWhere(s, "users", "active", "true"); err != nil || len(rows) != 2 {
-		t.Fatalf("rows with active = %v, %v, want both", rows, err)
+	t.Fatalf("no table %s", table)
+	return nil
+}
+
+func TestTableEditing(t *testing.T) {
+	ctx := context.Background()
+	s := connected(t)
+	withPosts(t, s)
+
+	users, err := s.TableEditing(ctx, "users")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := map[string]string{"id": "id is the primary key."}; !maps.Equal(users.Locked, want) {
+		t.Fatalf("locked = %v, want %v", users.Locked, want)
+	}
+	if want := []studio.PointingKey{{Table: "posts", Columns: []string{"user_id"}, To: []string{"id"}}}; !slices.EqualFunc(users.PointedToBy, want, func(a, b studio.PointingKey) bool {
+		return a.Table == b.Table && slices.Equal(a.Columns, b.Columns) && slices.Equal(a.To, b.To)
+	}) {
+		t.Fatalf("pointedToBy = %+v, want %+v", users.PointedToBy, want)
+	}
+	posts, err := s.TableEditing(ctx, "posts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(posts.Locked) != 3 || posts.Locked["title"] == "" || posts.Locked["user_id"] == "" || posts.Locked["body"] != "" {
+		t.Fatalf("locked = %v, want id, user_id and title (SQLite's limits)", posts.Locked)
+	}
+	if len(posts.PointedToBy) != 0 {
+		t.Fatalf("pointedToBy = %+v, want none", posts.PointedToBy)
+	}
+	if _, err := s.TableEditing(ctx, "ghosts"); !errors.Is(err, studio.ErrInvalid) {
+		t.Fatalf("err = %v, want invalid", err)
+	}
+}
+
+func TestAlterTable(t *testing.T) {
+	ctx := context.Background()
+	s := connected(t)
+	withPosts(t, s)
+	spec := studio.ChangeSpec{
+		Renames: []studio.RenameSpec{{From: "title", To: "heading"}},
+		Drops:   []string{"body"},
+		Adds:    []studio.ColumnSpec{{Name: "score", Kind: "integer", Default: studio.DefaultSpec{Kind: "value", Value: "0"}}},
 	}
 
+	t.Run("a preview writes every change in one transaction and runs nothing", func(t *testing.T) {
+		sql, err := s.AlterTable(ctx, "posts", spec, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := "BEGIN;\n" +
+			`ALTER TABLE "posts" DROP COLUMN "body";` + "\n" +
+			`ALTER TABLE "posts" RENAME COLUMN "title" TO "heading";` + "\n" +
+			`ALTER TABLE "posts" ADD COLUMN "score" INTEGER DEFAULT 0;` + "\n" +
+			"COMMIT;"
+		if sql != want {
+			t.Fatalf("sql =\n%s\nwant\n%s", sql, want)
+		}
+		if got := columnNames(t, s, "posts"); !slices.Equal(got, []string{"id", "user_id", "title", "body"}) {
+			t.Fatalf("columns = %v, a preview changed them", got)
+		}
+	})
+
+	t.Run("one change needs no transaction", func(t *testing.T) {
+		sql, err := s.AlterTable(ctx, "users", studio.ChangeSpec{Renames: []studio.RenameSpec{{From: "email", To: "mail"}}}, false)
+		if err != nil || sql != `ALTER TABLE "users" RENAME COLUMN "email" TO "mail";` {
+			t.Fatalf("sql = %s, %v", sql, err)
+		}
+	})
+
 	for _, c := range []struct {
-		name, table string
-		col         studio.ColumnSpec
-		want        error
-		says        string
+		name  string
+		table string
+		spec  studio.ChangeSpec
+		want  error
+		says  string
 	}{
-		{"an unknown table", "ghosts", studio.ColumnSpec{Name: "a", Kind: "text"}, studio.ErrInvalid, "ghosts"},
-		{"a taken name", "users", studio.ColumnSpec{Name: "Email", Kind: "text"}, studio.ErrConflict, "already has"},
-		{"what SQLite cannot add", "users", studio.ColumnSpec{Name: "code", Kind: "text", Key: "unique"}, studio.ErrInvalid, "unique"},
-		{"the current time on a date", "users", studio.ColumnSpec{Name: "d", Kind: "date", Default: studio.DefaultSpec{Kind: "now"}}, studio.ErrInvalid, "current time"},
+		{"nothing to change", "posts", studio.ChangeSpec{}, studio.ErrInvalid, "nothing"},
+		{"an unknown table", "ghosts", spec, studio.ErrInvalid, "ghosts"},
+		{"renaming no column", "posts", studio.ChangeSpec{Renames: []studio.RenameSpec{{From: "nope", To: "x"}}}, studio.ErrInvalid, "nope"},
+		{"renaming to a blank name", "posts", studio.ChangeSpec{Renames: []studio.RenameSpec{{From: "body", To: " "}}}, studio.ErrInvalid, "name"},
+		{"renaming one column twice", "posts", studio.ChangeSpec{Renames: []studio.RenameSpec{{From: "body", To: "a"}, {From: "body", To: "b"}}}, studio.ErrInvalid, "twice"},
+		{"renaming onto a column still there", "posts", studio.ChangeSpec{Renames: []studio.RenameSpec{{From: "body", To: "Title"}}}, studio.ErrConflict, "already has a column named title"},
+		{"two columns ending with one name", "posts", studio.ChangeSpec{Renames: []studio.RenameSpec{{From: "body", To: "text"}, {From: "title", To: "TEXT"}}}, studio.ErrConflict, "two columns named"},
+		{"deleting no column", "posts", studio.ChangeSpec{Drops: []string{"nope"}}, studio.ErrInvalid, "nope"},
+		{"deleting one column twice", "posts", studio.ChangeSpec{Drops: []string{"body", "body"}}, studio.ErrInvalid, "twice"},
+		{"renaming and deleting one column", "posts", studio.ChangeSpec{Renames: []studio.RenameSpec{{From: "body", To: "b"}}, Drops: []string{"body"}}, studio.ErrInvalid, "both"},
+		{"deleting what the database won't", "users", studio.ChangeSpec{Drops: []string{"id"}}, studio.ErrConflict, "primary key"},
+		{"deleting what SQLite won't", "posts", studio.ChangeSpec{Drops: []string{"title"}}, studio.ErrConflict, "indexed"},
+		{"deleting every column", "tags", studio.ChangeSpec{Drops: []string{"a", "b"}, Adds: []studio.ColumnSpec{{Name: "x", Kind: "text"}}}, studio.ErrInvalid, "at least one"},
+		{"adding a taken name", "users", studio.ChangeSpec{Adds: []studio.ColumnSpec{{Name: "Email", Kind: "text"}}}, studio.ErrConflict, "already has a column named email"},
+		{"adding what SQLite cannot add", "users", studio.ChangeSpec{Adds: []studio.ColumnSpec{{Name: "code", Kind: "text", Key: "unique"}}}, studio.ErrInvalid, "unique"},
+		{"the current time on a date", "users", studio.ChangeSpec{Adds: []studio.ColumnSpec{{Name: "d", Kind: "date", Default: studio.DefaultSpec{Kind: "now"}}}}, studio.ErrInvalid, "current time"},
 	} {
 		t.Run("refuses "+c.name, func(t *testing.T) {
-			_, err := s.AddColumn(ctx, c.table, c.col, false)
+			_, err := s.AlterTable(ctx, c.table, c.spec, false)
 			if !errors.Is(err, c.want) || !strings.Contains(err.Error(), c.says) {
 				t.Fatalf("err = %v, want %v saying %q", err, c.want, c.says)
 			}
 		})
+	}
+
+	t.Run("a change of case is a rename; a name renamed away can be added", func(t *testing.T) {
+		sql, err := s.AlterTable(ctx, "posts", studio.ChangeSpec{Renames: []studio.RenameSpec{{From: "title", To: "Title"}, {From: "body", To: "text"}}, Adds: []studio.ColumnSpec{{Name: "body", Kind: "text"}}}, false)
+		if err != nil || !strings.Contains(sql, `RENAME COLUMN "title" TO "Title"`) || !strings.Contains(sql, `ADD COLUMN "body" TEXT`) {
+			t.Fatalf("sql = %s, %v", sql, err)
+		}
+		if _, err := s.AlterTable(ctx, "posts", studio.ChangeSpec{Renames: []studio.RenameSpec{{From: "title", To: "title"}}}, false); !errors.Is(err, studio.ErrInvalid) || !strings.Contains(err.Error(), "nothing") {
+			t.Fatalf("err = %v, want nothing to change", err)
+		}
+	})
+
+	t.Run("a name freed by a deleted column can be taken", func(t *testing.T) {
+		_, err := s.AlterTable(ctx, "posts", studio.ChangeSpec{Drops: []string{"body"}, Renames: []studio.RenameSpec{{From: "title", To: "body"}}}, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+	})
+
+	t.Run("a refusal part way changes nothing, and says so", func(t *testing.T) {
+		if _, err := s.Query(ctx, `CREATE VIEW post_bodies AS SELECT body FROM posts`, true); err != nil {
+			t.Fatal(err)
+		}
+		_, err := s.AlterTable(ctx, "posts", spec, true)
+		if !errors.Is(err, studio.ErrInvalid) || !strings.HasPrefix(err.Error(), "nothing was changed: ") {
+			t.Fatalf("err = %v, want nothing changed and SQLite's refusal", err)
+		}
+		if got := columnNames(t, s, "posts"); !slices.Equal(got, []string{"id", "user_id", "title", "body"}) {
+			t.Fatalf("columns = %v, want them as they were", got)
+		}
+		if _, err := s.Query(ctx, `DROP VIEW post_bodies`, true); err != nil {
+			t.Fatal(err)
+		}
+	})
+
+	t.Run("read-only previews but does not run", func(t *testing.T) {
+		if err := s.SetReadOnly(true); err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = s.SetReadOnly(false) }()
+		if _, err := s.AlterTable(ctx, "posts", spec, true); !errors.Is(err, studio.ErrConflict) || !strings.Contains(err.Error(), "read-only") {
+			t.Fatalf("err = %v, want read-only", err)
+		}
+	})
+
+	t.Run("runs them, keeping the values of renamed columns", func(t *testing.T) {
+		if _, err := s.AlterTable(ctx, "posts", spec, true); err != nil {
+			t.Fatal(err)
+		}
+		if got := columnNames(t, s, "posts"); !slices.Equal(got, []string{"id", "user_id", "heading", "score"}) {
+			t.Fatalf("columns = %v", got)
+		}
+		if rows, err := rowsWhere(s, "posts", "heading", "Hello"); err != nil || len(rows) != 1 {
+			t.Fatalf("rows with heading Hello = %v, %v", rows, err)
+		}
+	})
+}
+
+func TestDropTable(t *testing.T) {
+	ctx := context.Background()
+	s := connected(t)
+	withPosts(t, s)
+
+	if _, err := s.DropTable(ctx, "users", false); !errors.Is(err, studio.ErrConflict) || !strings.Contains(err.Error(), "posts points to users") {
+		t.Fatalf("err = %v, want refused while posts points to it", err)
+	}
+	if _, err := s.DropTable(ctx, "ghosts", false); !errors.Is(err, studio.ErrInvalid) {
+		t.Fatalf("err = %v, want invalid", err)
+	}
+	sql, err := s.DropTable(ctx, "posts", false)
+	if err != nil || sql != `DROP TABLE "posts";` {
+		t.Fatalf("sql = %s, %v", sql, err)
+	}
+	if !slices.Contains(tableNames(t, s), "posts") {
+		t.Fatal("a preview dropped the table")
+	}
+	if err := s.SetReadOnly(true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.DropTable(ctx, "posts", true); !errors.Is(err, studio.ErrConflict) || !strings.Contains(err.Error(), "read-only") {
+		t.Fatalf("err = %v, want read-only", err)
+	}
+	if err := s.SetReadOnly(false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.DropTable(ctx, "posts", true); err != nil {
+		t.Fatal(err)
+	}
+	if slices.Contains(tableNames(t, s), "posts") {
+		t.Fatal("posts is still there")
+	}
+	if _, err := s.DropTable(ctx, "users", true); err != nil {
+		t.Fatalf("users, pointed to by nothing now: %v", err)
 	}
 }

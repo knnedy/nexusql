@@ -12,6 +12,8 @@ var editing = db.EditDialect{
 	True: "TRUE", False: "FALSE", BackslashEscapes: true,
 	ParenDefaults: map[db.ColumnKind]bool{db.KindText: true, db.KindJSON: true},
 	Add:           db.AddRules{Unique: true, SeparateForeignKey: true, ReferenceDefault: true, TimeDefault: true},
+	// DDL commits on its own, so a script of changes stops part way.
+	Drop: db.DropRules{OwnReference: true, Checked: true},
 }
 
 func (p *provider) Editing() db.EditDialect { return editing }

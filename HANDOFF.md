@@ -1750,4 +1750,17 @@ SCHEMA EDITING (feat/schema-editing, 2026-12-07; user picked it next). Comp .imp
  mono `detail`. Tests: schema-edit.test.tsx, structure-view edit test, e2e/schema-editing.spec.ts;
  UI mutants all caught. 455289f. User found no way back from a table to the Structure overview
  (where New table lives): "All tables" link above a table's or view's name (real href, taller on
- touch). Next: rename/drop columns when the user asks.
+ touch). 6e900ea.
+ EDIT TABLE (user rejected the ⋯-menu comp schema-delete.html; approved .impeccable/mocks/
+ schema-edit-table.html: Edit table replaces Add column, opens the New table form filled in; rename
+ by editing a name, trash marks a delete (undo), new rows add; one Apply; Delete table… in the form,
+ refused while other tables point to it, typed name when it has rows; no CASCADE, not in Ctrl+K).
+ Step 1 backend: db RenameColumnSQL/DropColumnSQL/DropTableSQL, DropBlocked (PK, pointed to, then
+ DropRules: SQLite Unique/Indexed/OwnReference/Checked, MySQL+MariaDB OwnReference/Checked, PG none),
+ TransactionalDDL (PG, SQLite). SQLite drops an inline REFERENCES but not a FOREIGN KEY line, which
+ introspection can't tell apart: OwnReference stays on. InStatement is now *db.StatementError (same
+ text). Studio TableEditing (locked columns + pointedToBy), AlterTable (deletes, renames, adds; a
+ rename onto a column still there, swaps too, is refused; BEGIN/COMMIT around 2+ on atomic dialects,
+ a failed session rolls back; refusals say "nothing was changed" or "k of n changes ran"), DropTable;
+ AddColumn removed (client addColumn posts {adds:[spec]} to /changes until the form lands). API GET
+ /schema/tables/{t}/editing, POST .../changes[/preview], .../drop[/preview]. Next: the form.

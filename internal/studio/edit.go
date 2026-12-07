@@ -2,6 +2,7 @@ package studio
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -51,6 +52,35 @@ type TypeOption struct {
 type EditingInfo struct {
 	Types []TypeOption `json:"types"`
 	Add   db.AddRules  `json:"add"`
+	Drop  db.DropRules `json:"drop"`
+	// Atomic: a run of changes undoes together when one is refused.
+	Atomic bool `json:"atomic"`
+}
+
+// ChangeSpec is what the Edit table form sends; it runs deletes, then renames, then adds.
+type ChangeSpec struct {
+	Renames []RenameSpec `json:"renames"`
+	Drops   []string     `json:"drops"`
+	Adds    []ColumnSpec `json:"adds"`
+}
+
+// RenameSpec renames column From to To; the values stay.
+type RenameSpec struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+}
+
+// TableEditing is what stands in the way of changing one table.
+type TableEditing struct {
+	Locked      map[string]string `json:"locked"` // column: why it can't be deleted
+	PointedToBy []PointingKey     `json:"pointedToBy"`
+}
+
+// PointingKey is another table's key into this one: its Columns to these To columns.
+type PointingKey struct {
+	Table   string   `json:"table"`
+	Columns []string `json:"columns"`
+	To      []string `json:"to"`
 }
 
 // MaxNameLength is the longest name every dialect keeps whole (Postgres: 63 bytes).
@@ -63,7 +93,7 @@ func (s *Service) Editing() (EditingInfo, error) {
 		return EditingInfo{}, err
 	}
 	d := conn.Impl.Editing()
-	out := EditingInfo{Add: d.Add}
+	out := EditingInfo{Add: d.Add, Drop: d.Drop, Atomic: d.TransactionalDDL}
 	for _, k := range db.ColumnKinds {
 		out.Types = append(out.Types, TypeOption{Kind: string(k), Type: d.Types[k]})
 	}
@@ -111,8 +141,46 @@ func (s *Service) CreateTable(ctx context.Context, spec TableSpec, run bool) (st
 	return sql, s.runDDL(ctx, conn, sql, run)
 }
 
-// AddColumn writes ALTER TABLE ... ADD COLUMN for spec and, when run, runs it.
-func (s *Service) AddColumn(ctx context.Context, table string, spec ColumnSpec, run bool) (string, error) {
+// TableEditing says which columns of table can't be deleted, and which tables point to it.
+func (s *Service) TableEditing(ctx context.Context, table string) (TableEditing, error) {
+	conn, err := s.conn()
+	if err != nil {
+		return TableEditing{}, err
+	}
+	t, err := s.table(ctx, conn, table)
+	if err != nil {
+		return TableEditing{}, err
+	}
+	sch, err := s.schemas.get(ctx, conn, false)
+	if err != nil {
+		return TableEditing{}, err
+	}
+	out := TableEditing{Locked: map[string]string{}, PointedToBy: pointing(sch.Relations, t.Name)}
+	rels := slices.Concat(sch.Relations, sch.Outside)
+	for _, f := range t.Fields {
+		if why := db.DropBlocked(conn.Impl.Editing(), t, f.Name, rels); why != "" {
+			out.Locked[f.Name] = why
+		}
+	}
+	return out, nil
+}
+
+// pointing lists the keys of other tables into table.
+func pointing(rels []db.Relation, table string) []PointingKey {
+	out := []PointingKey{}
+	for _, r := range rels {
+		if r.TargetSchema == "" && r.TargetTable == table && r.SourceTable != table {
+			out = append(out, PointingKey{Table: r.SourceTable, Columns: r.SourceFields, To: r.TargetFields})
+		}
+	}
+	return out
+}
+
+// AlterTable writes the changes to table and, when run, runs them; it returns the SQL.
+func (s *Service) AlterTable(ctx context.Context, table string, spec ChangeSpec, run bool) (string, error) {
+	if len(spec.Renames)+len(spec.Drops)+len(spec.Adds) == 0 {
+		return "", invalid(fmt.Errorf("nothing to change"))
+	}
 	conn, err := s.conn()
 	if err != nil {
 		return "", err
@@ -121,17 +189,134 @@ func (s *Service) AddColumn(ctx context.Context, table string, spec ColumnSpec, 
 	if err != nil {
 		return "", err
 	}
-	col, err := s.newColumn(ctx, conn, spec)
+	sch, err := s.schemas.get(ctx, conn, false)
 	if err != nil {
 		return "", err
 	}
-	if slices.ContainsFunc(t.Fields, func(f db.Field) bool { return strings.EqualFold(f.Name, col.Name) }) {
-		return "", classed{ErrConflict, fmt.Errorf("%s already has a column named %s", t.Name, col.Name)}
+	d := conn.Impl.Editing()
+	rels := slices.Concat(sch.Relations, sch.Outside)
+	var stmts []string
+	dropped := map[string]bool{}
+	for _, name := range spec.Drops {
+		f, err := field(t, name)
+		if err != nil {
+			return "", err
+		}
+		if dropped[f.Name] {
+			return "", invalid(fmt.Errorf("%s is deleted twice", f.Name))
+		}
+		if why := db.DropBlocked(d, t, f.Name, rels); why != "" {
+			return "", classed{ErrConflict, fmt.Errorf("can't delete %s: %s", f.Name, why)}
+		}
+		dropped[f.Name] = true
+		stmts = append(stmts, db.DropColumnSQL(conn.Impl, t, f.Name))
 	}
-	sql, err := db.AddColumnSQL(conn.Impl, conn.Impl.Editing(), t, col)
+	if len(dropped) == len(t.Fields) {
+		return "", invalid(fmt.Errorf("%s must keep at least one of its columns", t.Name))
+	}
+	renamed := map[string]string{} // old name: new name
+	for _, r := range spec.Renames {
+		f, err := field(t, r.From)
+		if err != nil {
+			return "", err
+		}
+		to, err := checkName(r.To, "column")
+		if err != nil {
+			return "", err
+		}
+		switch {
+		case renamed[f.Name] != "":
+			return "", invalid(fmt.Errorf("%s is renamed twice", f.Name))
+		case dropped[f.Name]:
+			return "", invalid(fmt.Errorf("%s is both renamed and deleted", f.Name))
+		}
+		renamed[f.Name] = to
+		if o := slices.IndexFunc(t.Fields, func(o db.Field) bool { return o.Name != f.Name && !dropped[o.Name] && strings.EqualFold(o.Name, to) }); o >= 0 {
+			return "", classed{ErrConflict, fmt.Errorf("%s already has a column named %s", t.Name, t.Fields[o].Name)}
+		}
+		if to != f.Name {
+			stmts = append(stmts, db.RenameColumnSQL(conn.Impl, t, f.Name, to))
+		}
+	}
+	var added []string
+	for _, c := range spec.Adds {
+		col, err := s.newColumn(ctx, conn, c)
+		if err != nil {
+			return "", err
+		}
+		if o := slices.IndexFunc(t.Fields, func(o db.Field) bool { return !dropped[o.Name] && strings.EqualFold(o.Name, col.Name) }); o >= 0 && renamed[t.Fields[o].Name] == "" {
+			return "", classed{ErrConflict, fmt.Errorf("%s already has a column named %s", t.Name, t.Fields[o].Name)}
+		}
+		sql, err := db.AddColumnSQL(conn.Impl, d, t, col)
+		if err != nil {
+			return "", invalid(err)
+		}
+		added = append(added, col.Name)
+		stmts = append(stmts, sql)
+	}
+	if err := oneEach(t, dropped, renamed, added); err != nil {
+		return "", err
+	}
+	if len(stmts) == 0 {
+		return "", invalid(fmt.Errorf("nothing to change"))
+	}
+	atomic := d.TransactionalDDL && len(stmts) > 1
+	if atomic {
+		stmts = slices.Concat([]string{"BEGIN;"}, stmts, []string{"COMMIT;"})
+	}
+	sql := strings.Join(stmts, "\n")
+	return sql, s.runChanges(ctx, conn, sql, run, len(stmts), atomic)
+}
+
+// oneEach refuses a table left with two columns of one name, ignoring case.
+func oneEach(t db.Table, dropped map[string]bool, renamed map[string]string, added []string) error {
+	var names []string
+	for _, f := range t.Fields {
+		switch {
+		case dropped[f.Name]:
+		case renamed[f.Name] != "":
+			names = append(names, renamed[f.Name])
+		default:
+			names = append(names, f.Name)
+		}
+	}
+	names = append(names, added...)
+	for i, n := range names {
+		if slices.ContainsFunc(names[:i], func(o string) bool { return strings.EqualFold(o, n) }) {
+			return classed{ErrConflict, fmt.Errorf("%s would have two columns named %s", t.Name, n)}
+		}
+	}
+	return nil
+}
+
+// DropTable writes DROP TABLE for table and, when run, runs it; refused while other tables point to it.
+func (s *Service) DropTable(ctx context.Context, table string, run bool) (string, error) {
+	conn, err := s.conn()
 	if err != nil {
-		return "", invalid(err)
+		return "", err
 	}
+	t, err := s.table(ctx, conn, table)
+	if err != nil {
+		return "", err
+	}
+	sch, err := s.schemas.get(ctx, conn, false)
+	if err != nil {
+		return "", err
+	}
+	if keys := pointing(sch.Relations, t.Name); len(keys) > 0 {
+		var from []string
+		for _, k := range keys {
+			if !slices.Contains(from, k.Table) {
+				from = append(from, k.Table)
+			}
+		}
+		verb := "points"
+		if len(from) > 1 {
+			verb = "point"
+		}
+		return "", classed{ErrConflict, fmt.Errorf("%s %s to %s; delete those references first", strings.Join(from, ", "), verb, t.Name)}
+	}
+	sql := db.DropTableSQL(conn.Impl, t)
 	return sql, s.runDDL(ctx, conn, sql, run)
 }
 
@@ -184,8 +369,14 @@ func checkName(name, what string) (string, error) {
 	return name, nil
 }
 
-// runDDL runs sql unless only previewing; the schema is read again after.
+// runDDL runs one statement of sql unless only previewing.
 func (s *Service) runDDL(ctx context.Context, conn *db.Connection, sql string, run bool) error {
+	return s.runChanges(ctx, conn, sql, run, 1, false)
+}
+
+// runChanges runs the n statements of sql unless only previewing; the schema is read again after.
+// A refusal says which ran: none when atomic (BEGIN ... COMMIT), else those before it.
+func (s *Service) runChanges(ctx context.Context, conn *db.Connection, sql string, run bool, n int, atomic bool) error {
 	if !run {
 		return nil
 	}
@@ -201,7 +392,19 @@ func (s *Service) runDDL(ctx context.Context, conn *db.Connection, sql string, r
 	_, err = conn.Impl.ExecuteScript(qctx, sqlscan.Split(sql, conn.Impl.Syntax()), db.ScriptOptions{Schema: schema})
 	s.schemas.invalidate()
 	if err != nil {
-		return s.classify(qctx, err, invalid)
+		return s.classify(qctx, partly(err, n, atomic), invalid)
 	}
 	return nil
+}
+
+// partly words a refusal in a run of n changes by what it left done.
+func partly(err error, n int, atomic bool) error {
+	var se *db.StatementError
+	if n < 2 || !errors.As(err, &se) {
+		return err
+	}
+	if atomic || se.Index == 0 {
+		return fmt.Errorf("nothing was changed: %w", se.Err)
+	}
+	return fmt.Errorf("%d of %d changes ran, then: %w", se.Index, n, se.Err)
 }

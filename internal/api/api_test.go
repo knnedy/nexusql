@@ -694,17 +694,29 @@ func TestSchemaEditing(t *testing.T) {
 	if w := call(h, "POST", "/schema/tables", table); w.Code != http.StatusConflict {
 		t.Fatalf("create again: %d %s, want 409", w.Code, w.Body)
 	}
-	col := `{"name":"author_id","references":{"table":"books","column":"id","onDelete":"SET NULL"}}`
-	if w := call(h, "POST", "/schema/tables/books/columns/preview", col); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `ADD COLUMN \"author_id\" INTEGER REFERENCES`) {
-		t.Fatalf("column preview: %d %s", w.Code, w.Body)
+	changes := `{"adds":[{"name":"author_id","references":{"table":"books","column":"id","onDelete":"SET NULL"}}],"renames":[{"from":"title","to":"name"}]}`
+	if w := call(h, "POST", "/schema/tables/books/changes/preview", changes); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"sql":"BEGIN;\nALTER TABLE \"books\" RENAME COLUMN \"title\" TO \"name\";\nALTER TABLE \"books\" ADD COLUMN \"author_id\" INTEGER REFERENCES`) {
+		t.Fatalf("changes preview: %d %s", w.Code, w.Body)
 	}
-	if w := call(h, "POST", "/schema/tables/books/columns", col); w.Code != http.StatusCreated {
-		t.Fatalf("add column: %d %s", w.Code, w.Body)
+	if w := call(h, "POST", "/schema/tables/books/changes", changes); w.Code != http.StatusCreated {
+		t.Fatalf("changes: %d %s", w.Code, w.Body)
 	}
-	if w := call(h, "GET", "/schema", ""); !strings.Contains(w.Body.String(), `"author_id"`) {
-		t.Fatalf("schema after add: %s", w.Body)
+	if w := call(h, "GET", "/schema", ""); !strings.Contains(w.Body.String(), `"author_id"`) || strings.Contains(w.Body.String(), `"title"`) {
+		t.Fatalf("schema after changes: %s", w.Body)
 	}
-	if w := call(h, "POST", "/schema/tables/books/columns", `{"name":"x","kind":"text","key":"unique"}`); w.Code != http.StatusBadRequest {
+	if w := call(h, "POST", "/schema/tables/books/changes", `{"adds":[{"name":"x","kind":"text","key":"unique"}]}`); w.Code != http.StatusBadRequest {
 		t.Fatalf("unique on SQLite: %d %s, want 400", w.Code, w.Body)
+	}
+	if w := call(h, "GET", "/schema/tables/books/editing", ""); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"author_id":"This database can't delete a column that references another table."`) || !strings.Contains(w.Body.String(), `"pointedToBy":[]`) {
+		t.Fatalf("table editing: %d %s", w.Code, w.Body)
+	}
+	if w := call(h, "POST", "/schema/tables/books/drop/preview", ""); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"sql":"DROP TABLE \"books\";"`) {
+		t.Fatalf("drop preview: %d %s", w.Code, w.Body)
+	}
+	if w := call(h, "POST", "/schema/tables/books/drop", ""); w.Code != http.StatusOK {
+		t.Fatalf("drop: %d %s", w.Code, w.Body)
+	}
+	if w := call(h, "GET", "/schema", ""); strings.Contains(w.Body.String(), `"books"`) {
+		t.Fatalf("books still there: %s", w.Body)
 	}
 }

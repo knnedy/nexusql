@@ -12,6 +12,9 @@ var editing = db.EditDialect{
 	},
 	True: "1", False: "0",
 	Add: db.AddRules{RequiredNeedsDefault: true},
+	// OwnReference: a FOREIGN KEY line blocks the drop; an inline REFERENCES, which looks the same, doesn't.
+	Drop:             db.DropRules{Unique: true, Indexed: true, OwnReference: true, Checked: true},
+	TransactionalDDL: true,
 }
 
 func (p *provider) Editing() db.EditDialect { return editing }

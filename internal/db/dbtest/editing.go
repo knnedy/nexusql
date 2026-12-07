@@ -168,6 +168,90 @@ func testEditing(t *testing.T, h Harness) {
 			mustExec(t, p, sql) // empty, so nothing needs a value
 		}
 	})
+
+	t.Run("renames a column, keeping its values", func(t *testing.T) {
+		mustExec(t, p, db.RenameColumnSQL(p, users, "name", "full_name"))
+		_, rows, err := lookup(t, p, "users", "id", "1")
+		if err != nil || len(rows) != 1 {
+			t.Fatalf("rows = %v, %v", rows, err)
+		}
+		if _, ok := rows[0]["name"]; ok {
+			t.Fatalf("row = %v, still has name", rows[0])
+		}
+		if str(rows[0]["full_name"]) == "" {
+			t.Fatalf("row = %v, want full_name to keep its value", rows[0])
+		}
+	})
+
+	t.Run("what the dialect says DROP COLUMN refuses, the database refuses", func(t *testing.T) {
+		for _, stmt := range []string{
+			"CREATE TABLE drops (id INTEGER PRIMARY KEY, code VARCHAR(20) UNIQUE, ix INTEGER, ref INTEGER, lo INTEGER, hi INTEGER, free INTEGER, CHECK (lo < hi), FOREIGN KEY (ref) REFERENCES users (id))",
+			"CREATE INDEX drops_ix ON drops (ix)",
+			"CREATE TABLE drop_refs (id INTEGER PRIMARY KEY, code VARCHAR(20), FOREIGN KEY (code) REFERENCES drops (code))",
+		} {
+			mustExec(t, p, stmt)
+		}
+		sch, err := p.IntrospectSchema(context.Background(), p.DefaultSchema())
+		if err != nil {
+			t.Fatal(err)
+		}
+		drops, _ := sch.Table("drops")
+		for col, refused := range map[string]bool{
+			"id": true, "code": true, // a key, and pointed to from drop_refs
+			"ix": d.Drop.Indexed, "ref": d.Drop.OwnReference, "lo": d.Drop.Checked, "free": false,
+		} {
+			why := db.DropBlocked(d, drops, col, sch.Relations)
+			if (why != "") != refused {
+				t.Errorf("DropBlocked(%s) = %q, want refused = %v", col, why, refused)
+			}
+			if col == "id" {
+				continue // dropping a key column is our refusal, not every database's
+			}
+			_, err := Script(context.Background(), p, db.DropColumnSQL(p, drops, col), 0)
+			if (err != nil) != refused {
+				t.Errorf("DROP COLUMN %s: err = %v, want refused = %v", col, err, refused)
+			}
+		}
+		if d.Drop.Unique {
+			mustExec(t, p, "CREATE TABLE drops_u (id INTEGER PRIMARY KEY, u INTEGER UNIQUE)")
+			if _, err := Script(context.Background(), p, db.DropColumnSQL(p, tableOf(t, p, "drops_u"), "u"), 0); err == nil {
+				t.Error("DROP COLUMN of a unique column ran, but the dialect says it is refused")
+			}
+		}
+	})
+
+	t.Run("schema changes in BEGIN ... COMMIT undo together exactly when the dialect says so", func(t *testing.T) {
+		mustExec(t, p, "CREATE TABLE tx_try (id INTEGER PRIMARY KEY, a INTEGER)")
+		tx := db.Table{Name: "tx_try", Schema: users.Schema}
+		script := "BEGIN;\n" + db.RenameColumnSQL(p, tx, "a", "b") + "\n" + db.DropColumnSQL(p, tx, "missing") + "\nCOMMIT;"
+		if _, err := Script(context.Background(), p, script, 0); err == nil {
+			t.Fatal("dropping a missing column ran")
+		}
+		_, renamed := fieldNamed(tableOf(t, p, "tx_try"), "b")
+		if renamed == d.TransactionalDDL {
+			t.Fatalf("renamed = %v, but TransactionalDDL = %v", renamed, d.TransactionalDDL)
+		}
+	})
+
+	t.Run("drops a table", func(t *testing.T) {
+		mustExec(t, p, "CREATE TABLE scratch (id INTEGER PRIMARY KEY)")
+		mustExec(t, p, db.DropTableSQL(p, tableOf(t, p, "scratch")))
+		sch, err := p.IntrospectSchema(context.Background(), p.DefaultSchema())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := sch.Table("scratch"); ok {
+			t.Fatal("scratch is still there")
+		}
+	})
+}
+
+func fieldNamed(t db.Table, name string) (db.Field, bool) {
+	i := slices.IndexFunc(t.Fields, func(f db.Field) bool { return f.Name == name })
+	if i < 0 {
+		return db.Field{}, false
+	}
+	return t.Fields[i], true
 }
 
 // jsonOf normalises a JSON value however the driver hands it over: text, bytes or decoded.
