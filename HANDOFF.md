@@ -1717,4 +1717,10 @@ SAVED QUERIES (feat/saved-queries, 2026-12-07; user picked it next). Step 1 back
  ignoring case; trimmed), Delete, DeleteProject; rereads the file each call (other NexusQLs); never
  writes over a newer format (ErrNewerQueries). studio.Config.Queries (nil opens the real file);
  SavedQueries/SaveQuery/DeleteQuery check the project; DeleteProject drops its queries. API
- GET/POST /projects/{id}/queries, PUT/DELETE /projects/{id}/queries/{queryID}. Next: comp.
+ GET/POST /projects/{id}/queries, PUT/DELETE /projects/{id}/queries/{queryID} (4adbd48).
+ Comp .impeccable/mocks/saved-queries.html approved 2026-12-07. Step 2 UI: SQL dock header gets
+ Saved menu (name + first SQL line), Save (Ctrl+S; asks a name first time, later writes back), and
+ an open query's name chip (dot when edited; Rename/Save as new/Close/Delete). Opening replaces the
+ editor with Undo in the toast. Ctrl+K has a "Saved queries" group (kind "query") that opens the
+ dock via SqlDock openRequest. Phones: Clear hidden, the chip stands in for the SQL title.
+ Shared MenuItem label got min-w-0 (long items now truncate). e2e/saved-queries.spec.ts.

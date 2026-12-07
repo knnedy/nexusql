@@ -4,8 +4,12 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } fr
 import Editor from "react-simple-code-editor";
 import Prism from "prismjs";
 import "prismjs/components/prism-sql";
-import { AlertTriangle, Check, ChevronDown, ChevronUp, Clock, Copy, Eraser, Loader2, Maximize2, Minimize2, Play, SquareTerminal } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, ChevronUp, Clock, Copy, Eraser, Loader2, Maximize2, Minimize2, Play, Save, SquareTerminal } from "lucide-react";
 import { useRunQuery } from "../hooks/use-run-query";
+import { useSavedQueries } from "../hooks/use-saved-queries";
+import { useSavedQuery } from "../hooks/use-saved-query";
+import { DeleteQueryDialog, NamePopover, OpenQueryChip, SavedMenu } from "./saved-queries";
+import type { SavedQuery } from "@/shared/types/queries";
 import { clampHeight, errorLine, isNumeric, loadHistory, MIN_DOCK, nearMiss, saveHistory, toRecords, toRun, type HistoryEntry } from "../lib/console";
 import { toCsv } from "@/shared/lib/csv";
 import { cx } from "@/shared/lib/cx";
@@ -60,7 +64,18 @@ function currentProject(): string | null {
 const linesLabel = ([a, b]: [number, number]) => (a === b ? `selection, line ${a}` : `selection, lines ${a}–${b}`);
 
 /** The SQL console, docked under the stage; collapsing keeps the editor and the result. */
-export function SqlDock({ open, onOpenChange, tables = [] }: { open: boolean; onOpenChange: (open: boolean) => void; tables?: string[] }) {
+export function SqlDock({
+  open,
+  onOpenChange,
+  tables = [],
+  openRequest,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  tables?: string[];
+  /** A saved query to open, chosen elsewhere (Ctrl+K); seq tells repeats apart. */
+  openRequest?: { query: SavedQuery; seq: number } | null;
+}) {
   const [sql, setSql] = useState("");
   const [ranSql, setRanSql] = useState("");
   const [ranLines, setRanLines] = useState<[number, number] | null>(null);
@@ -78,6 +93,12 @@ export function SqlDock({ open, onOpenChange, tables = [] }: { open: boolean; on
   const drag = useRef<{ y: number; h: number } | null>(null);
   const runQuery = useRunQuery();
   const toast = useToast();
+  const savedQueries = useSavedQueries(project);
+  const saved = useSavedQuery(project, sql);
+  const [naming, setNaming] = useState<"save" | "saveAs" | "rename" | null>(null);
+  const [deleting, setDeleting] = useState<SavedQuery | null>(null);
+  const saveRef = useRef<HTMLButtonElement>(null);
+  const chipRef = useRef<HTMLButtonElement>(null);
 
   const result = runQuery.data;
   const confirming = !!result?.requiresConfirmation && pendingConfirm;
@@ -121,6 +142,45 @@ export function SqlDock({ open, onOpenChange, tables = [] }: { open: boolean; on
     setPendingConfirm(false);
     runQuery.reset();
   }
+
+  // Opening replaces the editor's text; the toast can bring it back.
+  function openSaved(q: SavedQuery) {
+    const before = { sql, query: saved.current };
+    setSql(q.sql);
+    saved.open(q);
+    reset();
+    if (before.sql.trim() && before.sql !== q.sql) {
+      toast({
+        title: `Opened ${q.name}`,
+        action: {
+          label: "Undo",
+          onClick: () => {
+            setSql(before.sql);
+            saved.open(before.query);
+          },
+        },
+      });
+    }
+  }
+
+  function save() {
+    if (!sql.trim() || saved.saving) return;
+    if (!saved.current) return setNaming("save");
+    if (!saved.edited) return;
+    saved.save().then(
+      (q) => toast({ title: `Saved ${q.name}`, tone: "success" }),
+      (e: unknown) => toast({ title: `Could not save: ${e instanceof Error ? e.message : String(e)}`, tone: "danger" }),
+    );
+  }
+
+  const seenRequest = useRef(0);
+  useEffect(() => {
+    if (!openRequest || openRequest.seq === seenRequest.current) return;
+    seenRequest.current = openRequest.seq;
+    openSaved(openRequest.query);
+    // only a new request opens; openSaved reads the latest editor through its closure
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openRequest]);
 
   function run() {
     if (!sql.trim() || runQuery.isPending) return;
@@ -227,18 +287,31 @@ export function SqlDock({ open, onOpenChange, tables = [] }: { open: boolean; on
           <span className="absolute top-0.5 left-1/2 h-1 w-9 -translate-x-1/2 rounded-full bg-line-strong group-hover:bg-accent group-focus-visible:bg-accent" />
         </div>
       )}
-      <div className="flex h-9.5 shrink-0 items-center gap-2.5 pr-2 pl-4 text-label text-fg-muted">
-        <SquareTerminal aria-hidden className="size-3.75 text-fg-subtle" />
-        <span className="text-body font-semibold text-fg">SQL</span>
+      <div className="flex h-9.5 shrink-0 items-center gap-2.5 pr-2 pl-4 text-label text-fg-muted max-sm:gap-1 max-sm:pl-3">
+        <SquareTerminal aria-hidden className="size-3.75 text-fg-subtle max-sm:hidden" />
+        {/* on phones an open query's name stands in for the title */}
+        <span className={cx("text-body font-semibold text-fg max-sm:mr-1", saved.current && "max-sm:hidden")}>SQL</span>
         <span className="flex gap-0.5 max-sm:hidden" aria-hidden>
           <Kbd>Ctrl</Kbd>
           <Kbd>J</Kbd>
         </span>
+        {saved.current && (
+          <OpenQueryChip
+            query={saved.current}
+            edited={saved.edited}
+            chipRef={chipRef}
+            onRename={() => setNaming("rename")}
+            onSaveAsNew={() => setNaming("saveAs")}
+            onClose={saved.close}
+            onDelete={() => setDeleting(saved.current)}
+          />
+        )}
         <span role="status" className="min-w-0 flex-1 truncate">
           {status}
         </span>
         {open && (
           <>
+            <SavedMenu queries={savedQueries} onOpen={openSaved} />
             <Menu.Root>
               <Menu.Trigger
                 disabled={history.length === 0}
@@ -270,7 +343,19 @@ export function SqlDock({ open, onOpenChange, tables = [] }: { open: boolean; on
                 ))}
               </MenuContent>
             </Menu.Root>
+            {project && (
+              <Button
+                ref={saveRef}
+                size="sm"
+                variant="ghost"
+                disabled={!sql.trim() || saved.saving || (!!saved.current && !saved.edited)}
+                onClick={save}>
+                <Save aria-hidden />
+                <span className="max-sm:sr-only">Save</span>
+              </Button>
+            )}
             <Button
+              className="max-sm:hidden"
               size="sm"
               variant="ghost"
               disabled={!sql}
@@ -319,6 +404,10 @@ export function SqlDock({ open, onOpenChange, tables = [] }: { open: boolean; on
               if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
                 e.preventDefault();
                 run();
+              }
+              if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s" && project) {
+                e.preventDefault(); // not the browser's Save Page
+                save();
               }
             }}>
             <div aria-hidden className="sticky left-0 min-h-full shrink-0 border-r border-line bg-sunk py-3.5 pr-2 pl-3 text-right font-mono text-body leading-relaxed text-fg-subtle select-none">
@@ -429,6 +518,22 @@ export function SqlDock({ open, onOpenChange, tables = [] }: { open: boolean; on
           </div>
         </div>
       )}
+      {naming && (
+        <NamePopover
+          anchor={naming === "save" ? saveRef : chipRef}
+          initial={naming === "rename" ? (saved.current?.name ?? "") : ""}
+          submitLabel={naming === "rename" ? "Rename" : "Save"}
+          onSubmit={(name) =>
+            (naming === "rename" ? saved.rename(name) : saved.saveAs(name)).then((q) => toast({ title: `Saved ${q.name}`, tone: "success" }))
+          }
+          onClose={() => setNaming(null)}
+        />
+      )}
+      <DeleteQueryDialog
+        query={deleting}
+        onClose={() => setDeleting(null)}
+        onDelete={() => saved.remove().then(() => toast({ title: `Deleted ${deleting?.name ?? "the saved query"}` }))}
+      />
     </section>
   );
 }

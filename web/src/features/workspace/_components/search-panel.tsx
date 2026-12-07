@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Dialog } from "@base-ui/react/dialog";
-import { Columns3, CornerDownLeft, Search, Table2, Zap, LayoutPanelTop } from "lucide-react";
+import { Bookmark, Columns3, CornerDownLeft, Search, Table2, Zap, LayoutPanelTop } from "lucide-react";
 import { cx } from "@/shared/lib/cx";
 import { Kbd } from "@/shared/ui/kbd";
 import { rankItems, type SearchItem, type SearchKind } from "../lib/search";
@@ -11,6 +11,7 @@ const GROUPS: Record<SearchKind, { label: string; icon: ReactNode }> = {
   table: { label: "Tables", icon: <Table2 aria-hidden /> },
   column: { label: "Columns", icon: <Columns3 aria-hidden /> },
   view: { label: "Views", icon: <LayoutPanelTop aria-hidden /> },
+  query: { label: "Saved queries", icon: <Bookmark aria-hidden /> },
   action: { label: "Actions", icon: <Zap aria-hidden /> },
 };
 const MAX_RESULTS = 60;
@@ -22,6 +23,7 @@ const SHORTCUTS: { keys: string[]; does: string }[] = [
   { keys: ["Ctrl", "B"], does: "Show or hide the tables sidebar" },
   { keys: ["/"], does: "Filter the tables sidebar" },
   { keys: ["Ctrl", "Enter"], does: "Run the SQL in the console" },
+  { keys: ["Ctrl", "S"], does: "Save the console's SQL as a saved query" },
   { keys: ["?"], does: "Show these shortcuts" },
 ];
 
@@ -158,8 +160,12 @@ function Results({ inputRef, initialView, items, onRun: run }: ResultsProps) {
                     on ? "bg-accent-tint [&>svg]:text-accent" : "[&>svg]:text-fg-subtle",
                   )}>
                   {GROUPS[kind].icon}
-                  <span className={cx("truncate", kind === "column" && "font-mono text-label")}>{item.label}</span>
-                  {item.detail && <span className="ml-auto shrink-0 text-label text-fg-subtle">{item.detail}</span>}
+                  <span className={cx("truncate", kind === "column" && "font-mono text-label", kind === "query" && "shrink-0 font-mono text-label font-medium")}>{item.label}</span>
+                  {item.detail && (
+                    <span translate={kind === "query" ? "no" : undefined} className={cx("ml-auto text-label text-fg-subtle", kind === "query" ? "min-w-0 truncate font-mono" : "shrink-0")}>
+                      {item.detail}
+                    </span>
+                  )}
                 </div>
               );
             })}

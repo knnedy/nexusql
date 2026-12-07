@@ -21,4 +21,11 @@ describe("rankItems", () => {
     expect(rankItems("customer", items).map((i) => i.id)).toEqual(["table:customers", "column:orders.customer_id"]);
     expect(rankItems("dark", items).map((i) => i.id)).toEqual(["action:Switch theme"]);
   });
+
+  it("lists saved queries with no query, after tables and columns but before actions on a tie", () => {
+    const query: SearchItem = { id: "query:q1", kind: "query", label: "orders by month", detail: "SELECT …" };
+    const items = [action("orders report"), query, column("orders", "users"), table("orders_archive")];
+    expect(rankItems("", items).map((i) => i.id)).toContain("query:q1");
+    expect(rankItems("orders", items).map((i) => i.id)).toEqual(["column:users.orders", "table:orders_archive", "query:q1", "action:orders report"]);
+  });
 });

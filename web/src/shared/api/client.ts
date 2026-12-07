@@ -28,6 +28,7 @@ import {
 } from "@/shared/types/rows";
 import { SchemaResponse, RowCounts, type SchemaList } from "@/shared/types/schema";
 import type { SeedRequest, SeedResponse, SeedSample } from "@/shared/types/seed";
+import type { SavedQuery } from "@/shared/types/queries";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
 
@@ -187,6 +188,21 @@ export const api = {
   /** Deletes every row named by its full key, or none when one is already gone. */
   deleteRows(tableName: string, keys: Record<string, string>[]): Promise<DeleteRowsResponse> {
     return request<DeleteRowsResponse>(`/api/rows/${encodeURIComponent(tableName)}/delete`, { method: "POST", body: JSON.stringify({ keys }) });
+  },
+
+  savedQueries(projectId: string): Promise<{ queries: SavedQuery[] }> {
+    return request<{ queries: SavedQuery[] }>(`/api/projects/${encodeURIComponent(projectId)}/queries`);
+  },
+
+  /** Adds a saved query, or changes the one with id. */
+  saveQuery(projectId: string, body: { name: string; sql: string }, id?: string): Promise<SavedQuery> {
+    const path = `/api/projects/${encodeURIComponent(projectId)}/queries${id ? `/${encodeURIComponent(id)}` : ""}`;
+    return request<SavedQuery>(path, { method: id ? "PUT" : "POST", body: JSON.stringify(body) });
+  },
+
+  async deleteQuery(projectId: string, id: string): Promise<void> {
+    const res = await fetch(`${BASE_URL}/api/projects/${encodeURIComponent(projectId)}/queries/${encodeURIComponent(id)}`, { method: "DELETE" });
+    if (!res.ok) throw new ApiError(errorMessage(await res.text()) || `Request failed with status ${res.status}`);
   },
 
   /** Reads a CSV file for import; an empty delimiter lets the server find it. */

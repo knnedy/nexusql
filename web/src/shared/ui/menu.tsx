@@ -35,7 +35,7 @@ export function MenuItem({ children, onClick, icon, hint, danger, disabled, bran
   return (
     <Menu.Item onClick={onClick} disabled={disabled} className={cx(ITEM, danger ? "text-danger [&_svg]:text-danger" : !brandIcon && "[&_svg]:text-fg-subtle")}>
       {icon}
-      <span className="flex-1">{children}</span>
+      <span className="min-w-0 flex-1">{children}</span>
       {hint && <span className="text-label text-fg-subtle">{hint}</span>}
     </Menu.Item>
   );

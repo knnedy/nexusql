@@ -6,6 +6,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { api } from "@/shared/api/client";
 import { openProject, withClient } from "@/test/connection-cache";
 import type { QueryResponse } from "@/shared/types/query";
+import type { SavedQuery } from "@/shared/types/queries";
 import { ToastProvider } from "@/shared/ui/toast";
 import { TooltipProvider } from "@/shared/ui/tooltip";
 import { SqlDock } from "./sql-dock";
@@ -46,6 +47,7 @@ beforeEach(() => {
   vi.restoreAllMocks();
   localStorage.clear();
   openProject("shop");
+  vi.spyOn(api, "savedQueries").mockResolvedValue({ queries: [] });
 });
 
 it("runs on Ctrl+Enter and shows the rows with their count", async () => {
@@ -221,4 +223,96 @@ it("puts cleared SQL back on Undo", async () => {
   expect(editor()).toHaveValue("SELECT name FROM pets");
   expect(editor()).toHaveFocus();
   await waitFor(() => expect(screen.queryByText("Cleared the editor")).not.toBeInTheDocument());
+});
+
+const saved = (id: string, name: string, sql: string): SavedQuery => ({
+  id, projectId: "p", name, sql, createdAt: "2026-12-07T00:00:00Z", updatedAt: "2026-12-07T00:00:00Z",
+});
+
+it("saves the editor under a name, then writes changes back to it", async () => {
+  const save = vi
+    .spyOn(api, "saveQuery")
+    .mockImplementation((_p, body, id) => Promise.resolve(saved(id ?? "q1", body.name, body.sql)));
+  renderDock();
+  await userEvent.click(editor());
+  await userEvent.paste("SELECT 1");
+  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  await userEvent.type(await screen.findByLabelText("Name"), "  Orders{Enter}");
+  expect(save).toHaveBeenLastCalledWith(expect.any(String), { name: "Orders", sql: "SELECT 1" }, undefined);
+  expect(await screen.findByRole("button", { name: "Saved query Orders" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+
+  await userEvent.click(editor());
+  await userEvent.keyboard("{End} + 1");
+  expect(screen.getByRole("button", { name: "Saved query Orders, edited" })).toBeInTheDocument();
+  await userEvent.keyboard("{Control>}s{/Control}");
+  expect(save).toHaveBeenLastCalledWith(expect.any(String), { name: "Orders", sql: "SELECT 1 + 1" }, "q1");
+  expect(await screen.findByRole("button", { name: "Saved query Orders" })).toBeInTheDocument();
+});
+
+it("keeps the name popover open on a refusal and says why", async () => {
+  vi.spyOn(api, "saveQuery").mockRejectedValue(new Error("a saved query with that name already exists"));
+  renderDock();
+  await userEvent.click(editor());
+  await userEvent.paste("SELECT 1");
+  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  await userEvent.type(await screen.findByLabelText("Name"), "Orders{Enter}");
+  expect(await screen.findByRole("alert")).toHaveTextContent("already exists");
+  expect(screen.getByLabelText("Name")).toHaveAttribute("aria-invalid", "true");
+});
+
+it("opens a saved query from the Saved menu, and Undo brings the old text back", async () => {
+  vi.spyOn(api, "savedQueries").mockResolvedValue({ queries: [saved("q1", "Orders", "SELECT * FROM orders")] });
+  renderDock();
+  await userEvent.click(editor());
+  await userEvent.paste("SELECT draft");
+  await userEvent.click(await screen.findByRole("button", { name: "Saved queries, 1 saved" }));
+  await userEvent.click(await screen.findByRole("menuitem", { name: /Orders/ }));
+  expect(editor()).toHaveValue("SELECT * FROM orders");
+  expect(screen.getByRole("button", { name: "Saved query Orders" })).toBeInTheDocument();
+  await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
+  expect(editor()).toHaveValue("SELECT draft");
+  expect(screen.queryByRole("button", { name: /Saved query/ })).not.toBeInTheDocument();
+});
+
+it("renames, and deletes after asking, keeping the editor's text", async () => {
+  vi.spyOn(api, "savedQueries").mockResolvedValue({ queries: [saved("q1", "Orders", "SELECT 1")] });
+  const save = vi.spyOn(api, "saveQuery").mockImplementation((_p, body, id) => Promise.resolve(saved(id ?? "q2", body.name, body.sql)));
+  const del = vi.spyOn(api, "deleteQuery").mockResolvedValue();
+  renderDock();
+  await userEvent.click(await screen.findByRole("button", { name: "Saved queries, 1 saved" }));
+  await userEvent.click(await screen.findByRole("menuitem", { name: /Orders/ }));
+  await userEvent.click(editor());
+  await userEvent.keyboard("{End} + 1");
+
+  await userEvent.click(screen.getByRole("button", { name: /Saved query Orders/ }));
+  await userEvent.click(await screen.findByRole("menuitem", { name: "Rename…" }));
+  const name = await screen.findByLabelText("Name");
+  expect(name).toHaveValue("Orders");
+  await userEvent.clear(name);
+  await userEvent.type(name, "All orders{Enter}");
+  // A rename keeps what was saved, not the edit in progress.
+  expect(save).toHaveBeenLastCalledWith(expect.any(String), { name: "All orders", sql: "SELECT 1" }, "q1");
+
+  await userEvent.click(await screen.findByRole("button", { name: /Saved query All orders/ }));
+  await userEvent.click(await screen.findByRole("menuitem", { name: "Delete…" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Delete" }));
+  expect(del).toHaveBeenCalledWith(expect.any(String), "q1");
+  await waitFor(() => expect(screen.queryByRole("button", { name: /Saved query/ })).not.toBeInTheDocument());
+  expect(editor()).toHaveValue("SELECT 1 + 1");
+});
+
+it("opens a saved query asked for from elsewhere", async () => {
+  const Wrapper = withClient(new QueryClient());
+  render(
+    <Wrapper>
+      <ToastProvider>
+        <TooltipProvider>
+          <SqlDock open onOpenChange={() => {}} openRequest={{ query: saved("q9", "Refunds", "SELECT 9"), seq: 1 }} />
+        </TooltipProvider>
+      </ToastProvider>
+    </Wrapper>,
+  );
+  expect(editor()).toHaveValue("SELECT 9");
+  expect(screen.getByRole("button", { name: "Saved query Refunds" })).toBeInTheDocument();
 });

@@ -19,7 +19,7 @@ _Data: sort, search, filter and edit rows, and follow a key to the row it points
 - **Diagram** — every table and key, grouped around the tables they link to, with a details card for the selected table and PNG export.
 - **Data** — a grid with sorting, search, typed filters and paging done by the database, inline editing (changes wait until you save them), key-following and CSV export. Works from the keyboard.
 - **Structure** — each table's columns, keys, checks, defaults and the rules that apply on delete, plus its `CREATE` statement.
-- **SQL console** — a dock under every view, with history, a confirmation step before anything that writes, and JSON/CSV copies of results.
+- **SQL console** — a dock under every view, with history, saved queries kept per project, a confirmation step before anything that writes, and JSON/CSV copies of results.
 - **Seed data** — fills tables with realistic fake rows in key order, keeping to foreign keys, enums and CHECK constraints, with a preview before anything is written.
 - **Schema export** — SQL DDL, Prisma, Drizzle, Kysely, TypeORM, GORM, SQLAlchemy, DBML or Mermaid ER, for the whole schema or a table and its neighbours.
 - **Row counts** — each table's size in the sidebar, exact for small tables and estimated for large ones.
@@ -143,11 +143,12 @@ One workspace per database: the tables down the left, four views across the top,
 
 | Shortcut | Does                     |
 | -------- | ------------------------ |
-| Ctrl+K   | Search tables, columns and actions |
+| Ctrl+K   | Search tables, columns, saved queries and actions |
 | Ctrl+J   | Open or close the SQL console |
 | Ctrl+B   | Show or hide the tables sidebar |
 | /        | Filter the tables sidebar |
 | Ctrl+Enter | Run the SQL in the console |
+| Ctrl+S   | Save the console's SQL as a saved query |
 
 ---
 

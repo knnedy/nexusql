@@ -1,4 +1,4 @@
-export type SearchKind = "table" | "column" | "view" | "action";
+export type SearchKind = "table" | "column" | "view" | "query" | "action";
 
 export interface SearchItem {
   id: string;
@@ -13,7 +13,7 @@ export interface SearchItem {
 }
 
 // Among equal matches, tables come first.
-const KIND_ORDER: Record<SearchKind, number> = { table: 0, view: 1, column: 2, action: 3 };
+const KIND_ORDER: Record<SearchKind, number> = { table: 0, view: 1, column: 2, query: 3, action: 4 };
 
 // Lower is better; null means no match.
 function score(q: string, item: SearchItem): number | null {

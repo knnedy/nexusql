@@ -12,6 +12,8 @@ function scope() {
 /** Query keys; prefixes double as invalidation targets. */
 export const queryKeys = {
   projects: ["projects"] as const,
+  // Kept by the server per project, whatever the connection.
+  savedQueries: (projectId: string | null) => ["projects", projectId, "queries"] as const,
   // The format list belongs to the server, not to a connection.
   exportFormats: ["export-formats"] as const,
   connection: () => scope(),

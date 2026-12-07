@@ -6,13 +6,15 @@ import { useTheme } from "next-themes";
 import { useQuery } from "@tanstack/react-query";
 import { FileCode2, ListTree, Network, PanelLeft, PanelRight, Sprout, Table2 } from "lucide-react";
 import { CanvasStudio } from "@/features/canvas";
-import { SqlDock } from "@/features/console";
+import { SqlDock, useSavedQueries } from "@/features/console";
 import { ExportView, parseInclude } from "@/features/export";
 import { SeedDialog } from "@/features/seed";
 import { rowCountsQueryOptions } from "@/shared/hooks/use-row-counts";
 import { NARROW, useMediaQuery } from "@/shared/hooks/use-media-query";
 import { useSchema } from "@/shared/hooks/use-schema";
 import { cx } from "@/shared/lib/cx";
+import { studioSession } from "@/shared/lib/session-storage";
+import type { SavedQuery } from "@/shared/types/queries";
 import { Button } from "@/shared/ui/button";
 import { Dialog } from "@/shared/ui/dialog";
 import { Skeleton } from "@/shared/ui/surface";
@@ -71,6 +73,9 @@ function WorkspaceInner() {
   const [detailsChoice, setDetailsOpen] = useState<boolean | null>(null);
   const detailsOpen = detailsChoice ?? !narrow;
   const [searchOpen, setSearchOpen] = useState(false);
+  const [project] = useState(() => studioSession.projectId());
+  const savedQueries = useSavedQueries(project);
+  const [openRequest, setOpenRequest] = useState<{ query: SavedQuery; seq: number } | null>(null);
   const [searchView, setSearchView] = useState<SearchView>("search");
   const filterRef = useRef<HTMLInputElement>(null);
   const { resolvedTheme, setTheme } = useTheme();
@@ -126,6 +131,7 @@ function WorkspaceInner() {
         .sort((a, b) => a.name.localeCompare(b.name))
         .map((v): SearchItem => ({ id: `table:${v.name}`, kind: "table", label: v.name, detail: `view · ${v.fields.length} columns`, keywords: "view" })),
       ...VIEW_TABS.map((v): SearchItem => ({ id: `view:${v.id}`, kind: "view", label: v.label, keywords: "view tab" })),
+      ...savedQueries.map((q): SearchItem => ({ id: `query:${q.id}`, kind: "query", label: q.name, detail: q.sql.trim().split("\n")[0], keywords: "saved query sql" })),
       { id: "action:sql", kind: "action", label: "Toggle SQL console", detail: "Ctrl J", keywords: "query run" },
       { id: "action:sidebar", kind: "action", label: "Toggle tables sidebar", detail: "Ctrl B", keywords: "hide show" },
       { id: "action:seed", kind: "action", label: "Seed data", keywords: "generate fake rows" },
@@ -136,13 +142,19 @@ function WorkspaceInner() {
         t.fields.map((f): SearchItem => ({ id: `column:${t.name}.${f.name}`, kind: "column", label: f.name, detail: t.name })),
       ),
     ];
-  }, [schema]);
+  }, [schema, savedQueries]);
 
   function runSearch(item: SearchItem) {
     const [kind, rest] = [item.id.slice(0, item.id.indexOf(":")), item.id.slice(item.id.indexOf(":") + 1)];
     if (kind === "table") selectTable(rest);
     else if (kind === "column") selectTable(item.detail ?? null);
     else if (kind === "view") go({ view: rest });
+    else if (kind === "query") {
+      const query = savedQueries.find((q) => q.id === rest);
+      if (!query) return;
+      setOpenRequest((r) => ({ query, seq: (r?.seq ?? 0) + 1 }));
+      openSql();
+    }
     else if (rest === "sql") setDockOpen((o) => !o);
     else if (rest === "sidebar") toggleTables();
     else if (rest === "seed") setSeedOpen(true);
@@ -267,7 +279,7 @@ function WorkspaceInner() {
           )}
         </TabPanel>
       </main>
-      <SqlDock open={dockOpen} onOpenChange={setDockOpen} tables={tableNames} />
+      <SqlDock open={dockOpen} onOpenChange={setDockOpen} tables={tableNames} openRequest={openRequest} />
       <SeedDialog
         open={seedOpen}
         onClose={() => setSeedOpen(false)}
