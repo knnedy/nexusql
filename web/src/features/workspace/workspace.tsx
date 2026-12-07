@@ -281,6 +281,8 @@ function WorkspaceInner() {
                   onNewTable={() => setNewTableOpen(true)}
                   onAddColumn={setAddColumnTo}
                   editLocked={editLocked}
+                  allHref={`/studio/?${nextSearch(params, { table: null })}`}
+                  onShowAll={() => selectTable(null)}
                   hrefFor={(name) => `/studio/?${nextSearch(params, selectTableUpdates(name))}`}
                 />
               )}

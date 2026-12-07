@@ -223,3 +223,25 @@ it("offers New table and Add column, and while locked keeps them visible but off
   rerender(view("in_stock", null));
   expect(screen.queryByRole("button", { name: "Add column" })).toBeNull();
 });
+
+it("leads back from a table or a view to every table", async () => {
+  const onShowAll = vi.fn();
+  const view = (table: string | null) => (
+    <QueryClientProvider client={new QueryClient()}>
+      <ToastProvider>
+        <StructureView table={table} tables={tables} views={views} relations={[]} onSelectTable={() => {}} onOpenData={() => {}} hrefFor={(t) => `?table=${t}`} allHref="?view=structure" onShowAll={onShowAll} />
+      </ToastProvider>
+    </QueryClientProvider>
+  );
+  const user = userEvent.setup();
+  const { rerender } = render(view("books"));
+  const back = screen.getByRole("link", { name: "All tables" });
+  expect(back).toHaveAttribute("href", "?view=structure");
+  await user.click(back);
+  expect(onShowAll).toHaveBeenCalledTimes(1);
+  rerender(view("in_stock"));
+  await user.click(screen.getByRole("link", { name: "All tables" }));
+  expect(onShowAll).toHaveBeenCalledTimes(2);
+  rerender(view(null));
+  expect(screen.queryByRole("link", { name: "All tables" })).toBeNull();
+});

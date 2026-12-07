@@ -1748,4 +1748,6 @@ SCHEMA EDITING (feat/schema-editing, 2026-12-07; user picked it next). Comp .imp
  refusal kept in the dialog (role=alert); no outside-click dismissal (forms would be lost). After a
  change: toast, schema + row counts invalidated, new table opens in Structure. Select items take a
  mono `detail`. Tests: schema-edit.test.tsx, structure-view edit test, e2e/schema-editing.spec.ts;
- UI mutants all caught. Next: rename/drop columns when the user asks.
+ UI mutants all caught. 455289f. User found no way back from a table to the Structure overview
+ (where New table lives): "All tables" link above a table's or view's name (real href, taller on
+ touch). Next: rename/drop columns when the user asks.

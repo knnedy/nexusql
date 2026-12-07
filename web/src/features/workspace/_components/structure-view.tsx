@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronDown, Copy, Eye, Plus, Table2, WrapText } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, Copy, Eye, Plus, Table2, WrapText } from "lucide-react";
 import { FormatIcon } from "@/features/export";
 import { tableKeys, type KeyEntry } from "@/features/canvas/lib/table-keys";
 import { exportFormatsQueryOptions, exportQueryOptions, tableDdlQueryOptions } from "@/shared/hooks/use-export";
@@ -34,6 +34,9 @@ interface StructureViewProps {
   onAddColumn?: (table: string) => void;
   /** Why the schema can't be changed now (read-only); null when it can. */
   editLocked?: string | null;
+  /** Back from one table or view to every table. */
+  allHref?: string;
+  onShowAll?: () => void;
 }
 
 /** A schema-changing button; while locked it stays visible but off, giving the reason on hover or press. */
@@ -73,11 +76,24 @@ function TableLink({ table, hrefFor, onSelectTable, className, children }: { tab
 }
 
 /** The chosen table's columns, keys and DDL; every table at a glance when none is chosen. */
-export function StructureView({ table, tables, views = [], relations, outside = [], counts, onSelectTable, onOpenData, hrefFor, onNewTable, onAddColumn, editLocked }: StructureViewProps) {
+export function StructureView({ table, tables, views = [], relations, outside = [], counts, onSelectTable, onOpenData, hrefFor, onNewTable, onAddColumn, editLocked, allHref, onShowAll }: StructureViewProps) {
   const chosen = tables.find((t) => t.name === table);
   const chosenView = chosen ? undefined : views.find((v) => v.name === table);
   return (
     <div className="absolute inset-0 overflow-auto px-6 pt-5 pb-7">
+      {(chosen || chosenView) && allHref && onShowAll && (
+        <a
+          href={allHref}
+          className="-ml-1 mb-2 inline-flex h-6 items-center pointer-coarse:h-9 gap-1 rounded-control px-1 text-label text-fg-subtle hover:text-fg focus-visible:outline-2 focus-visible:outline-accent [&_svg]:size-3.5"
+          onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+            e.preventDefault();
+            onShowAll();
+          }}>
+          <ArrowLeft aria-hidden />
+          All tables
+        </a>
+      )}
       {chosen ? (
         <TableStructure key={chosen.name} table={chosen} relations={relations} outside={outside} onSelectTable={onSelectTable} onOpenData={onOpenData} hrefFor={hrefFor} onAddColumn={onAddColumn} editLocked={editLocked} />
       ) : chosenView ? (
