@@ -166,6 +166,21 @@ func numericText(n pgtype.Numeric) any {
 }
 
 func (p *provider) InsertRow(ctx context.Context, t db.Table, values []db.ColumnValue) (map[string]any, error) {
+	key, err := p.insertRow(ctx, t, values)
+	if err != nil {
+		return nil, err
+	}
+	chosen := make([]db.Field, len(values))
+	for i, v := range values {
+		chosen[i] = v.Field
+	}
+	if err := catchUp(ctx, p.pool, p.QuoteTable(t), chosen); err != nil {
+		return nil, fmt.Errorf("insert row: %w", err)
+	}
+	return key, nil
+}
+
+func (p *provider) insertRow(ctx context.Context, t db.Table, values []db.ColumnValue) (map[string]any, error) {
 	query := "INSERT INTO " + p.QuoteTable(t) + " DEFAULT VALUES"
 	args := make([]any, len(values))
 	if len(values) > 0 {

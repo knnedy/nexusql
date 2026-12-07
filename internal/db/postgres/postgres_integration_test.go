@@ -457,3 +457,38 @@ func TestKeysIntoOtherSchemasAreKeptAside(t *testing.T) {
 		t.Error("buyer lost its foreign key flag")
 	}
 }
+
+// A chosen id below the sequence must not wind it back onto deleted rows' ids.
+func TestChosenIDNeverWindsNumberingBack(t *testing.T) {
+	p, err := postgres.Connect(context.Background(), dbtest.PostgresDB(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(p.Close)
+	ctx := context.Background()
+	if _, err := dbtest.Script(ctx, p, "CREATE TABLE numbered (id serial PRIMARY KEY, v text); INSERT INTO numbered (v) VALUES ('a'), ('b'), ('c'); DELETE FROM numbered WHERE id > 1", 0); err != nil {
+		t.Fatal(err)
+	}
+	sch, err := p.IntrospectSchema(ctx, p.DefaultSchema())
+	if err != nil {
+		t.Fatal(err)
+	}
+	tbl, _ := sch.Table("numbered")
+	var id db.Field
+	for _, f := range tbl.Fields {
+		if f.Name == "id" {
+			id = f
+		}
+	}
+	two := "2"
+	if _, err := p.InsertRow(ctx, tbl, []db.ColumnValue{{Field: id, Value: &two}}); err != nil {
+		t.Fatal(err)
+	}
+	key, err := p.InsertRow(ctx, tbl, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := fmt.Sprint(key["id"]); got != "4" {
+		t.Fatalf("next numbered id = %s, want 4: deleted row 3's id came back", got)
+	}
+}

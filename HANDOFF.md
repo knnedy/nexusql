@@ -1687,4 +1687,11 @@ ADD & DELETE ROWS (feat/add-delete-rows, 2026-12-07; user picked it over CSV imp
  selection is scoped to page/sort/search/filters. DeleteRowsDialog lists key chips and each linking
  table's delete rule (deleted/cleared/defaulted/stops). GOTCHA: sibling components with the same
  key={table} left the panel's DOM orphaned (stuck on "Adding…"); DataView already remounts per table.
- e2e/rows.spec.ts. Next: user review, then merge when asked.
+ e2e/rows.spec.ts. Merged to main + pushed d0cd492 2026-12-07.
+
+CSV IMPORT (feat/csv-import, 2026-12-07; user picked it next). Step 0 fix: on Postgres a chosen
+ id in an auto-numbered column left its sequence behind, so the next numbered row hit a duplicate
+ key (Add row's "type one to choose it"). postgres/numbering.go catchUp setvals past MAX, never
+ backwards (pg_sequence_last_value guard; Postgres-only test, SQLite reuses deleted ids by design);
+ InsertRow runs it, the seed tx notes chosen fields and catches up once at Commit (the import path).
+ MySQL/SQLite already do this. Next: import backend on SeedTx, then comp.

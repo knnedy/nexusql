@@ -3,6 +3,7 @@ package dbtest
 import (
 	"context"
 	"errors"
+	"strconv"
 	"testing"
 
 	"github.com/knnedy/nexusql/internal/db"
@@ -51,6 +52,55 @@ func testInsert(t *testing.T, h Harness) {
 		}
 		if len(rows) != 1 || str(rows[0]["email"]) != "dee@example.com" || rows[0]["name"] != nil {
 			t.Fatalf("row 4 = %v, want dee@example.com with no name", rows)
+		}
+	})
+
+	t.Run("a chosen key leaves the database's own numbering clear of it", func(t *testing.T) {
+		key, err := insert(t, p, "users", map[string]*string{"email": ptr("seq1@example.com")})
+		if err != nil {
+			t.Fatal(err)
+		}
+		id, err := strconv.Atoi(str(key["id"]))
+		if err != nil {
+			t.Fatalf("key = %v: %v", key, err)
+		}
+		next := strconv.Itoa(id + 1)
+		if _, err := insert(t, p, "users", map[string]*string{"id": ptr(next), "email": ptr("seq2@example.com")}); err != nil {
+			t.Fatal(err)
+		}
+		key, err = insert(t, p, "users", map[string]*string{"email": ptr("seq3@example.com")})
+		if err != nil {
+			t.Fatalf("the next numbered row collided with the chosen id %s: %v", next, err)
+		}
+		if got := str(key["id"]); got == next {
+			t.Fatalf("numbered row got the chosen id %s", next)
+		}
+	})
+
+	t.Run("rows with chosen keys in one transaction leave the numbering clear once committed", func(t *testing.T) {
+		users := tableOf(t, p, "users")
+		key, err := insert(t, p, "users", map[string]*string{"email": ptr("tx1@example.com")})
+		if err != nil {
+			t.Fatal(err)
+		}
+		id, _ := strconv.Atoi(str(key["id"]))
+		fields := []db.Field{fieldOf(t, users, "id"), fieldOf(t, users, "email")}
+		ctx := context.Background()
+		tx, err := p.BeginSeedTx(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i := 1; i <= 2; i++ {
+			if _, err := tx.Insert(ctx, users, fields, []*string{ptr(strconv.Itoa(id + i)), ptr("tx" + strconv.Itoa(i+1) + "@example.com")}, nil); err != nil {
+				_ = tx.Rollback(ctx)
+				t.Fatal(err)
+			}
+		}
+		if err := tx.Commit(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := insert(t, p, "users", map[string]*string{"email": ptr("tx4@example.com")}); err != nil {
+			t.Fatalf("the next numbered row collided with a chosen id: %v", err)
 		}
 	})
 
