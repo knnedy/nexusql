@@ -1769,3 +1769,4 @@ SCHEMA EDITING (feat/schema-editing, 2026-12-07; user picked it next). Comp .imp
  with New table), notes (row loss, dialect drop limits, add limits, non-atomic), DropTableDialog
  (typed name when rows > 0, pointing tables listed + Delete off). AddColumnDialog + api.addColumn gone.
  e2e covers create, rename+add, delete column, delete table, read-only. Next: ask before merging.
+ View tabs bar: overflow-y-hidden (tabs' -mb-px underline made it scroll 1px vertically).

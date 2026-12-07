@@ -235,7 +235,7 @@ function WorkspaceInner() {
       )}
       {/* No box of its own: its two rows stay in the page grid. */}
       <main className="contents">
-        <div className="flex min-w-0 items-stretch gap-3.5 overflow-x-auto border-b border-line bg-panel px-4 max-sm:gap-2 max-sm:px-2">
+        <div className="flex min-w-0 items-stretch gap-3.5 overflow-x-auto overflow-y-hidden border-b border-line bg-panel px-4 max-sm:gap-2 max-sm:px-2">
           {narrow && (
             <Button size="sm" variant="ghost" className="shrink-0 self-center" aria-haspopup="dialog" onClick={() => setDrawerOpen(true)}>
               <PanelLeft aria-hidden />
