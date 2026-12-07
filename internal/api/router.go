@@ -85,6 +85,10 @@ func Router(svc *studio.Service, cfg Config) *chi.Mux {
 	r.Patch("/projects/{id}", h.handleRenameProject)
 	r.Delete("/projects/{id}", h.handleDeleteProject)
 	r.Patch("/projects/{id}/opened", h.handleTouchProject)
+	r.Get("/projects/{id}/queries", h.handleListQueries)
+	r.Post("/projects/{id}/queries", h.handleSaveQuery)
+	r.Put("/projects/{id}/queries/{queryID}", h.handleSaveQuery)
+	r.Delete("/projects/{id}/queries/{queryID}", h.handleDeleteQuery)
 
 	return r
 }

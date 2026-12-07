@@ -1707,4 +1707,14 @@ CSV IMPORT (feat/csv-import, 2026-12-07; user picked it next). Step 0 fix: on Po
  picker -> preview (file name, row count, separator Select that re-reads via ?delimiter=), one line
  per CSV column (header, first values, target Select; Skip; no generated columns; picking a column
  already used moves it), warning for required columns nothing feeds, refusal inline ("Nothing was
- imported"), toast + rows invalidated on success. Full-screen on phones. e2e/import.spec.ts.
+ imported"), toast + rows invalidated on success. Full-screen on phones. e2e/import.spec.ts. Merged to
+ main + pushed 9b42a70 2026-12-07.
+
+SAVED QUERIES (feat/saved-queries, 2026-12-07; user picked it next). Step 1 backend: ~/.nexusql/
+ queries.json ({"version":1,"queries":[...]}), its own file so projects.json and its format stay
+ untouched (older builds unaffected); created by the first save only (user's air dev runs on the
+ real ~/.nexusql). projects.Queries: List by name, Save (empty id adds; names unique per project
+ ignoring case; trimmed), Delete, DeleteProject; rereads the file each call (other NexusQLs); never
+ writes over a newer format (ErrNewerQueries). studio.Config.Queries (nil opens the real file);
+ SavedQueries/SaveQuery/DeleteQuery check the project; DeleteProject drops its queries. API
+ GET/POST /projects/{id}/queries, PUT/DELETE /projects/{id}/queries/{queryID}. Next: comp.

@@ -628,3 +628,45 @@ func TestImportCSV(t *testing.T) {
 		t.Fatalf("rows: %s, want 2", w.Body)
 	}
 }
+
+func TestSavedQueries(t *testing.T) {
+	h := newAPI(t)
+	w := call(h, "POST", "/projects", `{"name":"shop","uri":"sqlite:///tmp/shop.db"}`)
+	if w.Code != http.StatusCreated {
+		t.Fatalf("create project: %d %s", w.Code, w.Body)
+	}
+	var created struct{ Project struct{ ID string } }
+	if err := json.Unmarshal(w.Body.Bytes(), &created); err != nil {
+		t.Fatal(err)
+	}
+	base := "/projects/" + created.Project.ID + "/queries"
+
+	w = call(h, "POST", base, `{"name":"orders","sql":"SELECT 1"}`)
+	var q struct{ ID, Name, SQL string }
+	if w.Code != http.StatusCreated || json.Unmarshal(w.Body.Bytes(), &q) != nil || q.ID == "" || q.Name != "orders" {
+		t.Fatalf("save: %d %s", w.Code, w.Body)
+	}
+	for _, c := range []struct {
+		method, path, body string
+		want               int
+	}{
+		{"POST", base, `{"name":"Orders","sql":"SELECT 2"}`, http.StatusConflict},
+		{"POST", base, `{"name":"","sql":"SELECT 2"}`, http.StatusBadRequest},
+		{"POST", "/projects/ghost/queries", `{"name":"a","sql":"SELECT 2"}`, http.StatusNotFound},
+		{"PUT", base + "/" + q.ID, `{"name":"all orders","sql":"SELECT 3"}`, http.StatusOK},
+		{"PUT", base + "/nope", `{"name":"x","sql":"SELECT 3"}`, http.StatusNotFound},
+	} {
+		if w := call(h, c.method, c.path, c.body); w.Code != c.want {
+			t.Errorf("%s %s %s: %d %s, want %d", c.method, c.path, c.body, w.Code, w.Body, c.want)
+		}
+	}
+	if w := call(h, "GET", base, ""); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"name":"all orders"`) || !strings.Contains(w.Body.String(), `"sql":"SELECT 3"`) {
+		t.Fatalf("list: %d %s", w.Code, w.Body)
+	}
+	if w := call(h, "DELETE", base+"/"+q.ID, ""); w.Code != http.StatusNoContent {
+		t.Fatalf("delete: %d %s", w.Code, w.Body)
+	}
+	if w := call(h, "GET", base, ""); strings.TrimSpace(w.Body.String()) != `{"queries":[]}` {
+		t.Fatalf("after delete: %s", w.Body)
+	}
+}

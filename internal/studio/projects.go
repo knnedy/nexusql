@@ -82,7 +82,10 @@ func (s *Service) RenameProject(id, name string) error {
 
 // DeleteProject removes a saved project.
 func (s *Service) DeleteProject(id string) error {
-	return classifyProjectErr(s.projects.Delete(id))
+	if err := s.projects.Delete(id); err != nil {
+		return classifyProjectErr(err)
+	}
+	return classifyQueryErr(s.cfg.Queries.DeleteProject(id))
 }
 
 // TouchProject marks a project as opened now.
