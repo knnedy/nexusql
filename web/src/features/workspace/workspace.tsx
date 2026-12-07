@@ -3,12 +3,15 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTheme } from "next-themes";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileCode2, ListTree, Network, PanelLeft, PanelRight, Sprout, Table2 } from "lucide-react";
 import { CanvasStudio } from "@/features/canvas";
 import { SqlDock, useSavedQueries } from "@/features/console";
 import { ExportView, parseInclude } from "@/features/export";
+import { AddColumnDialog, NewTableDialog } from "@/features/schema-edit";
 import { SeedDialog } from "@/features/seed";
+import { queryKeys } from "@/shared/api/query-keys";
+import { useReadOnly } from "@/shared/hooks/use-read-only";
 import { rowCountsQueryOptions } from "@/shared/hooks/use-row-counts";
 import { NARROW, useMediaQuery } from "@/shared/hooks/use-media-query";
 import { useSchema } from "@/shared/hooks/use-schema";
@@ -19,7 +22,7 @@ import { Button } from "@/shared/ui/button";
 import { Dialog } from "@/shared/ui/dialog";
 import { Skeleton } from "@/shared/ui/surface";
 import { TabPanel, Tabs, tabId } from "@/shared/ui/tabs";
-import { ToastProvider } from "@/shared/ui/toast";
+import { ToastProvider, useToast } from "@/shared/ui/toast";
 import { TooltipProvider } from "@/shared/ui/tooltip";
 import { DataView } from "./_components/data-view";
 import { NoTables } from "./_components/no-tables";
@@ -69,6 +72,12 @@ function WorkspaceInner() {
   const toggleTables = useCallback(() => (narrow ? setDrawerOpen((o) => !o) : setCollapsed((c) => !c)), [narrow, setDrawerOpen]);
   const [dockOpen, setDockOpen] = useState(false);
   const [seedOpen, setSeedOpen] = useState(false);
+  const [newTableOpen, setNewTableOpen] = useState(false);
+  const [addColumnTo, setAddColumnTo] = useState<string | null>(null);
+  const { readOnly } = useReadOnly();
+  const editLocked = readOnly ? "The connection is read-only. Turn off Read-only in the top bar to change the schema." : null;
+  const qc = useQueryClient();
+  const toast = useToast();
   // Open by default on a wide screen; on a narrow one it would cover the diagram.
   const [detailsChoice, setDetailsOpen] = useState<boolean | null>(null);
   const detailsOpen = detailsChoice ?? !narrow;
@@ -135,6 +144,7 @@ function WorkspaceInner() {
       { id: "action:sql", kind: "action", label: "Toggle SQL console", detail: "Ctrl J", keywords: "query run" },
       { id: "action:sidebar", kind: "action", label: "Toggle tables sidebar", detail: "Ctrl B", keywords: "hide show" },
       { id: "action:seed", kind: "action", label: "Seed data", keywords: "generate fake rows" },
+      ...(readOnly ? [] : [{ id: "action:new-table", kind: "action", label: "New table", keywords: "create table schema" } satisfies SearchItem]),
       { id: "action:theme", kind: "action", label: "Switch theme", keywords: "dark light mode" },
       { id: "action:projects", kind: "action", label: "All projects", keywords: "switch project connection" },
       { id: "action:shortcuts", kind: "action", label: "Keyboard shortcuts", detail: "?", keywords: "keys help hotkeys", opens: "shortcuts" },
@@ -142,7 +152,7 @@ function WorkspaceInner() {
         t.fields.map((f): SearchItem => ({ id: `column:${t.name}.${f.name}`, kind: "column", label: f.name, detail: t.name })),
       ),
     ];
-  }, [schema, savedQueries]);
+  }, [schema, savedQueries, readOnly]);
 
   function runSearch(item: SearchItem) {
     const [kind, rest] = [item.id.slice(0, item.id.indexOf(":")), item.id.slice(item.id.indexOf(":") + 1)];
@@ -158,8 +168,14 @@ function WorkspaceInner() {
     else if (rest === "sql") setDockOpen((o) => !o);
     else if (rest === "sidebar") toggleTables();
     else if (rest === "seed") setSeedOpen(true);
+    else if (rest === "new-table") setNewTableOpen(true);
     else if (rest === "theme") setTheme(resolvedTheme === "dark" ? "light" : "dark");
     else if (rest === "projects") router.push("/projects");
+  }
+
+  // The schema and the counts change with the table; the row counts sit under rows.
+  async function schemaChanged() {
+    await Promise.all([qc.invalidateQueries({ queryKey: queryKeys.schema() }), qc.invalidateQueries({ queryKey: queryKeys.rowCounts() })]);
   }
 
   const sidebar = (place: "column" | "drawer") => (
@@ -238,7 +254,7 @@ function WorkspaceInner() {
         </div>
         <TabPanel idPrefix={TABS_ID} id={view} className="relative min-h-0 overflow-hidden">
           {noTables && view !== "export" ? (
-            <NoTables onOpenSql={openSql} />
+            <NoTables onOpenSql={openSql} onNewTable={readOnly ? undefined : () => setNewTableOpen(true)} />
           ) : (
             <>
               {view === "diagram" && (
@@ -262,6 +278,9 @@ function WorkspaceInner() {
                   outside={schema?.outside}
                   onSelectTable={selectTable}
                   onOpenData={(name) => go({ ...selectTableUpdates(name), view: "data" })}
+                  onNewTable={() => setNewTableOpen(true)}
+                  onAddColumn={setAddColumnTo}
+                  editLocked={editLocked}
                   hrefFor={(name) => `/studio/?${nextSearch(params, selectTableUpdates(name))}`}
                 />
               )}
@@ -286,6 +305,31 @@ function WorkspaceInner() {
         schema={schema}
         table={table}
         onOpenData={(name) => go({ ...selectTableUpdates(name), view: "data" })}
+      />
+      <NewTableDialog
+        open={newTableOpen}
+        onClose={() => setNewTableOpen(false)}
+        tables={schema?.tables ?? []}
+        views={schema?.views}
+        provider={studioSession.provider()}
+        onCreated={async (name) => {
+          setNewTableOpen(false);
+          toast({ title: `Created table ${name}`, tone: "success" });
+          await schemaChanged();
+          go({ ...selectTableUpdates(name), view: "structure" });
+        }}
+      />
+      <AddColumnDialog
+        table={schema?.tables.find((t) => t.name === addColumnTo) ?? null}
+        tables={schema?.tables ?? []}
+        rows={addColumnTo ? counts?.[addColumnTo]?.rows : undefined}
+        provider={studioSession.provider()}
+        onClose={() => setAddColumnTo(null)}
+        onAdded={(t, c) => {
+          setAddColumnTo(null);
+          toast({ title: `Added ${c} to ${t}`, tone: "success" });
+          void schemaChanged();
+        }}
       />
       <SearchPanel open={searchOpen} initialView={searchView} onOpenChange={setSearchOpen} items={searchItems} onRun={runSearch} />
     </div>

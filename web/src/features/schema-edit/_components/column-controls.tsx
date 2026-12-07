@@ -1,0 +1,186 @@
+"use client";
+
+import { Check, ChevronDown } from "lucide-react";
+import type { ReactNode } from "react";
+import { cx } from "@/shared/lib/cx";
+import type { ColumnKind, EditingInfo } from "@/shared/types/editing";
+import { Input } from "@/shared/ui/input";
+import { Menu, MenuContent, MenuGroup, MenuItem, MenuSeparator } from "@/shared/ui/menu";
+import { Select } from "@/shared/ui/select";
+import { KIND_LABELS, ON_DELETE, withKey, withKind, withReference, type ColumnDraft, type KeyTarget } from "../lib/columns";
+
+const who = (c: ColumnDraft) => c.name.trim() || "the new column";
+const FIELD = "w-full";
+
+/** The column's type: portable names, each with what it becomes here; a reference follows its key. */
+export function TypeSelect({ col, info, onChange, noAuto }: { col: ColumnDraft; info: EditingInfo; onChange: (c: ColumnDraft) => void; noAuto?: boolean }) {
+  if (col.references) {
+    return (
+      <div className="flex h-7.5 min-w-0 items-center gap-2 rounded-control border border-line bg-sunk px-2.5 text-body text-fg-muted" title="A reference takes the type of the key it points to">
+        <span className="truncate">Same as key</span>
+      </div>
+    );
+  }
+  const items = info.types
+    .filter((t) => !(noAuto && t.kind === "auto_number"))
+    .map((t) => ({ value: t.kind, label: KIND_LABELS[t.kind], detail: t.type }));
+  return <Select aria-label={`Type of ${who(col)}`} items={items} value={col.kind} onValueChange={(k) => onChange(withKind(col, k as ColumnKind))} className={FIELD} />;
+}
+
+/** The default: a typed value, true or false, the current time, or none. */
+export function DefaultControl({ col, onChange, timeDefault = true }: { col: ColumnDraft; onChange: (c: ColumnDraft) => void; timeDefault?: boolean }) {
+  const label = `Default of ${who(col)}`;
+  if (col.kind === "auto_number" && !col.references) {
+    return <Input aria-label={label} value="numbered" readOnly disabled wrapperClassName={FIELD} />;
+  }
+  const choose = (items: { value: string; label: string }[], value: string, set: (v: string) => ColumnDraft) => (
+    <Select aria-label={label} items={items} value={value} onValueChange={(v) => onChange(set(v))} className={FIELD} />
+  );
+  if (col.kind === "boolean" && !col.references) {
+    const value = col.default.kind === "value" ? col.default.value : "none";
+    return choose(
+      [
+        { value: "none", label: "none" },
+        { value: "true", label: "true" },
+        { value: "false", label: "false" },
+      ],
+      value,
+      (v) => ({ ...col, default: v === "none" ? { kind: "none", value: "" } : { kind: "value", value: v } }),
+    );
+  }
+  if (col.kind === "datetime" && !col.references && timeDefault) {
+    return choose(
+      [
+        { value: "none", label: "none" },
+        { value: "now", label: "current time" },
+      ],
+      col.default.kind === "now" ? "now" : "none",
+      (v) => ({ ...col, default: { kind: v === "now" ? "now" : "none", value: "" } }),
+    );
+  }
+  return (
+    <Input
+      aria-label={label}
+      placeholder="none"
+      autoComplete="off"
+      spellCheck={false}
+      value={col.default.kind === "value" ? col.default.value : ""}
+      onChange={(e) => onChange({ ...col, default: e.target.value ? { kind: "value", value: e.target.value } : { kind: "none", value: "" } })}
+      className="font-mono"
+      wrapperClassName={FIELD}
+    />
+  );
+}
+
+function Tag({ tone, children }: { tone?: "key" | "ref"; children: ReactNode }) {
+  return (
+    <span
+      className={cx(
+        "inline-flex h-5.5 shrink-0 items-center rounded-md border px-1.5 font-mono text-caption whitespace-nowrap",
+        tone === "key" && "border-accent/40 bg-accent-tint text-accent",
+        tone === "ref" && "border-transparent bg-relation-tint text-relation",
+        !tone && "border-line text-fg-muted",
+      )}>
+      {children}
+    </span>
+  );
+}
+
+const SHORT_DELETE: Record<string, string> = { CASCADE: "delete with it", "SET NULL": "set null" };
+const tick = (on: boolean) => <Check aria-hidden className={on ? "text-accent!" : "invisible"} />;
+
+/** Primary key, unique, or a reference to another table's key and what a delete there does. */
+export function KeyMenu({
+  col,
+  targets,
+  onChange,
+  primary = true,
+  unique = true,
+}: {
+  col: ColumnDraft;
+  targets: KeyTarget[];
+  onChange: (c: ColumnDraft) => void;
+  /** Offered: Add column cannot add a primary key, and some databases no unique column. */
+  primary?: boolean;
+  unique?: boolean;
+}) {
+  const ref = col.references;
+  const shown = ref ? (
+    <>
+      <Tag tone="ref">
+        → {ref.table}.{ref.column}
+      </Tag>
+      {SHORT_DELETE[ref.onDelete] && <Tag>{SHORT_DELETE[ref.onDelete]}</Tag>}
+    </>
+  ) : col.key === "primary" ? (
+    <Tag tone="key">primary key</Tag>
+  ) : col.key === "unique" ? (
+    <Tag>unique</Tag>
+  ) : (
+    <span className="text-fg-muted">none</span>
+  );
+  const label = ref ? `references ${ref.table}.${ref.column}` : col.key ? `${col.key === "primary" ? "primary key" : "unique"}` : "none";
+  return (
+    <Menu.Root>
+      <Menu.Trigger
+        aria-label={`Key of ${who(col)}: ${label}`}
+        className="flex h-7.5 w-full min-w-0 cursor-pointer items-center gap-1.5 overflow-hidden rounded-control border border-line-strong bg-panel pr-1.5 pl-2 text-body hover:border-fg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent data-popup-open:border-fg-subtle">
+        <span translate="no" className="flex min-w-0 items-center gap-1.5 overflow-hidden">
+          {shown}
+        </span>
+        <ChevronDown aria-hidden className="ml-auto size-3.5 shrink-0 text-fg-subtle" />
+      </Menu.Trigger>
+      <MenuContent className="max-h-80 w-72 overflow-y-auto">
+        <MenuGroup label="Key">
+          <MenuItem icon={tick(!ref && !col.key)} onClick={() => onChange(withReference(withKey(col, ""), null))}>
+            none
+          </MenuItem>
+          {primary && (
+            <MenuItem icon={tick(col.key === "primary")} onClick={() => onChange(withKey(col, "primary"))}>
+              Primary key
+            </MenuItem>
+          )}
+          <MenuItem icon={tick(col.key === "unique")} disabled={!unique} onClick={() => onChange(withKey(col, "unique"))}>
+            Unique{!unique && <span className="ml-2 text-label text-fg-subtle">not on this database</span>}
+          </MenuItem>
+        </MenuGroup>
+        {targets.length > 0 && (
+          <>
+            <MenuSeparator />
+            <MenuGroup label="References">
+              {targets.map((t) => (
+                <MenuItem key={`${t.table}.${t.column}`} icon={tick(ref?.table === t.table && ref.column === t.column)} onClick={() => onChange(withReference(col, t, ref?.onDelete))}>
+                  <span className="flex min-w-0 items-baseline gap-3">
+                    <span translate="no" className="truncate font-mono text-label">
+                      {t.table}
+                    </span>
+                    <span translate="no" className="ml-auto shrink-0 font-mono text-caption text-fg-subtle">
+                      {t.column} · {t.type}
+                    </span>
+                  </span>
+                </MenuItem>
+              ))}
+            </MenuGroup>
+          </>
+        )}
+        {ref && (
+          <>
+            <MenuSeparator />
+            <MenuGroup label="When the row it points to is deleted">
+              {ON_DELETE.map((o) => (
+                <MenuItem
+                  key={o.value}
+                  icon={tick(ref.onDelete === o.value)}
+                  disabled={o.value === "SET NULL" && col.required}
+                  onClick={() => onChange({ ...col, references: { ...ref, onDelete: o.value } })}>
+                  {o.label}
+                  {o.value === "SET NULL" && col.required && <span className="ml-2 text-label text-fg-subtle">needs a nullable column</span>}
+                </MenuItem>
+              ))}
+            </MenuGroup>
+          </>
+        )}
+      </MenuContent>
+    </Menu.Root>
+  );
+}

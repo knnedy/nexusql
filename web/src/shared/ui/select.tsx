@@ -8,6 +8,8 @@ import { ITEM, POPUP } from "./popup";
 export interface SelectItem {
   value: string;
   label: string;
+  /** Shown after the label in mono, such as a database's own name for a type. */
+  detail?: string;
 }
 
 interface SelectProps {
@@ -31,7 +33,19 @@ export function Select({ items, value, onValueChange, placeholder, disabled, cla
           "hover:border-fg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent data-disabled:opacity-50",
           className,
         )}>
-        <Base.Value className="data-placeholder:text-fg-subtle" placeholder={placeholder} />
+        <Base.Value className="min-w-0 truncate data-placeholder:text-fg-subtle" placeholder={placeholder}>
+          {(v: string | null) => {
+            const it = items.find((i) => i.value === v);
+            if (!it) return placeholder;
+            return it.detail ? (
+              <>
+                {it.label} <span className="font-mono text-caption text-fg-subtle">{it.detail}</span>
+              </>
+            ) : (
+              it.label
+            );
+          }}
+        </Base.Value>
         <Base.Icon className="text-fg-subtle">
           <ChevronsUpDown size={14} aria-hidden />
         </Base.Icon>
@@ -45,7 +59,10 @@ export function Select({ items, value, onValueChange, placeholder, disabled, cla
                   <Base.ItemIndicator className="col-start-1 text-accent">
                     <Check aria-hidden />
                   </Base.ItemIndicator>
-                  <Base.ItemText className="col-start-2">{it.label}</Base.ItemText>
+                  <Base.ItemText className="col-start-2 flex items-baseline gap-4">
+                    {it.label}
+                    {it.detail && <span className="ml-auto font-mono text-caption text-fg-subtle">{it.detail}</span>}
+                  </Base.ItemText>
                 </Base.Item>
               ))}
             </Base.List>

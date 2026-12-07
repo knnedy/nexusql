@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronDown, Copy, Eye, Table2, WrapText } from "lucide-react";
+import { Check, ChevronDown, Copy, Eye, Plus, Table2, WrapText } from "lucide-react";
 import { FormatIcon } from "@/features/export";
 import { tableKeys, type KeyEntry } from "@/features/canvas/lib/table-keys";
 import { exportFormatsQueryOptions, exportQueryOptions, tableDdlQueryOptions } from "@/shared/hooks/use-export";
@@ -15,6 +15,7 @@ import type { Trigger, Relation, RowCounts, Table, View } from "@/shared/types/s
 import { viewReads } from "@/shared/lib/view-reads";
 import { Button } from "@/shared/ui/button";
 import { SqlCode } from "@/shared/ui/sql-code";
+import { Tooltip } from "@/shared/ui/tooltip";
 import { columnRules, deleteEffect, tableOverview, type Rule } from "../lib/structure";
 
 interface StructureViewProps {
@@ -29,6 +30,29 @@ interface StructureViewProps {
   onOpenData: (table: string) => void;
   /** The address of a table's structure, so names open in a new tab too. */
   hrefFor: (table: string) => string;
+  onNewTable?: () => void;
+  onAddColumn?: (table: string) => void;
+  /** Why the schema can't be changed now (read-only); null when it can. */
+  editLocked?: string | null;
+}
+
+/** A schema-changing button; while locked it stays visible but off, giving the reason on hover or press. */
+function EditButton({ onClick, locked, children }: { onClick: () => void; locked?: string | null; children: ReactNode }) {
+  const toast = useToast();
+  if (!locked) {
+    return (
+      <Button size="sm" onClick={onClick}>
+        {children}
+      </Button>
+    );
+  }
+  return (
+    <Tooltip label={locked}>
+      <Button size="sm" aria-disabled className="cursor-not-allowed opacity-50" onClick={() => toast({ title: locked })}>
+        {children}
+      </Button>
+    </Tooltip>
+  );
 }
 
 /** A link to a table that stays in the app on a plain click. */
@@ -49,17 +73,17 @@ function TableLink({ table, hrefFor, onSelectTable, className, children }: { tab
 }
 
 /** The chosen table's columns, keys and DDL; every table at a glance when none is chosen. */
-export function StructureView({ table, tables, views = [], relations, outside = [], counts, onSelectTable, onOpenData, hrefFor }: StructureViewProps) {
+export function StructureView({ table, tables, views = [], relations, outside = [], counts, onSelectTable, onOpenData, hrefFor, onNewTable, onAddColumn, editLocked }: StructureViewProps) {
   const chosen = tables.find((t) => t.name === table);
   const chosenView = chosen ? undefined : views.find((v) => v.name === table);
   return (
     <div className="absolute inset-0 overflow-auto px-6 pt-5 pb-7">
       {chosen ? (
-        <TableStructure key={chosen.name} table={chosen} relations={relations} outside={outside} onSelectTable={onSelectTable} onOpenData={onOpenData} hrefFor={hrefFor} />
+        <TableStructure key={chosen.name} table={chosen} relations={relations} outside={outside} onSelectTable={onSelectTable} onOpenData={onOpenData} hrefFor={hrefFor} onAddColumn={onAddColumn} editLocked={editLocked} />
       ) : chosenView ? (
         <ViewStructure key={chosenView.name} view={chosenView} tables={tables} views={views} onSelectTable={onSelectTable} onOpenData={onOpenData} hrefFor={hrefFor} />
       ) : (
-        <Overview tables={tables} relations={relations} counts={counts} onSelectTable={onSelectTable} hrefFor={hrefFor} />
+        <Overview tables={tables} relations={relations} counts={counts} onSelectTable={onSelectTable} hrefFor={hrefFor} onNewTable={onNewTable} editLocked={editLocked} />
       )}
     </div>
   );
@@ -103,16 +127,26 @@ function counted(n: number, noun: string) {
   return `${n} ${noun}${n === 1 ? "" : "s"}`;
 }
 
-function Overview({ tables, relations, counts, onSelectTable, hrefFor }: Pick<StructureViewProps, "tables" | "relations" | "counts" | "onSelectTable" | "hrefFor">) {
+function Overview({ tables, relations, counts, onSelectTable, hrefFor, onNewTable, editLocked }: Pick<StructureViewProps, "tables" | "relations" | "counts" | "onSelectTable" | "hrefFor" | "onNewTable" | "editLocked">) {
   const rows = tableOverview(tables, relations);
   const columns = rows.reduce((n, r) => n + r.columns, 0);
   const keys = relations.filter((r) => r.sourceTable !== r.targetTable).length;
   return (
     <>
-      <h2 className="text-heading font-semibold tracking-tight text-fg">Structure</h2>
-      <p className="mt-0.5 text-body text-fg-subtle tabular-nums">
-        {counted(rows.length, "table")} · {counted(columns, "column")} · {counted(keys, "key")} between them
-      </p>
+      <header className="flex flex-wrap items-end gap-2.5">
+        <div className="mr-auto min-w-0">
+          <h2 className="text-heading font-semibold tracking-tight text-fg">Structure</h2>
+          <p className="mt-0.5 text-body text-fg-subtle tabular-nums">
+            {counted(rows.length, "table")} · {counted(columns, "column")} · {counted(keys, "key")} between them
+          </p>
+        </div>
+        {onNewTable && (
+          <EditButton onClick={onNewTable} locked={editLocked}>
+            <Plus aria-hidden />
+            New table
+          </EditButton>
+        )}
+      </header>
       <p className="mt-3 mb-4 text-body text-fg-subtle">Choose a table to see its columns, keys and indexes.</p>
       <Box>
         <table className="w-full border-collapse text-body">
@@ -247,7 +281,7 @@ function RuleTag({ rule, onSelectTable, hrefFor }: { rule: Rule; onSelectTable: 
   }
 }
 
-function TableStructure({ table, relations, outside, onSelectTable, onOpenData, hrefFor }: { table: Table; relations: Relation[]; outside: Relation[]; onSelectTable: (t: string) => void; onOpenData: (t: string) => void; hrefFor: (t: string) => string }) {
+function TableStructure({ table, relations, outside, onSelectTable, onOpenData, hrefFor, onAddColumn, editLocked }: { table: Table; relations: Relation[]; outside: Relation[]; onSelectTable: (t: string) => void; onOpenData: (t: string) => void; hrefFor: (t: string) => string; onAddColumn?: (t: string) => void; editLocked?: string | null }) {
   const rules = columnRules(table, relations);
   const keys = tableKeys(table, relations).filter((k) => k.kind !== "FOREIGN KEY");
   const out = [...relations, ...outside].filter((r) => r.sourceTable === table.name);
@@ -264,6 +298,12 @@ function TableStructure({ table, relations, outside, onSelectTable, onOpenData, 
             {table.fields.length} {table.fields.length === 1 ? "column" : "columns"}
           </p>
         </div>
+        {onAddColumn && (
+          <EditButton onClick={() => onAddColumn(table.name)} locked={editLocked}>
+            <Plus aria-hidden />
+            Add column
+          </EditButton>
+        )}
         <CopyAs table={table.name} />
         <Button size="sm" onClick={() => onOpenData(table.name)}>
           <Table2 aria-hidden />

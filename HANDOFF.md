@@ -1739,4 +1739,13 @@ SCHEMA EDITING (feat/schema-editing, 2026-12-07; user picked it next). Comp .imp
  (tables+views: 409); references must be a single-column PK or unique; runs via ExecuteScript with
  the console schema, read-only refuses running (preview ok), schema cache invalidated. API GET
  /schema/editing, POST /schema/tables[/preview], POST /schema/tables/{t}/columns[/preview].
- dbtest Editing on SQLite, PG 18, MySQL 8.4, MariaDB 10.11/11.4. Next: UI per comp.
+ dbtest Editing on SQLite, PG 18, MySQL 8.4, MariaDB 10.11/11.4. Committed 6119115.
+ Step 2 UI: features/schema-edit (NewTableDialog, AddColumnDialog, column-controls TypeSelect/
+ DefaultControl/KeyMenu, lib/columns drafts + addColumnNote, useDdlPreview debounces [enabled, spec]
+ as text). New table on the Structure overview, the empty-database screen and Ctrl+K (left out while
+ read-only); Add column on a table page (not views). Locked buttons stay visible, aria-disabled,
+ reason in a tooltip and a toast on press (phones). Taken names said at once (aria-live); database
+ refusal kept in the dialog (role=alert); no outside-click dismissal (forms would be lost). After a
+ change: toast, schema + row counts invalidated, new table opens in Structure. Select items take a
+ mono `detail`. Tests: schema-edit.test.tsx, structure-view edit test, e2e/schema-editing.spec.ts;
+ UI mutants all caught. Next: rename/drop columns when the user asks.

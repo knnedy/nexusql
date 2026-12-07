@@ -29,6 +29,7 @@ import {
 import { SchemaResponse, RowCounts, type SchemaList } from "@/shared/types/schema";
 import type { SeedRequest, SeedResponse, SeedSample } from "@/shared/types/seed";
 import type { SavedQuery } from "@/shared/types/queries";
+import type { ColumnSpec, EditingInfo, TableSpec } from "@/shared/types/editing";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
 
@@ -188,6 +189,21 @@ export const api = {
   /** Deletes every row named by its full key, or none when one is already gone. */
   deleteRows(tableName: string, keys: Record<string, string>[]): Promise<DeleteRowsResponse> {
     return request<DeleteRowsResponse>(`/api/rows/${encodeURIComponent(tableName)}/delete`, { method: "POST", body: JSON.stringify({ keys }) });
+  },
+
+  editing(): Promise<EditingInfo> {
+    return request<EditingInfo>("/api/schema/editing");
+  },
+
+  /** The CREATE TABLE spec makes; runs it unless preview. */
+  createTable(spec: TableSpec, preview = false): Promise<{ sql: string }> {
+    return request<{ sql: string }>(`/api/schema/tables${preview ? "/preview" : ""}`, { method: "POST", body: JSON.stringify(spec) });
+  },
+
+  /** The ALTER TABLE ... ADD COLUMN spec makes; runs it unless preview. */
+  addColumn(table: string, spec: ColumnSpec, preview = false): Promise<{ sql: string }> {
+    const path = `/api/schema/tables/${encodeURIComponent(table)}/columns${preview ? "/preview" : ""}`;
+    return request<{ sql: string }>(path, { method: "POST", body: JSON.stringify(spec) });
   },
 
   savedQueries(projectId: string): Promise<{ queries: SavedQuery[] }> {

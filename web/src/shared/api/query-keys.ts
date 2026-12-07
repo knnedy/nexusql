@@ -29,6 +29,9 @@ export const queryKeys = {
   export: (target: string | null, tables: readonly string[] = []) => [...scope(), "export", target, ...tables] as const,
   readOnly: () => [...scope(), "read-only"] as const,
   schemas: () => [...scope(), "schemas"] as const,
+  editing: () => [...scope(), "editing"] as const,
+  // Not under schema: a refresh must not re-ask every preview.
+  ddlPreview: (spec: unknown) => [...scope(), "ddl-preview", spec] as const,
 };
 
 /** Drops everything cached from any connection; call on connect and disconnect. */
