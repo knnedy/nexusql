@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 
@@ -212,4 +213,61 @@ func (h *handler) handleDeleteRows(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]int{"deleted": len(req.Keys)})
+}
+
+// maxImport caps an imported CSV file.
+const maxImport = 64 << 20
+
+// importOptions is the import form's first part.
+type importOptions struct {
+	Delimiter string   `json:"delimiter"`
+	Columns   []string `json:"columns"`
+}
+
+// handlePreviewImport reads a CSV file sent as the request body.
+func (h *handler) handlePreviewImport(w http.ResponseWriter, r *http.Request) {
+	defer r.Body.Close()
+	p, err := h.studio.PreviewCSV(r.Context(), chi.URLParam(r, "tableName"), http.MaxBytesReader(w, r.Body, maxImport))
+	if err != nil {
+		writeImportError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, p)
+}
+
+// handleImport takes a multipart form: an "options" part (JSON), then the "file" part.
+func (h *handler) handleImport(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, maxImport)
+	defer r.Body.Close()
+	mr, err := r.MultipartReader()
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "send the file as multipart/form-data")
+		return
+	}
+	var opts importOptions
+	part, err := mr.NextPart()
+	if err != nil || part.FormName() != "options" || json.NewDecoder(part).Decode(&opts) != nil {
+		writeError(w, http.StatusBadRequest, "the form starts with an options part of JSON")
+		return
+	}
+	file, err := mr.NextPart()
+	if err != nil || file.FormName() != "file" {
+		writeError(w, http.StatusBadRequest, "the form's second part is the file")
+		return
+	}
+	n, err := h.studio.ImportCSV(r.Context(), studio.CSVImport{Table: chi.URLParam(r, "tableName"), Delimiter: opts.Delimiter, Columns: opts.Columns}, file)
+	if err != nil {
+		writeImportError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]int{"imported": n})
+}
+
+// writeImportError says when the file was over the limit, else reports err as usual.
+func writeImportError(w http.ResponseWriter, err error) {
+	if _, tooBig := errors.AsType[*http.MaxBytesError](err); tooBig {
+		writeError(w, http.StatusRequestEntityTooLarge, "the file is over 64 MiB")
+		return
+	}
+	writeServiceError(w, err)
 }

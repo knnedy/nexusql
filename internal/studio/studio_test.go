@@ -73,6 +73,11 @@ func TestOperationsWithoutConnection(t *testing.T) {
 		"UpdateRow":  func() error { return s.UpdateRow(ctx, studio.RowUpdate{Table: "users"}) },
 		"InsertRow":  func() error { _, err := s.InsertRow(ctx, studio.RowInsert{Table: "users"}); return err },
 		"DeleteRows": func() error { return s.DeleteRows(ctx, studio.RowDelete{Table: "users"}) },
+		"PreviewCSV": func() error { _, err := s.PreviewCSV(ctx, "users", strings.NewReader("a\n1\n")); return err },
+		"ImportCSV": func() error {
+			_, err := s.ImportCSV(ctx, studio.CSVImport{Table: "users"}, strings.NewReader("a\n1\n"))
+			return err
+		},
 		"Query":      func() error { _, err := s.Query(ctx, "SELECT 1", false); return err },
 		"Seed":       func() error { _, err := s.Seed(ctx, seed.Options{RowsPerTable: 1}); return err },
 		"Export":     func() error { _, err := s.Export(ctx, "prisma", nil); return err },
@@ -420,6 +425,9 @@ func TestReadOnly(t *testing.T) {
 		}
 		if err := s.DeleteRows(ctx, studio.RowDelete{Table: "users", Keys: []map[string]string{{"id": "1"}}}); !errors.Is(err, studio.ErrConflict) {
 			t.Errorf("DeleteRows: err = %v, want ErrConflict", err)
+		}
+		if _, err := s.ImportCSV(ctx, studio.CSVImport{Table: "users", Columns: []string{"email"}}, strings.NewReader("email\nz@x.io\n")); !errors.Is(err, studio.ErrConflict) {
+			t.Errorf("ImportCSV: err = %v, want ErrConflict", err)
 		}
 		if _, err := s.Seed(ctx, seed.Options{RowsPerTable: 1}); !errors.Is(err, studio.ErrConflict) {
 			t.Errorf("Seed: err = %v, want ErrConflict", err)

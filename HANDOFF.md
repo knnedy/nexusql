@@ -1694,4 +1694,11 @@ CSV IMPORT (feat/csv-import, 2026-12-07; user picked it next). Step 0 fix: on Po
  key (Add row's "type one to choose it"). postgres/numbering.go catchUp setvals past MAX, never
  backwards (pg_sequence_last_value guard; Postgres-only test, SQLite reuses deleted ids by design);
  InsertRow runs it, the seed tx notes chosen fields and catches up once at Commit (the import path).
- MySQL/SQLite already do this. Next: import backend on SeedTx, then comp.
+ MySQL/SQLite already do this (99bf3ca).
+ Step 1 backend: studio.PreviewCSV (sniffs ; tab | or comma, drops a BOM, header + 20-row sample +
+ row count, suggests a column per header by name ignoring case/punctuation, never a generated one)
+ and studio.ImportCSV (Columns = target per CSV column, "" skips; empty cell = NULL and the export's
+ ' formula guard is dropped, so an exported file imports back unchanged; one SeedTx, all or none;
+ a refusal names the file line via csv FieldPos). No QueryTimeout, like seeding. API POST
+ /rows/{t}/import/preview (raw CSV body) and /rows/{t}/import (multipart: options JSON part, then
+ file), both 64 MiB (413). Multipart is CSRF-safe: SameSite=Strict cookie + Origin check. Next: comp.

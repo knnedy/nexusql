@@ -2,6 +2,8 @@ package api_test
 
 import (
 	"encoding/json"
+	"io"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -552,5 +554,74 @@ func TestSchemaList(t *testing.T) {
 		if w := call(h, "PUT", "/schemas/active", body); w.Code != http.StatusBadRequest {
 			t.Errorf("PUT %s: %d %s, want 400", body, w.Code, w.Body)
 		}
+	}
+}
+
+// importForm is the multipart body the import endpoint takes: options, then the file.
+func importForm(t *testing.T, options, csv string) (string, string) {
+	t.Helper()
+	var b strings.Builder
+	mw := multipart.NewWriter(&b)
+	if err := mw.WriteField("options", options); err != nil {
+		t.Fatal(err)
+	}
+	fw, err := mw.CreateFormFile("file", "rows.csv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.WriteString(fw, csv); err != nil {
+		t.Fatal(err)
+	}
+	if err := mw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return b.String(), mw.FormDataContentType()
+}
+
+func TestImportCSV(t *testing.T) {
+	h := newAPI(t)
+	uri := dbtest.SQLiteFile(t, "a.db")
+	if w := call(h, "POST", "/connect", `{"uri":"`+uri+`","name":"x"}`); w.Code != http.StatusOK {
+		t.Fatalf("connect: %d %s", w.Code, w.Body)
+	}
+	if w := call(h, "POST", "/query", `{"sql":"CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT NOT NULL)","confirmed":true}`); w.Code != http.StatusOK {
+		t.Fatalf("query: %d %s", w.Code, w.Body)
+	}
+	send := func(path, contentType, body string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("POST", path, strings.NewReader(body))
+		r.Header.Set("Content-Type", contentType)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+
+	w := send("/rows/t/import/preview", "text/csv", "V;id\na;1\nb;2\n")
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"delimiter":";"`) || !strings.Contains(w.Body.String(), `"columns":["v","id"]`) || !strings.Contains(w.Body.String(), `"rows":2`) {
+		t.Fatalf("preview: %d %s", w.Code, w.Body)
+	}
+	if w := send("/rows/t/import/preview", "text/csv", "v\n"+strings.Repeat("a", 64<<20)); w.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("a file over 64 MiB: %d, want 413", w.Code)
+	}
+	if w := send("/rows/t/import/preview", "text/csv", "a,b\n1,2,3\n"); w.Code != http.StatusBadRequest {
+		t.Fatalf("malformed preview: %d %s, want 400", w.Code, w.Body)
+	}
+
+	body, ct := importForm(t, `{"delimiter":";","columns":["v",""]}`, "V;id\na;1\nb;2\n")
+	if w := send("/rows/t/import", ct, body); w.Code != http.StatusCreated || strings.TrimSpace(w.Body.String()) != `{"imported":2}` {
+		t.Fatalf("import: %d %s", w.Code, w.Body)
+	}
+	body, ct = importForm(t, `{"columns":["v"]}`, "v\n"+strings.Repeat("a", 64<<20))
+	if w := send("/rows/t/import", ct, body); w.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("an import over 64 MiB: %d, want 413", w.Code)
+	}
+	body, ct = importForm(t, `{"columns":["ghost"]}`, "v\na\n")
+	if w := send("/rows/t/import", ct, body); w.Code != http.StatusBadRequest {
+		t.Fatalf("unknown column: %d %s, want 400", w.Code, w.Body)
+	}
+	if w := send("/rows/t/import", "text/csv", "v\na\n"); w.Code != http.StatusBadRequest {
+		t.Fatalf("not a form: %d %s, want 400", w.Code, w.Body)
+	}
+	if w := call(h, "GET", "/rows/t/count", ""); !strings.Contains(w.Body.String(), `"total":2`) {
+		t.Fatalf("rows: %s, want 2", w.Body)
 	}
 }
