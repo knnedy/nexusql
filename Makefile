@@ -1,4 +1,4 @@
-.PHONY: build go-build web-build run dev test test-integration e2e export-tools export-check mariadb-check vet web-check check clean
+.PHONY: build go-build web-build run dev test test-integration e2e export-tools export-check mariadb-check vet web-check check full-check full-go full-web full-e2e clean
 
 UI_DIST := internal/ui/dist
 
@@ -64,6 +64,22 @@ web-check:
 
 # Everything CI runs.
 check: vet test go-build web-check
+
+# Before a merge, push, tag or release. CI runs the MariaDB matrix; e2e runs alone,
+# since its browser tests time out when the containers and compiles share the CPU.
+full-check: build
+	$(MAKE) -j --output-sync=target full-go full-web
+	$(MAKE) full-e2e
+
+# The integration tag adds files, so this run is the unit tests too.
+full-go:
+	go vet ./... && go test -tags integration -count=1 ./...
+
+full-web:
+	cd web && pnpm typecheck && pnpm lint && pnpm test
+
+full-e2e:
+	cd web && pnpm e2e
 
 clean:
 	rm -rf web/out web/.next bin
