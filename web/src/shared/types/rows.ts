@@ -23,3 +23,17 @@ export interface UpdateRowRequest {
 export interface UpdateRowResponse {
   ok: boolean;
 }
+
+/** A new row: column to text; columns left out take their default. */
+export interface InsertRowRequest {
+  values: Record<string, string | null>;
+}
+
+export interface InsertRowResponse {
+  /** The new row's primary-key columns as the database stored them; empty without a key. */
+  key: Record<string, unknown>;
+}
+
+export interface DeleteRowsResponse {
+  deleted: number;
+}

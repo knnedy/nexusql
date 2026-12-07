@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { Field, Relation } from "@/shared/types/schema";
-import { editKey } from "../lib/row-key";
+import { editKey, keyId, type RowKey } from "../lib/row-key";
 import DataGrid, { type PendingEdit } from "./data-grid";
 
 function field(name: string, type: string, extra: Partial<Field> = {}): Field {
@@ -38,6 +38,8 @@ function renderGrid(
     readOnlyReason?: string | null;
     fields?: Field[];
     relations?: Relation[];
+    selection?: { ids: Set<string>; onChange: (ids: Set<string>, keys: RowKey[]) => void };
+    added?: Set<string>;
   } = {},
 ) {
   const cols = props.fields ?? fields;
@@ -61,6 +63,8 @@ function renderGrid(
       columnVisibility={{}}
       onColumnVisibilityChange={() => {}}
       readOnlyReason={props.readOnlyReason ?? null}
+      selection={props.selection}
+      added={props.added}
     />,
   );
   return { onCellEdit, user: userEvent.setup() };
@@ -250,5 +254,51 @@ describe("DataGrid keyboard", () => {
     await user.click(screen.getByText("Tom"));
     expect(cell(1, 1)).toHaveAttribute("tabindex", "0");
     expect(cell(0, 0)).toHaveAttribute("tabindex", "-1");
+  });
+});
+
+describe("DataGrid selection", () => {
+  it("picks rows by their key, one at a time or the whole page", async () => {
+    const onChange = vi.fn();
+    const { user } = renderGrid({ selection: { ids: new Set(), onChange } });
+    await user.click(screen.getByRole("checkbox", { name: "Select row id 2" }));
+    expect(onChange).toHaveBeenLastCalledWith(new Set([keyId({ id: "2" })]), [{ id: "2" }]);
+    await user.click(screen.getByRole("checkbox", { name: "Select every row on this page" }));
+    expect(onChange).toHaveBeenLastCalledWith(new Set([keyId({ id: "1" }), keyId({ id: "2" })]), [{ id: "1" }, { id: "2" }]);
+  });
+
+  it("marks picked rows and lets the header clear them", async () => {
+    const onChange = vi.fn();
+    const ids = new Set([keyId({ id: "1" }), keyId({ id: "2" })]);
+    const { user } = renderGrid({ selection: { ids, onChange } });
+    const header = screen.getByRole("checkbox", { name: "Select every row on this page" });
+    expect(header).toBeChecked();
+    expect(screen.getByText("Rex").closest("tr")).toHaveAttribute("aria-selected", "true");
+    await user.click(header);
+    expect(onChange).toHaveBeenLastCalledWith(new Set(), []);
+  });
+
+  it("picks the focused row with Space, keeping one Tab stop in the body", async () => {
+    const onChange = vi.fn();
+    const { user } = renderGrid({ selection: { ids: new Set(), onChange } });
+    expect(screen.getByRole("checkbox", { name: "Select row id 1" })).toHaveAttribute("tabindex", "-1");
+    screen.getByRole("gridcell", { name: "Tom" }).focus();
+    await user.keyboard(" ");
+    expect(onChange).toHaveBeenLastCalledWith(new Set([keyId({ id: "2" })]), [{ id: "2" }]);
+  });
+
+  it("shows a half-checked header when some rows are picked", () => {
+    renderGrid({ selection: { ids: new Set([keyId({ id: "1" })]), onChange: vi.fn() } });
+    expect(screen.getByRole("checkbox", { name: "Select every row on this page" })).toHaveProperty("indeterminate", true);
+  });
+
+  it("offers no picking where rows cannot be written", () => {
+    renderGrid({ selection: { ids: new Set(), onChange: vi.fn() }, readOnlyReason: "The connection is read-only." });
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+  });
+
+  it("offers no picking on a table without a primary key", () => {
+    renderGrid({ selection: { ids: new Set(), onChange: vi.fn() }, fields: fields.map((f) => ({ ...f, isPrimaryKey: false })) });
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   });
 });

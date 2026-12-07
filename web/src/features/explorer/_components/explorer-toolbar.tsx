@@ -1,6 +1,6 @@
 "use client";
 
-import { Columns3, Download, Loader2, RotateCw, Save, Search } from "lucide-react";
+import { Columns3, Download, Loader2, Plus, RotateCw, Save, Search, Trash2 } from "lucide-react";
 import type { EnumType, Field } from "@/shared/types/schema";
 import { Button, IconButton } from "@/shared/ui/button";
 import { FilterChip } from "@/shared/ui/chip";
@@ -29,6 +29,12 @@ interface ExplorerToolbarProps {
   isSaving: boolean;
   onSaveChanges: () => void;
   onDiscardChanges: () => void;
+  /** Opens the new-row form; absent where rows cannot be added. */
+  onAddRow?: () => void;
+  /** Rows picked for deleting. */
+  selectedCount: number;
+  onClearSelection: () => void;
+  onDeleteSelected: () => void;
 }
 
 /** Search, filters and columns on the left; counts, export and saving on the right. */
@@ -62,7 +68,22 @@ export default function ExplorerToolbar(p: ExplorerToolbarProps) {
 
       <div className="flex-1" />
 
-      {p.pendingEditsCount > 0 ? (
+      {p.selectedCount > 0 && (
+        <>
+          <span role="status" className="inline-flex h-7 items-center gap-1.75 rounded-full bg-accent-tint px-2.5 text-label font-medium text-accent tabular-nums">
+            <span aria-hidden className="size-1.5 rounded-full bg-accent-fill" />
+            {p.selectedCount} selected
+          </span>
+          <Button size="sm" variant="ghost" onClick={p.onClearSelection}>
+            Clear
+          </Button>
+          <Button size="sm" variant="danger" onClick={p.onDeleteSelected}>
+            <Trash2 aria-hidden />
+            Delete {p.selectedCount === 1 ? "1 row" : `${p.selectedCount} rows`}
+          </Button>
+        </>
+      )}
+      {p.selectedCount > 0 && p.pendingEditsCount === 0 ? null : p.pendingEditsCount > 0 ? (
         <>
           <span role="status" className="inline-flex h-7 items-center gap-1.75 rounded-full bg-accent-tint px-2.5 text-label font-medium text-accent tabular-nums">
             <span aria-hidden className="size-1.5 rounded-full bg-accent-fill" />
@@ -82,6 +103,12 @@ export default function ExplorerToolbar(p: ExplorerToolbarProps) {
           <span className="text-label text-fg-subtle tabular-nums">
             {p.total === undefined ? "Counting…" : `${p.total.toLocaleString()} ${narrowed ? "matching " : ""}${p.total === 1 ? "row" : "rows"}`}
           </span>
+          {p.onAddRow && (
+            <Button size="sm" onClick={p.onAddRow}>
+              <Plus aria-hidden />
+              Add row
+            </Button>
+          )}
           <Menu.Root>
             <Menu.Trigger render={<Button size="sm" variant="ghost" />}>
               <Columns3 aria-hidden />

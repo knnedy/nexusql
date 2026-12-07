@@ -3,7 +3,7 @@
 [![Latest release](https://img.shields.io/github/v/release/knnedy/nexusql?label=release)](https://github.com/knnedy/nexusql/releases/latest)
 [![CI](https://github.com/knnedy/nexusql/actions/workflows/ci.yaml/badge.svg)](https://github.com/knnedy/nexusql/actions/workflows/ci.yaml)
 
-A local-first SQL data studio: see how your tables relate, browse and edit rows, run SQL, seed fake data and export the schema. Supports Postgres, MySQL, MariaDB and SQLite. No installation required: download and run a single binary.
+A local-first SQL data studio: see how your tables relate, browse, add, edit and delete rows, run SQL, seed fake data and export the schema. Supports Postgres, MySQL, MariaDB and SQLite. No installation required: download and run a single binary.
 
 ![The Diagram view of a bookshop database, with the books table selected and its details open](docs/assets/preview-canvas.png)
 _Diagram: tables grouped around the ones they link to, with the selected table's relationships, columns and checks._
@@ -134,12 +134,12 @@ Known limits:
 
 One workspace per database: the tables down the left, four views across the top, and the SQL console docked underneath. The view and the selected table live in the URL, so a reload or the Back button comes back to the same place.
 
-| View          | Contents                                                                                       |
-| ------------- | ---------------------------------------------------------------------------------------------- |
-| **Diagram**   | Tables grouped by what they link to · details card · auto-layout · PNG export                  |
-| **Data**      | Rows with sort, search, filters and paging · inline editing · key-following · CSV export        |
-| **Structure** | Every table at a glance, then one table's columns, keys, checks, delete rules and `CREATE` SQL |
-| **Export**    | DDL, Prisma, Drizzle, Kysely, TypeORM, GORM, SQLAlchemy, DBML, Mermaid and diagram images      |
+| View          | Contents                                                                                                            |
+| ------------- | ------------------------------------------------------------------------------------------------------------------- |
+| **Diagram**   | Tables grouped by what they link to · details card · auto-layout · PNG export                                       |
+| **Data**      | Rows with sort, search, filters and paging · inline editing · adding and deleting rows · key-following · CSV export |
+| **Structure** | Every table at a glance, then one table's columns, keys, checks, delete rules and `CREATE` SQL                      |
+| **Export**    | DDL, Prisma, Drizzle, Kysely, TypeORM, GORM, SQLAlchemy, DBML, Mermaid and diagram images                           |
 
 | Shortcut | Does                     |
 | -------- | ------------------------ |

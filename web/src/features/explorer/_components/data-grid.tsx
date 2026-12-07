@@ -19,7 +19,7 @@ import { cx } from "@/shared/lib/cx";
 import { EmptyState } from "@/shared/ui/empty-state";
 import { Skeleton } from "@/shared/ui/surface";
 import { normalizeFieldType } from "@/shared/lib/utils";
-import { editKey as cellKey, rowKey, type RowKey } from "../lib/row-key";
+import { editKey as cellKey, keyId, rowKey, type RowKey } from "../lib/row-key";
 import { cellText, isUnchanged } from "../lib/cell";
 import { columnWidths } from "../lib/column-width";
 
@@ -60,7 +60,13 @@ interface DataGridProps {
   onColumnVisibilityChange: (visibility: Record<string, boolean>) => void;
   /** Why rows cannot be edited (e.g. a read-only connection); null when they can. */
   readOnlyReason: string | null;
+  /** Rows picked for deleting, by keyId; absent where rows cannot be deleted. */
+  selection?: { ids: Set<string>; onChange: (ids: Set<string>, keys: RowKey[]) => void };
+  /** Rows just added, by keyId, shown highlighted. */
+  added?: Set<string>;
 }
+
+const SELECT_WIDTH = 40;
 
 // sizing must be registered before resizing, which builds on it
 const MIN_WIDTH = 80; // px; narrower and the header loses its name
@@ -310,6 +316,8 @@ export default function DataGrid({
   columnVisibility,
   onColumnVisibilityChange,
   readOnlyReason,
+  selection,
+  added,
 }: DataGridProps) {
   "use no memo";
 
@@ -361,6 +369,22 @@ export default function DataGrid({
     (hasPrimaryKey
       ? null
       : "This table has no primary key, so its rows cannot be edited.");
+
+  const picking = selection && !lockedReason ? selection : null;
+  const keyed = rows.map((row) => rowKey(fields, row));
+  const pageIds = keyed.flatMap((k) => (k ? [keyId(k)] : []));
+  const allPicked = !!picking && pageIds.length > 0 && pageIds.every((id) => picking.ids.has(id));
+  const somePicked = !!picking && !allPicked && pageIds.some((id) => picking.ids.has(id));
+  function pick(changes: [RowKey, boolean][]) {
+    if (!picking) return;
+    const ids = new Set(picking.ids);
+    for (const [k, on] of changes) {
+      if (on) ids.add(keyId(k));
+      else ids.delete(keyId(k));
+    }
+    // Keys come from the rows shown; a selection never outlives its page.
+    picking.onChange(ids, keyed.filter((k): k is RowKey => !!k && ids.has(keyId(k))));
+  }
 
   const tableColumns = useMemo<GridColumn[]>(
     () =>
@@ -534,6 +558,11 @@ export default function DataGrid({
     if (moves[e.key]) {
       e.preventDefault();
       moveTo(...moves[e.key]);
+    } else if (e.key === " " && picking && keyed[row]) {
+      // Space picks the row, so the checkboxes can stay out of the Tab order.
+      e.preventDefault();
+      const key = keyed[row];
+      pick([[key, !picking.ids.has(keyId(key))]]);
     } else if (e.key === "Enter" || e.key === "F2") {
       const field = fieldMap.get(activeColumn);
       if (!field || lockedReason || !editable(field)) return;
@@ -594,8 +623,9 @@ export default function DataGrid({
           aria-readonly={lockedReason ? true : undefined}
           onKeyDown={onGridKeyDown}
           className="table-fixed border-separate border-spacing-0 text-body"
-          style={{ width: table.getTotalSize() }}>
+          style={{ width: table.getTotalSize() + (picking ? SELECT_WIDTH : 0) }}>
           <colgroup>
+            {picking && <col style={{ width: SELECT_WIDTH }} />}
             {table.getVisibleLeafColumns().map((col) => (
               <col key={col.id} style={{ width: col.getSize() }} />
             ))}
@@ -603,6 +633,22 @@ export default function DataGrid({
           <thead className="sticky top-0 z-10 bg-panel">
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
+                {picking && (
+                  <th className="border-b border-line-strong p-0">
+                    <label className="flex h-full min-h-8.5 cursor-pointer items-center pl-3.5">
+                    <input
+                      type="checkbox"
+                      aria-label="Select every row on this page"
+                      checked={allPicked}
+                      ref={(el) => {
+                        if (el) el.indeterminate = somePicked;
+                      }}
+                      onChange={(e) => pick(keyed.flatMap((k) => (k ? [[k, e.target.checked] as [RowKey, boolean]] : [])))}
+                      className="size-3.75 cursor-pointer accent-accent-fill pointer-coarse:size-5"
+                    />
+                    </label>
+                  </th>
+                )}
                 {headerGroup.headers.map((header) => (
                   <th
                     key={header.id}
@@ -638,8 +684,31 @@ export default function DataGrid({
             ))}
           </thead>
           <tbody>
-            {table.getRowModel().rows.map((row, r) => (
-              <tr key={row.id} className="hover:bg-hover">
+            {table.getRowModel().rows.map((row, r) => {
+              const key = keyed[r];
+              const id = key ? keyId(key) : null;
+              const picked = !!id && !!picking?.ids.has(id);
+              return (
+              <tr
+                key={row.id}
+                aria-selected={picking ? picked : undefined}
+                className={cx(picked ? "bg-accent-tint" : id && added?.has(id) ? "bg-relation-tint" : "hover:bg-hover")}>
+                {picking && (
+                  <td className="h-8.5 border-b border-line p-0">
+                    {key && (
+                      <label className="flex h-full min-h-8.5 cursor-pointer items-center pl-3.5">
+                      <input
+                        type="checkbox"
+                        aria-label={`Select row ${Object.entries(key).map(([c, v]) => `${c} ${v}`).join(", ")}`}
+                        checked={picked}
+                        tabIndex={-1}
+                        onChange={(e) => pick([[key, e.target.checked]])}
+                        className="size-3.75 cursor-pointer accent-accent-fill pointer-coarse:size-5"
+                      />
+                      </label>
+                    )}
+                  </td>
+                )}
                 {row.getVisibleCells().map((cell, c) => (
                   <td
                     key={cell.id}
@@ -652,7 +721,8 @@ export default function DataGrid({
                   </td>
                 ))}
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
       </ActiveCell>

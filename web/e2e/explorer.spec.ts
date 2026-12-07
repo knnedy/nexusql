@@ -181,7 +181,7 @@ test("edits a cell from the keyboard alone", async ({ page }) => {
   await connectSqlite(page, SETUP);
   await openPets(page);
   const grid = page.getByRole("grid", { name: "Rows of pets" });
-  await grid.getByRole("gridcell").first().focus();
+  await grid.getByRole("gridcell", { name: "1", exact: true }).focus();
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");

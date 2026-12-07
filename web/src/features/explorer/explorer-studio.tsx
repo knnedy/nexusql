@@ -23,7 +23,11 @@ import DataGrid, {
   type PendingEdit,
   type CellEditPayload,
 } from "@/features/explorer/_components/data-grid";
-import { editKey } from "@/features/explorer/lib/row-key";
+import { asRowKey, editKey, keyId, type RowKey } from "@/features/explorer/lib/row-key";
+import { NewRowPanel } from "@/features/explorer/_components/new-row-panel";
+import { DeleteRowsDialog } from "@/features/explorer/_components/delete-rows-dialog";
+import { api } from "@/shared/api/client";
+import { useToast } from "@/shared/ui/toast";
 import { isUnchanged } from "@/features/explorer/lib/cell";
 import {
   parseFilters,
@@ -109,6 +113,13 @@ function ExplorerInner() {
     new Map(),
   );
   const [isSaving, setIsSaving] = useState(false);
+  // Picked rows belong to the page they were picked on; a new page, sort or filter drops them.
+  const [picked, setPicked] = useState<{ scope: string; ids: Set<string>; keys: RowKey[] }>({ scope: "", ids: new Set(), keys: [] });
+  const [deleting, setDeleting] = useState<RowKey[]>([]);
+  const [addingTo, setAddingTo] = useState<string | null>(null);
+  // Rows added here, shown on top of the page until the table changes.
+  const [added, setAdded] = useState<{ table: string; rows: Record<string, unknown>[] }>({ table: "", rows: [] });
+  const toast = useToast();
 
   const debouncedSearch = useDebouncedValue(searchValue, 300);
 
@@ -163,6 +174,46 @@ function ExplorerInner() {
   const updateRow = useUpdateRow(selectedTable ?? "");
   const { readOnly } = useReadOnly();
   const failedCount = [...pendingEdits.values()].filter((e) => e.error).length;
+  const lockedReason = readOnlyReason(selectedView, readOnly);
+  const canWrite = !!selectedTable && !selectedView && !lockedReason;
+  const pickScope = [selectedTable, page, pageSize, sortCol, sortDir, debouncedSearch, filtersKey].join("|");
+  const selection = picked.scope === pickScope ? picked : { scope: pickScope, ids: new Set<string>(), keys: [] };
+  const addedHere = added.table === selectedTable ? added.rows : [];
+  const pageRows = rowsData?.rows ?? [];
+  const addedIds = new Set(addedHere.map((r) => keyIdOf(r)));
+  // Added rows stay pinned on top, wherever the sort would put them.
+  const shownRows = [...addedHere, ...pageRows.filter((r) => !addedIds.has(keyIdOf(r)))];
+
+  function keyIdOf(row: Record<string, unknown>) {
+    const pk = selectedTableFields.filter((f) => f.isPrimaryKey);
+    return pk.length ? keyId(Object.fromEntries(pk.map((f) => [f.name, String(row[f.name] ?? "")]))) : "";
+  }
+
+  async function handleAdded(key: Record<string, unknown>) {
+    if (!selectedTable) return;
+    setAddingTo(null);
+    const rowKeyText = asRowKey(key);
+    const named = Object.entries(rowKeyText).map(([c, v]) => `${c} ${v}`).join(" · ");
+    toast({ title: named ? `Added a row to ${selectedTable} · ${named}` : `Added a row to ${selectedTable}`, tone: "success" });
+    if (named) {
+      // Read it back by its key, so it shows whatever page the sort puts it on.
+      const filters = serializeFilters(Object.entries(rowKeyText).map(([column, v]) => ({ column, op: "eq" as const, values: [v] })));
+      const res = await api.rows(selectedTable, 1, 1, "", "asc", "", filters).catch(() => null);
+      const row = res?.rows[0];
+      if (row) setAdded((a) => ({ table: selectedTable, rows: [row, ...(a.table === selectedTable ? a.rows : [])] }));
+    }
+    await qc.invalidateQueries({ queryKey: queryKeys.rows() });
+  }
+
+  async function handleDeleted(count: number) {
+    if (!selectedTable) return;
+    const gone = new Set(deleting.map((k) => keyId(k)));
+    setDeleting([]);
+    setPicked({ scope: pickScope, ids: new Set(), keys: [] });
+    setAdded((a) => ({ ...a, rows: a.rows.filter((r) => !gone.has(keyIdOf(r))) }));
+    toast({ title: `Deleted ${count === 1 ? "1 row" : `${count} rows`} from ${selectedTable}`, tone: "success" });
+    await qc.invalidateQueries({ queryKey: queryKeys.rows() });
+  }
 
   function handleSort(col: string) {
     if (sortCol !== col) {
@@ -312,7 +363,12 @@ function ExplorerInner() {
         isSaving={isSaving}
         onSaveChanges={handleSaveChanges}
         onDiscardChanges={handleDiscardChanges}
+        onAddRow={canWrite && !notRefreshed ? () => setAddingTo(selectedTable) : undefined}
+        selectedCount={selection.keys.length}
+        onClearSelection={() => setPicked({ scope: pickScope, ids: new Set(), keys: [] })}
+        onDeleteSelected={() => setDeleting(selection.keys)}
       />
+      <div className="relative flex min-h-0 flex-1 flex-col">
       {notRefreshed ? (
         <NotRefreshed view={selectedTable ?? ""} />
       ) : (
@@ -322,7 +378,7 @@ function ExplorerInner() {
           fields={selectedTableFields}
           enums={schema?.enums ?? []}
           relations={schema?.relations ?? []}
-          rows={rowsData?.rows ?? []}
+          rows={shownRows}
           isLoading={isLoading}
           isError={isError}
           errorMessage={tableRowsResult.error?.message}
@@ -335,9 +391,29 @@ function ExplorerInner() {
           onNavigateFk={handleNavigateFk}
           columnVisibility={columnVisibility}
           onColumnVisibilityChange={setColumnVisibility}
-          readOnlyReason={readOnlyReason(selectedView, readOnly)}
+          readOnlyReason={lockedReason}
+          selection={canWrite ? { ids: selection.ids, onChange: (ids, keys) => setPicked({ scope: pickScope, ids, keys }) } : undefined}
+          added={addedIds}
         />
       )}
+      {addingTo === selectedTable && selectedTable && (
+        <NewRowPanel
+          table={selectedTable}
+          fields={selectedTableFields}
+          enums={schema?.enums ?? []}
+          relations={schema?.relations ?? []}
+          onClose={() => setAddingTo(null)}
+          onAdded={handleAdded}
+        />
+      )}
+      </div>
+      <DeleteRowsDialog
+        table={selectedTable ?? ""}
+        keys={deleting}
+        relations={schema?.relations ?? []}
+        onClose={() => setDeleting([])}
+        onDeleted={handleDeleted}
+      />
       <Pagination
         page={page}
         pageSize={pageSize}

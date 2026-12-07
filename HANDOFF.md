@@ -1677,4 +1677,14 @@ ADD & DELETE ROWS (feat/add-delete-rows, 2026-12-07; user picked it over CSV imp
  insert round trip. studio.InsertRow/DeleteRows: read-only, views, unknown + generated columns,
  full keys (rowKey), MaxDeleteRows 500. API POST /rows/{t} -> 201 {key}; POST /rows/{t}/delete
  {keys} -> {deleted}. Mutation-checked. NOTE: an SQLite mutant that deletes outside the tx
- deadlocks (one connection): run provider mutants with go test -timeout. Next: UI comp.
+ deadlocks (one connection): run provider mutants with go test -timeout.
+ Step 2 UI (comp .impeccable/mocks/rows-add-delete.html, approved "ok good continue"): toolbar
+ "Add row" opens NewRowPanel (sheet under the toolbar, bottom sheet on phones): a field per column
+ saying what empty means (Automatic/Default/Computed/NULL), range hints, FK targets, enum/boolean
+ Selects; a refusal naming a column marks + focuses it (SQLite names none). The new row is read back
+ by its key and pinned on top, highlighted, until the table changes. Grid checkbox column (only
+ writable tables with a PK; Space picks the focused row, checkboxes stay out of Tab order); the
+ selection is scoped to page/sort/search/filters. DeleteRowsDialog lists key chips and each linking
+ table's delete rule (deleted/cleared/defaulted/stops). GOTCHA: sibling components with the same
+ key={table} left the panel's DOM orphaned (stuck on "Adding…"); DataView already remounts per table.
+ e2e/rows.spec.ts. Next: user review, then merge when asked.

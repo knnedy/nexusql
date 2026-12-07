@@ -16,6 +16,9 @@ import {
   ReadOnlyState,
 } from "@/shared/types/query";
 import {
+  DeleteRowsResponse,
+  InsertRowRequest,
+  InsertRowResponse,
   RowsResponse,
   UpdateRowRequest,
   UpdateRowResponse,
@@ -173,6 +176,15 @@ export const api = {
     );
   },
 
+
+  insertRow(tableName: string, body: InsertRowRequest): Promise<InsertRowResponse> {
+    return request<InsertRowResponse>(`/api/rows/${encodeURIComponent(tableName)}`, { method: "POST", body: JSON.stringify(body) });
+  },
+
+  /** Deletes every row named by its full key, or none when one is already gone. */
+  deleteRows(tableName: string, keys: Record<string, string>[]): Promise<DeleteRowsResponse> {
+    return request<DeleteRowsResponse>(`/api/rows/${encodeURIComponent(tableName)}/delete`, { method: "POST", body: JSON.stringify({ keys }) });
+  },
 
   updateRow(
     tableName: string,

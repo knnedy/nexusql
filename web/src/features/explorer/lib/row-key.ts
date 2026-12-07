@@ -14,3 +14,13 @@ export function rowKey(fields: Field[], row: Record<string, unknown>): RowKey | 
 export function editKey(key: RowKey, column: string): string {
   return JSON.stringify([Object.entries(key), column]);
 }
+
+/** One row's identity as a string, for sets of rows. */
+export function keyId(key: RowKey): string {
+  return JSON.stringify(Object.entries(key));
+}
+
+/** A key as the server sent it (numbers and all), in the text form rows are keyed by. */
+export function asRowKey(key: Record<string, unknown>): RowKey {
+  return Object.fromEntries(Object.entries(key).map(([col, v]) => [col, String(v)]));
+}
