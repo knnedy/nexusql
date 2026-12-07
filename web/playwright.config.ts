@@ -22,7 +22,7 @@ export default defineConfig({
   use: {
     baseURL: `http://127.0.0.1:${port}`,
     extraHTTPHeaders: { Authorization: `Bearer ${token}` },
-    trace: "retain-on-failure",
+    trace: "on-first-retry", // CI retries once, so a failure there still has a trace
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {

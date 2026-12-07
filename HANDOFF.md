@@ -1771,5 +1771,6 @@ SCHEMA EDITING (feat/schema-editing, 2026-12-07; user picked it next). Comp .imp
  e2e covers create, rename+add, delete column, delete table, read-only. Next: ask before merging.
  View tabs bar: overflow-y-hidden (tabs' -mb-px underline made it scroll 1px vertically).
  GATES (user, 2026-12-07): only checks touched by a change per commit; `make full-check` once before
- merge/push/tag/release (build, then Go integration || web unit, then e2e alone; ~7 min). MariaDB is
+ merge/push/tag/release (build, then Go integration || web unit, then e2e alone; ~5 min; e2e 2 min since
+ the helper connects through the API and traces only on retry). MariaDB is
  CI's matrix; tag/release waits for CI green. Parallel e2e with containers fails on 4 cores (tried).
