@@ -1763,4 +1763,9 @@ SCHEMA EDITING (feat/schema-editing, 2026-12-07; user picked it next). Comp .imp
  rename onto a column still there, swaps too, is refused; BEGIN/COMMIT around 2+ on atomic dialects,
  a failed session rolls back; refusals say "nothing was changed" or "k of n changes ran"), DropTable;
  AddColumn removed (client addColumn posts {adds:[spec]} to /changes until the form lands). API GET
- /schema/tables/{t}/editing, POST .../changes[/preview], .../drop[/preview]. Next: the form.
+ /schema/tables/{t}/editing, POST .../changes[/preview], .../drop[/preview].
+ Step 2 UI: EditTableDialog (existing rows: name field, facts as text, trash/undo/locked-with-reason
+ on press; "was X"/"deleted" tags in the Key cell, facts line on phone; new rows = NewColumnRow shared
+ with New table), notes (row loss, dialect drop limits, add limits, non-atomic), DropTableDialog
+ (typed name when rows > 0, pointing tables listed + Delete off). AddColumnDialog + api.addColumn gone.
+ e2e covers create, rename+add, delete column, delete table, read-only. Next: ask before merging.

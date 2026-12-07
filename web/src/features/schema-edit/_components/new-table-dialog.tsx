@@ -1,23 +1,20 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
-import { AlertTriangle, Loader2, Plus, Trash2, X } from "lucide-react";
+import { AlertTriangle, Loader2, Plus, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { api } from "@/shared/api/client";
 import { cx } from "@/shared/lib/cx";
 import type { TableSpec } from "@/shared/types/editing";
 import { PROVIDERS, type DatabaseProvider } from "@/shared/types/provider";
 import type { Table, View } from "@/shared/types/schema";
-import { Button, IconButton } from "@/shared/ui/button";
+import { Button } from "@/shared/ui/button";
 import { Dialog } from "@/shared/ui/dialog";
 import { Input } from "@/shared/ui/input";
 import { SqlCode } from "@/shared/ui/sql-code";
 import { useDdlPreview, useEditing } from "../hooks/use-editing";
 import { blankColumn, idColumn, keyTargets, summary, toSpec, type ColumnDraft } from "../lib/columns";
-import { DefaultControl, KeyMenu, TypeSelect } from "./column-controls";
-
-// name, type, required, default, key, remove; one card per column on phones
-const ROW = "grid grid-cols-[minmax(0,1.15fr)_minmax(0,1.3fr)_5.5rem_minmax(0,0.9fr)_minmax(0,1.65fr)_1.75rem] items-center gap-2 max-sm:grid-cols-[minmax(0,1fr)_1.75rem] max-sm:gap-1.5";
+import { COLUMN_ROW, NewColumnRow } from "./column-controls";
 
 interface NewTableDialogProps {
   open: boolean;
@@ -122,7 +119,7 @@ function Form({ onClose, onCreated, tables, views = [], provider }: NewTableDial
 
         {info ? (
           <div ref={list} role="group" aria-label="Columns" className="mt-4 rounded-panel border border-line">
-            <div className={cx(ROW, "h-8 border-b border-line px-3 text-label font-medium text-fg-muted max-sm:hidden")} aria-hidden>
+            <div className={cx(COLUMN_ROW, "h-8 border-b border-line px-3 text-label font-medium text-fg-muted max-sm:hidden")} aria-hidden>
               <span>Column</span>
               <span>Type</span>
               <span>Null</span>
@@ -131,45 +128,15 @@ function Form({ onClose, onCreated, tables, views = [], provider }: NewTableDial
               <span />
             </div>
             {cols.map((c, i) => (
-              <div key={c.id} data-row className={cx(ROW, "border-b border-line px-3 py-2 max-sm:m-2 max-sm:rounded-panel max-sm:border max-sm:p-2.5")}>
-                <Input
-                  aria-label={`Name of column ${i + 1}`}
-                  autoComplete="off"
-                  spellCheck={false}
-                  value={c.name}
-                  placeholder="column_name"
-                  onChange={(e) => edit(c.id, { ...c, name: e.target.value })}
-                  className="font-mono"
-                  wrapperClassName="w-full"
-                />
-                <div className="max-sm:col-span-2 max-sm:row-start-2">
-                  <TypeSelect col={c} info={info} onChange={(n) => edit(c.id, n)} />
-                </div>
-                <label className="flex cursor-pointer items-center gap-1.5 text-label text-fg-muted max-sm:row-start-4">
-                  <input
-                    type="checkbox"
-                    checked={c.required}
-                    disabled={c.key === "primary"}
-                    onChange={(e) => edit(c.id, { ...c, required: e.target.checked })}
-                    className="size-3.75 cursor-pointer accent-accent-fill disabled:cursor-default pointer-coarse:size-5"
-                  />
-                  Required
-                </label>
-                <div className="max-sm:col-span-2 max-sm:row-start-3">
-                  <DefaultControl col={c} onChange={(n) => edit(c.id, n)} />
-                </div>
-                <div className="max-sm:col-span-2 max-sm:row-start-5">
-                  <KeyMenu col={c} targets={targets} onChange={(n) => edit(c.id, n)} />
-                </div>
-                <IconButton
-                  label={`Remove column ${c.name.trim() || i + 1}`}
-                  size="sm"
-                  disabled={cols.length === 1}
-                  onClick={() => setCols((cs) => cs.filter((x) => x.id !== c.id))}
-                  className="max-sm:col-start-2 max-sm:row-start-1">
-                  <Trash2 aria-hidden />
-                </IconButton>
-              </div>
+              <NewColumnRow
+                key={c.id}
+                col={c}
+                label={`column ${i + 1}`}
+                info={info}
+                targets={targets}
+                onChange={(n) => edit(c.id, n)}
+                onRemove={cols.length === 1 ? undefined : () => setCols((cs) => cs.filter((x) => x.id !== c.id))}
+              />
             ))}
             <Button variant="ghost" size="sm" onClick={addColumn} className="m-1.5">
               <Plus aria-hidden />

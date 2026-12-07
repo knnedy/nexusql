@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Table } from "@/shared/types/schema";
-import { addColumnNote, blankColumn, idColumn, keyTargets, summary, toSpec, withKey, withKind, withReference } from "./columns";
+import { addColumnNote, blankColumn, changeCount, changeSpec, dropNote, existingRows, idColumn, keyTargets, summary, toSpec, withKey, withKind, withReference } from "./columns";
 
 const field = (name: string, nativeType: string, isPrimaryKey = false) => ({ name, nativeType, isPrimaryKey }) as Table["fields"][number];
 const tables = [
@@ -76,5 +76,43 @@ describe("addColumnNote", () => {
       "SQLite can't add a unique column, a required column without a default, a column whose default is the current time or a reference with a default to a table that exists.",
     );
     expect(addColumnNote(blankColumn(), { ...rules, requiredNeedsDefault: true }, "books", 0)).toBe("This database can't add a required column without a default to a table that exists.");
+  });
+});
+
+describe("changes to a table", () => {
+  const books = tables[0];
+  it("starts from the table's columns, unchanged", () => {
+    const rows = existingRows(books);
+    expect(rows).toEqual([
+      { name: "id", draft: "id", deleted: false },
+      { name: "isbn", draft: "isbn", deleted: false },
+    ]);
+    expect(changeSpec(rows, [])).toEqual({ renames: [], drops: [], adds: [] });
+    expect(changeCount(changeSpec(rows, []))).toBe(0);
+  });
+
+  it("collects renames (trimmed, only real ones), deletes and adds", () => {
+    const rows = [
+      { name: "id", draft: " id ", deleted: false },
+      { name: "isbn", draft: "code ", deleted: false },
+      { name: "title", draft: "heading", deleted: true },
+      { name: "pages", draft: "pages", deleted: true },
+    ];
+    const spec = changeSpec(rows, [{ ...blankColumn(), name: " in_print ", kind: "boolean" }]);
+    expect(spec.renames).toEqual([{ from: "isbn", to: "code" }]);
+    expect(spec.drops).toEqual(["title", "pages"]);
+    expect(spec.adds.map((a) => a.name)).toEqual(["in_print"]);
+    expect(changeCount(spec)).toBe(4);
+  });
+
+  it("says up front what this database won't delete", () => {
+    const none = { unique: false, indexed: false, ownReference: false, checked: false };
+    expect(dropNote(none)).toBeNull();
+    expect(dropNote({ unique: true, indexed: true, ownReference: true, checked: true }, "SQLite")).toBe(
+      "SQLite can't delete a column that is unique, indexed, references another table or is used by a CHECK constraint.",
+    );
+    expect(dropNote({ ...none, ownReference: true, checked: true }, "MySQL")).toBe("MySQL can't delete a column that references another table or is used by a CHECK constraint.");
+    expect(dropNote({ ...none, indexed: true })).toBe("This database can't delete a column that is indexed.");
+    expect(dropNote({ ...none, unique: true, indexed: true })).toBe("This database can't delete a column that is unique or indexed.");
   });
 });

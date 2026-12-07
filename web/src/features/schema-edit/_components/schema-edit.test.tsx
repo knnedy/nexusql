@@ -7,7 +7,6 @@ import type { EditingInfo, TableSpec } from "@/shared/types/editing";
 import type { Table } from "@/shared/types/schema";
 import { TooltipProvider } from "@/shared/ui/tooltip";
 import { openProject, withClient } from "@/test/connection-cache";
-import { AddColumnDialog } from "./add-column-dialog";
 import { NewTableDialog } from "./new-table-dialog";
 
 const info: EditingInfo = {
@@ -18,6 +17,8 @@ const info: EditingInfo = {
     { kind: "json", type: "jsonb" }, { kind: "uuid", type: "uuid" },
   ],
   add: { unique: true, referenceDefault: true, timeDefault: true, requiredNeedsDefault: false },
+  drop: { unique: false, indexed: false, ownReference: false, checked: false },
+  atomic: true,
 };
 const books = {
   name: "books", schema: "public", primaryKey: ["id"],
@@ -113,46 +114,4 @@ it("an auto number is the key and takes no typed default; changing its key makes
   await userEvent.click(await screen.findByRole("menuitem", { name: "none" }));
   expect(within(dialog).getByRole("combobox", { name: "Type of id" })).toHaveTextContent("Integer");
   expect(within(dialog).getByRole("button", { name: "Remove column id" })).toBeDisabled();
-});
-
-it("adds a column, saying first what the rows need and what this database can't add", async () => {
-  const add = vi.spyOn(api, "addColumn").mockResolvedValue({ sql: 'ALTER TABLE "books" ADD COLUMN "in_print" boolean' });
-  const added = vi.fn();
-  wrap(<AddColumnDialog table={books} tables={[books]} rows={40} provider="postgres" onClose={() => {}} onAdded={added} />);
-  const dialog = await screen.findByRole("dialog", { name: /Add a column to books/ });
-  expect(dialog).toHaveTextContent("books has 40 rows");
-  await userEvent.type(await within(dialog).findByLabelText("Name"), "Title");
-  expect(within(dialog).getByText(/already has a column named/)).toBeInTheDocument();
-  await new Promise((r) => setTimeout(r, 400));
-  expect(add).not.toHaveBeenCalled();
-  expect(within(dialog).getByRole("button", { name: "Add column" })).toBeDisabled();
-  await userEvent.clear(within(dialog).getByLabelText("Name"));
-  await userEvent.type(within(dialog).getByLabelText("Name"), "in_print");
-  await userEvent.click(within(dialog).getByRole("checkbox", { name: "Required" }));
-  expect(within(dialog).getByText(/a required column needs a default to fill them/)).toBeInTheDocument();
-  await userEvent.click(within(dialog).getByRole("combobox", { name: "Type of in_print" }));
-  expect(await screen.findByRole("option", { name: /Integer/ })).toBeInTheDocument();
-  expect(screen.queryByRole("option", { name: /Auto number/ })).not.toBeInTheDocument();
-  await userEvent.click(await screen.findByRole("option", { name: /True \/ false/ }));
-  await userEvent.click(within(dialog).getByRole("combobox", { name: "Default of in_print" }));
-  await userEvent.click(await screen.findByRole("option", { name: "true" }));
-  expect(within(dialog).queryByText(/needs a default to fill them/)).not.toBeInTheDocument();
-
-  const button = within(dialog).getByRole("button", { name: "Add column" });
-  await waitFor(() => expect(button).toBeEnabled());
-  await userEvent.click(button);
-  expect(add).toHaveBeenLastCalledWith("books", { name: "in_print", kind: "boolean", required: true, default: { kind: "value", value: "true" }, key: "" });
-  await waitFor(() => expect(added).toHaveBeenCalledWith("books", "in_print"));
-});
-
-it("names the add-column limits of SQLite and offers no primary key", async () => {
-  vi.spyOn(api, "editing").mockResolvedValue({ ...info, add: { unique: false, referenceDefault: false, timeDefault: false, requiredNeedsDefault: true } });
-  vi.spyOn(api, "addColumn").mockResolvedValue({ sql: "ALTER TABLE ..." });
-  wrap(<AddColumnDialog table={books} tables={[books]} rows={0} provider="sqlite" onClose={() => {}} onAdded={() => {}} />);
-  const dialog = await screen.findByRole("dialog", { name: /Add a column to books/ });
-  expect(await within(dialog).findByText(/^SQLite can't add a unique column/)).toBeInTheDocument();
-  expect(dialog).not.toHaveTextContent(/has 0 rows/);
-  await userEvent.click(within(dialog).getByRole("button", { name: /^Key of/ }));
-  expect(await screen.findByRole("menuitem", { name: /Unique/ })).toHaveAttribute("aria-disabled", "true");
-  expect(screen.queryByRole("menuitem", { name: "Primary key" })).not.toBeInTheDocument();
 });

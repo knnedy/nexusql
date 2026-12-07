@@ -29,7 +29,7 @@ import {
 import { SchemaResponse, RowCounts, type SchemaList } from "@/shared/types/schema";
 import type { SeedRequest, SeedResponse, SeedSample } from "@/shared/types/seed";
 import type { SavedQuery } from "@/shared/types/queries";
-import type { ColumnSpec, EditingInfo, TableSpec } from "@/shared/types/editing";
+import type { ChangeSpec, EditingInfo, TableEditing, TableSpec } from "@/shared/types/editing";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
 
@@ -200,10 +200,20 @@ export const api = {
     return request<{ sql: string }>(`/api/schema/tables${preview ? "/preview" : ""}`, { method: "POST", body: JSON.stringify(spec) });
   },
 
-  /** The ALTER TABLE ... ADD COLUMN spec makes; runs it unless preview. */
-  addColumn(table: string, spec: ColumnSpec, preview = false): Promise<{ sql: string }> {
+  /** Which columns of table can't be deleted, and which tables point to it. */
+  tableEditing(table: string): Promise<TableEditing> {
+    return request<TableEditing>(`/api/schema/tables/${encodeURIComponent(table)}/editing`);
+  },
+
+  /** The ALTER TABLE statements spec makes; runs them unless preview. */
+  alterTable(table: string, spec: ChangeSpec, preview = false): Promise<{ sql: string }> {
     const path = `/api/schema/tables/${encodeURIComponent(table)}/changes${preview ? "/preview" : ""}`;
-    return request<{ sql: string }>(path, { method: "POST", body: JSON.stringify({ adds: [spec] }) });
+    return request<{ sql: string }>(path, { method: "POST", body: JSON.stringify(spec) });
+  },
+
+  /** DROP TABLE for table; runs it unless preview. */
+  dropTable(table: string, preview = false): Promise<{ sql: string }> {
+    return request<{ sql: string }>(`/api/schema/tables/${encodeURIComponent(table)}/drop${preview ? "/preview" : ""}`, { method: "POST" });
   },
 
   savedQueries(projectId: string): Promise<{ queries: SavedQuery[] }> {

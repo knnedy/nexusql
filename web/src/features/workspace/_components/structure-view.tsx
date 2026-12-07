@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Check, ChevronDown, Copy, Eye, Plus, Table2, WrapText } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, Copy, Eye, Pencil, Plus, Table2, WrapText } from "lucide-react";
 import { FormatIcon } from "@/features/export";
 import { tableKeys, type KeyEntry } from "@/features/canvas/lib/table-keys";
 import { exportFormatsQueryOptions, exportQueryOptions, tableDdlQueryOptions } from "@/shared/hooks/use-export";
@@ -31,7 +31,7 @@ interface StructureViewProps {
   /** The address of a table's structure, so names open in a new tab too. */
   hrefFor: (table: string) => string;
   onNewTable?: () => void;
-  onAddColumn?: (table: string) => void;
+  onEditTable?: (table: string) => void;
   /** Why the schema can't be changed now (read-only); null when it can. */
   editLocked?: string | null;
   /** Back from one table or view to every table. */
@@ -76,7 +76,7 @@ function TableLink({ table, hrefFor, onSelectTable, className, children }: { tab
 }
 
 /** The chosen table's columns, keys and DDL; every table at a glance when none is chosen. */
-export function StructureView({ table, tables, views = [], relations, outside = [], counts, onSelectTable, onOpenData, hrefFor, onNewTable, onAddColumn, editLocked, allHref, onShowAll }: StructureViewProps) {
+export function StructureView({ table, tables, views = [], relations, outside = [], counts, onSelectTable, onOpenData, hrefFor, onNewTable, onEditTable, editLocked, allHref, onShowAll }: StructureViewProps) {
   const chosen = tables.find((t) => t.name === table);
   const chosenView = chosen ? undefined : views.find((v) => v.name === table);
   return (
@@ -95,7 +95,7 @@ export function StructureView({ table, tables, views = [], relations, outside = 
         </a>
       )}
       {chosen ? (
-        <TableStructure key={chosen.name} table={chosen} relations={relations} outside={outside} onSelectTable={onSelectTable} onOpenData={onOpenData} hrefFor={hrefFor} onAddColumn={onAddColumn} editLocked={editLocked} />
+        <TableStructure key={chosen.name} table={chosen} relations={relations} outside={outside} onSelectTable={onSelectTable} onOpenData={onOpenData} hrefFor={hrefFor} onEditTable={onEditTable} editLocked={editLocked} />
       ) : chosenView ? (
         <ViewStructure key={chosenView.name} view={chosenView} tables={tables} views={views} onSelectTable={onSelectTable} onOpenData={onOpenData} hrefFor={hrefFor} />
       ) : (
@@ -297,7 +297,7 @@ function RuleTag({ rule, onSelectTable, hrefFor }: { rule: Rule; onSelectTable: 
   }
 }
 
-function TableStructure({ table, relations, outside, onSelectTable, onOpenData, hrefFor, onAddColumn, editLocked }: { table: Table; relations: Relation[]; outside: Relation[]; onSelectTable: (t: string) => void; onOpenData: (t: string) => void; hrefFor: (t: string) => string; onAddColumn?: (t: string) => void; editLocked?: string | null }) {
+function TableStructure({ table, relations, outside, onSelectTable, onOpenData, hrefFor, onEditTable, editLocked }: { table: Table; relations: Relation[]; outside: Relation[]; onSelectTable: (t: string) => void; onOpenData: (t: string) => void; hrefFor: (t: string) => string; onEditTable?: (t: string) => void; editLocked?: string | null }) {
   const rules = columnRules(table, relations);
   const keys = tableKeys(table, relations).filter((k) => k.kind !== "FOREIGN KEY");
   const out = [...relations, ...outside].filter((r) => r.sourceTable === table.name);
@@ -314,10 +314,10 @@ function TableStructure({ table, relations, outside, onSelectTable, onOpenData, 
             {table.fields.length} {table.fields.length === 1 ? "column" : "columns"}
           </p>
         </div>
-        {onAddColumn && (
-          <EditButton onClick={() => onAddColumn(table.name)} locked={editLocked}>
-            <Plus aria-hidden />
-            Add column
+        {onEditTable && (
+          <EditButton onClick={() => onEditTable(table.name)} locked={editLocked}>
+            <Pencil aria-hidden />
+            Edit table
           </EditButton>
         )}
         <CopyAs table={table.name} />

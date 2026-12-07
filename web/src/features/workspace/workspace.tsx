@@ -8,7 +8,7 @@ import { FileCode2, ListTree, Network, PanelLeft, PanelRight, Sprout, Table2 } f
 import { CanvasStudio } from "@/features/canvas";
 import { SqlDock, useSavedQueries } from "@/features/console";
 import { ExportView, parseInclude } from "@/features/export";
-import { AddColumnDialog, NewTableDialog } from "@/features/schema-edit";
+import { EditTableDialog, NewTableDialog } from "@/features/schema-edit";
 import { SeedDialog } from "@/features/seed";
 import { queryKeys } from "@/shared/api/query-keys";
 import { useReadOnly } from "@/shared/hooks/use-read-only";
@@ -73,7 +73,7 @@ function WorkspaceInner() {
   const [dockOpen, setDockOpen] = useState(false);
   const [seedOpen, setSeedOpen] = useState(false);
   const [newTableOpen, setNewTableOpen] = useState(false);
-  const [addColumnTo, setAddColumnTo] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
   const { readOnly } = useReadOnly();
   const editLocked = readOnly ? "The connection is read-only. Turn off Read-only in the top bar to change the schema." : null;
   const qc = useQueryClient();
@@ -279,7 +279,7 @@ function WorkspaceInner() {
                   onSelectTable={selectTable}
                   onOpenData={(name) => go({ ...selectTableUpdates(name), view: "data" })}
                   onNewTable={() => setNewTableOpen(true)}
-                  onAddColumn={setAddColumnTo}
+                  onEditTable={setEditing}
                   editLocked={editLocked}
                   allHref={`/studio/?${nextSearch(params, { table: null })}`}
                   onShowAll={() => selectTable(null)}
@@ -321,16 +321,27 @@ function WorkspaceInner() {
           go({ ...selectTableUpdates(name), view: "structure" });
         }}
       />
-      <AddColumnDialog
-        table={schema?.tables.find((t) => t.name === addColumnTo) ?? null}
+      <EditTableDialog
+        table={schema?.tables.find((t) => t.name === editing) ?? null}
         tables={schema?.tables ?? []}
-        rows={addColumnTo ? counts?.[addColumnTo]?.rows : undefined}
+        relations={relations}
+        rows={editing ? counts?.[editing]?.rows : undefined}
         provider={studioSession.provider()}
-        onClose={() => setAddColumnTo(null)}
-        onAdded={(t, c) => {
-          setAddColumnTo(null);
-          toast({ title: `Added ${c} to ${t}`, tone: "success" });
+        onClose={() => setEditing(null)}
+        onApplied={(t, n) => {
+          setEditing(null);
+          toast({ title: `Applied ${n} ${n === 1 ? "change" : "changes"} to ${t}`, tone: "success" });
           void schemaChanged();
+        }}
+        onDropped={async (t) => {
+          setEditing(null);
+          toast({ title: `Deleted table ${t}`, tone: "success" });
+          await schemaChanged();
+          go({ table: null, view: "structure" });
+        }}
+        onOpenTable={(t) => {
+          setEditing(null);
+          go({ ...selectTableUpdates(t), view: "structure" });
         }}
       />
       <SearchPanel open={searchOpen} initialView={searchView} onOpenChange={setSearchOpen} items={searchItems} onRun={runSearch} />

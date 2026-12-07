@@ -1,4 +1,4 @@
-import type { ColumnKind, ColumnSpec, EditingInfo, OnDelete } from "@/shared/types/editing";
+import type { ChangeSpec, ColumnKind, ColumnSpec, EditingInfo, OnDelete } from "@/shared/types/editing";
 import type { Table } from "@/shared/types/schema";
 
 /** A column being written in the editor; key tells drafts apart while names are blank. */
@@ -106,4 +106,38 @@ export function addColumnNote(c: ColumnDraft, rules: EditingInfo["add"], table: 
     return `${table} has ${rows.toLocaleString()} ${rows === 1 ? "row" : "rows"}, and a required column needs a default to fill them.`;
   }
   return null;
+}
+
+/** An existing column in the Edit table form: its name, the name typed, and whether it goes. */
+export interface ExistingRow {
+  name: string;
+  draft: string;
+  deleted: boolean;
+}
+
+export function existingRows(t: Table): ExistingRow[] {
+  return t.fields.map((f) => ({ name: f.name, draft: f.name, deleted: false }));
+}
+
+/** The form's rows as the changes the server runs. */
+export function changeSpec(rows: ExistingRow[], adds: ColumnDraft[]): ChangeSpec {
+  return {
+    renames: rows.filter((r) => !r.deleted && r.draft.trim() !== r.name).map((r) => ({ from: r.name, to: r.draft.trim() })),
+    drops: rows.filter((r) => r.deleted).map((r) => r.name),
+    adds: adds.map(toSpec),
+  };
+}
+
+export function changeCount(spec: ChangeSpec): number {
+  return spec.renames.length + spec.drops.length + spec.adds.length;
+}
+
+/** What this database won't delete, said before trying; null when it only refuses keys. */
+export function dropNote(rules: EditingInfo["drop"], dialect = "This database"): string | null {
+  const adjectives = [rules.unique && "unique", rules.indexed && "indexed"].filter((a): a is string => !!a);
+  const clauses = [rules.ownReference && "references another table", rules.checked && "is used by a CHECK constraint"].filter((c): c is string => !!c);
+  const parts = [...(adjectives.length ? [`is ${adjectives.join(clauses.length ? ", " : " or ")}`] : []), ...clauses];
+  if (!parts.length) return null;
+  const list = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} or ${parts.at(-1)}` : parts[0];
+  return `${dialect} can't delete a column that ${list}.`;
 }

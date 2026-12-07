@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { connectSqlite } from "./helpers";
 
-test("creates a table from an empty database, then adds a column to it", async ({ page }) => {
+test("creates a table, renames, adds and deletes its columns, then deletes it", async ({ page }) => {
   await connectSqlite(page);
   await page.getByRole("button", { name: "New table" }).click();
   const dialog = page.getByRole("dialog", { name: "New table" });
@@ -18,16 +18,32 @@ test("creates a table from an empty database, then adds a column to it", async (
   const columns = page.getByRole("region", { name: /^Columns/ }).getByRole("table");
   await expect(columns.getByRole("rowheader")).toHaveText(["id", "name"]);
 
-  await page.getByRole("button", { name: "Add column" }).click();
-  const add = page.getByRole("dialog", { name: /Add a column to pets/ });
-  await add.getByLabel("Name").fill("born");
-  await add.getByRole("combobox", { name: "Type of born" }).click();
+  await page.getByRole("button", { name: "Edit table" }).click();
+  const edit = page.getByRole("dialog", { name: "Edit pets" });
+  await edit.getByRole("textbox", { name: "Name of name" }).fill("nickname");
+  await edit.getByRole("button", { name: "Add column" }).click();
+  await edit.getByRole("textbox", { name: "Name of new column 1" }).fill("born");
+  await edit.getByRole("combobox", { name: "Type of born" }).click();
   await page.getByRole("option", { name: /^Date\b/ }).first().click();
-  await expect(add.getByText(/ADD COLUMN "born" DATE/)).toBeVisible();
-  await add.getByRole("button", { name: "Add column" }).click();
-  await expect(add).toBeHidden();
-  await expect(page.getByText("Added born to pets")).toBeVisible();
-  await expect(columns.getByRole("rowheader")).toHaveText(["id", "name", "born"]);
+  await expect(edit.getByText(/RENAME COLUMN "name" TO "nickname"/)).toBeVisible();
+  await expect(edit.getByText(/ADD COLUMN "born" DATE/)).toBeVisible();
+  await edit.getByRole("button", { name: "Apply 2 changes" }).click();
+  await expect(edit).toBeHidden();
+  await expect(page.getByText("Applied 2 changes to pets")).toBeVisible();
+  await expect(columns.getByRole("rowheader")).toHaveText(["id", "nickname", "born"]);
+
+  await page.getByRole("button", { name: "Edit table" }).click();
+  await edit.getByRole("button", { name: "Delete born" }).click();
+  await edit.getByRole("button", { name: "Apply 1 change" }).click();
+  await expect(columns.getByRole("rowheader")).toHaveText(["id", "nickname"]);
+
+  await page.getByRole("button", { name: "Edit table" }).click();
+  await edit.getByRole("button", { name: "Delete table…" }).click();
+  const confirm = page.getByRole("dialog", { name: "Delete table pets?" });
+  await expect(confirm.getByText('DROP TABLE "pets";')).toBeVisible();
+  await confirm.getByRole("button", { name: "Delete table" }).click();
+  await expect(page.getByText("Deleted table pets")).toBeVisible();
+  await expect(page.getByRole("button", { name: "New table" })).toBeVisible();
 });
 
 test("the database's refusal stays in the dialog", async ({ page }) => {
@@ -59,4 +75,10 @@ test("a read-only connection keeps the schema buttons off and says why", async (
   await page.keyboard.press("Control+k");
   await page.getByRole("combobox").fill("new table");
   await expect(page.getByRole("option", { name: /New table/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.getByRole("link", { name: "pets", exact: true }).first().click();
+  const edit = page.getByRole("button", { name: "Edit table" });
+  await expect(edit).toHaveAttribute("aria-disabled", "true");
+  await edit.click({ force: true });
+  await expect(page.getByRole("dialog", { name: "Edit pets" })).toBeHidden();
 });

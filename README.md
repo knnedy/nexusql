@@ -18,7 +18,7 @@ _Data: sort, search, filter and edit rows, and follow a key to the row it points
 - **Single binary** — no separate services. One file, run it anywhere.
 - **Diagram** — every table and key, grouped around the tables they link to, with a details card for the selected table and PNG export.
 - **Data** — a grid with sorting, search, typed filters and paging done by the database, inline editing (changes wait until you save them), key-following and CSV export. Works from the keyboard.
-- **Structure** — each table's columns, keys, checks, defaults and the rules that apply on delete, plus its `CREATE` statement. Create tables and add columns from a form that shows the SQL before it runs.
+- **Structure** — each table's columns, keys, checks, defaults and the rules that apply on delete, plus its `CREATE` statement. Create tables, then rename, add and delete their columns or delete them, from a form that shows the SQL before it runs. Postgres and SQLite apply a set of changes all or nothing.
 - **SQL console** — a dock under every view, with history, saved queries kept per project, a confirmation step before anything that writes, and JSON/CSV copies of results.
 - **Seed data** — fills tables with realistic fake rows in key order, keeping to foreign keys, enums and CHECK constraints, with a preview before anything is written.
 - **Schema export** — SQL DDL, Prisma, Drizzle, Kysely, TypeORM, GORM, SQLAlchemy, DBML or Mermaid ER, for the whole schema or a table and its neighbours.
@@ -138,7 +138,7 @@ One workspace per database: the tables down the left, four views across the top,
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | **Diagram**   | Tables grouped by what they link to · details card · auto-layout · PNG export                                                  |
 | **Data**      | Rows with sort, search, filters and paging · inline editing · adding and deleting rows · key-following · CSV import and export |
-| **Structure** | Every table at a glance, then one table's columns, keys, checks, delete rules and `CREATE` SQL · new tables and columns        |
+| **Structure** | Every table at a glance, then one table's columns, keys, checks, delete rules and `CREATE` SQL · edit tables and columns       |
 | **Export**    | DDL, Prisma, Drizzle, Kysely, TypeORM, GORM, SQLAlchemy, DBML, Mermaid and diagram images                                      |
 
 | Shortcut | Does                     |

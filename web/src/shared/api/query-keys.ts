@@ -30,6 +30,7 @@ export const queryKeys = {
   readOnly: () => [...scope(), "read-only"] as const,
   schemas: () => [...scope(), "schemas"] as const,
   editing: () => [...scope(), "editing"] as const,
+  tableEditing: (table: string) => [...scope(), "table-editing", table] as const,
   // Not under schema: a refresh must not re-ask every preview.
   ddlPreview: (spec: unknown) => [...scope(), "ddl-preview", spec] as const,
 };

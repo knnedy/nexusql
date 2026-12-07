@@ -189,15 +189,15 @@ it("lists a view's triggers, and leaves the section out when it has none", () =>
   expect(screen.queryByRole("region", { name: /Triggers/ })).toBeNull();
 });
 
-it("offers New table and Add column, and while locked keeps them visible but off with the reason", async () => {
+it("offers New table and Edit table, and while locked keeps them visible but off with the reason", async () => {
   const client = new QueryClient();
   const onNewTable = vi.fn();
-  const onAddColumn = vi.fn();
+  const onEditTable = vi.fn();
   const view = (table: string | null, editLocked: string | null) => (
     <QueryClientProvider client={client}>
       <TooltipProvider>
         <ToastProvider>
-          <StructureView table={table} tables={tables} views={views} relations={[]} onSelectTable={() => {}} onOpenData={() => {}} hrefFor={(t) => `?table=${t}`} onNewTable={onNewTable} onAddColumn={onAddColumn} editLocked={editLocked} />
+          <StructureView table={table} tables={tables} views={views} relations={[]} onSelectTable={() => {}} onOpenData={() => {}} hrefFor={(t) => `?table=${t}`} onNewTable={onNewTable} onEditTable={onEditTable} editLocked={editLocked} />
         </ToastProvider>
       </TooltipProvider>
     </QueryClientProvider>
@@ -207,21 +207,21 @@ it("offers New table and Add column, and while locked keeps them visible but off
   await user.click(screen.getByRole("button", { name: "New table" }));
   expect(onNewTable).toHaveBeenCalledTimes(1);
   rerender(view("books", null));
-  await user.click(screen.getByRole("button", { name: "Add column" }));
-  expect(onAddColumn).toHaveBeenCalledWith("books");
+  await user.click(screen.getByRole("button", { name: "Edit table" }));
+  expect(onEditTable).toHaveBeenCalledWith("books");
 
   rerender(view("books", "The connection is read-only."));
-  const locked = screen.getByRole("button", { name: "Add column" });
+  const locked = screen.getByRole("button", { name: "Edit table" });
   expect(locked).toHaveAttribute("aria-disabled", "true");
   await user.click(locked);
-  expect(onAddColumn).toHaveBeenCalledTimes(1);
+  expect(onEditTable).toHaveBeenCalledTimes(1);
   expect(await screen.findByText("The connection is read-only.")).toBeInTheDocument();
   rerender(view(null, "The connection is read-only."));
   await user.click(screen.getByRole("button", { name: "New table" }));
   expect(onNewTable).toHaveBeenCalledTimes(1);
 
   rerender(view("in_stock", null));
-  expect(screen.queryByRole("button", { name: "Add column" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Edit table" })).toBeNull();
 });
 
 it("leads back from a table or a view to every table", async () => {

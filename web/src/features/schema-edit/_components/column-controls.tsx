@@ -1,9 +1,10 @@
 "use client";
 
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { cx } from "@/shared/lib/cx";
 import type { ColumnKind, EditingInfo } from "@/shared/types/editing";
+import { IconButton } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Menu, MenuContent, MenuGroup, MenuItem, MenuSeparator } from "@/shared/ui/menu";
 import { Select } from "@/shared/ui/select";
@@ -182,5 +183,69 @@ export function KeyMenu({
         )}
       </MenuContent>
     </Menu.Root>
+  );
+}
+
+// name, type, required, default, key, action; one card per column on phones
+export const COLUMN_ROW = "grid grid-cols-[minmax(0,1.15fr)_minmax(0,1.3fr)_5.5rem_minmax(0,0.9fr)_minmax(0,1.65fr)_1.75rem] items-center gap-2 max-sm:grid-cols-[minmax(0,1fr)_1.75rem] max-sm:gap-1.5";
+export const ROW_BOX = "border-b border-line px-3 py-2 max-sm:m-2 max-sm:rounded-panel max-sm:border max-sm:p-2.5";
+
+/** A column to create: every control, and remove (off without onRemove). */
+export function NewColumnRow({
+  col,
+  label,
+  info,
+  targets,
+  onChange,
+  onRemove,
+  forExisting = false,
+  className,
+}: {
+  col: ColumnDraft;
+  /** Names the row in accessible labels: "column 2". */
+  label: string;
+  info: EditingInfo;
+  targets: KeyTarget[];
+  onChange: (c: ColumnDraft) => void;
+  onRemove?: () => void;
+  /** Added to a table that exists: no auto number or primary key, and the add limits apply. */
+  forExisting?: boolean;
+  className?: string;
+}) {
+  return (
+    <div data-row className={cx(COLUMN_ROW, ROW_BOX, className)}>
+      <Input
+        aria-label={`Name of ${label}`}
+        autoComplete="off"
+        spellCheck={false}
+        value={col.name}
+        placeholder="column_name"
+        onChange={(e) => onChange({ ...col, name: e.target.value })}
+        className="font-mono"
+        wrapperClassName="w-full"
+      />
+      <div className="max-sm:col-span-2 max-sm:row-start-2">
+        <TypeSelect col={col} info={info} onChange={onChange} noAuto={forExisting} />
+      </div>
+      <label className="flex cursor-pointer items-center gap-1.5 text-label text-fg-muted max-sm:row-start-4">
+        <input
+          type="checkbox"
+          checked={col.required}
+          disabled={col.key === "primary"}
+          onChange={(e) => onChange({ ...col, required: e.target.checked })}
+          className="size-3.75 cursor-pointer accent-accent-fill disabled:cursor-default pointer-coarse:size-5"
+        />
+        Required
+      </label>
+      <div className="max-sm:col-span-2 max-sm:row-start-3">
+        <DefaultControl col={col} onChange={onChange} timeDefault={!forExisting || info.add.timeDefault} />
+      </div>
+      <div className="max-sm:col-span-2 max-sm:row-start-5">
+        <KeyMenu col={col} targets={targets} onChange={onChange} primary={!forExisting} unique={!forExisting || info.add.unique} />
+      </div>
+      <IconButton label={`Remove ${col.name.trim() ? `column ${col.name.trim()}` : label}`} size="sm" disabled={!onRemove} onClick={onRemove} className="max-sm:col-start-2 max-sm:row-start-1">
+        <Trash2 aria-hidden />
+      </IconButton>
+    </div>
   );
 }
