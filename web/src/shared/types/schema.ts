@@ -87,6 +87,8 @@ export interface Table {
   primaryKey?: string[];
   /** Unique constraints and full, column-only unique indexes other than the primary key. */
   unique?: string[][];
+  /** The unique sets by name, in the same order; constraint: declared on the table. */
+  uniqueKeys?: { name: string; columns: string[]; constraint?: boolean }[];
   /** Every other index by name, with its key parts; unique ones are partial or have expressions. */
   indexes?: Index[];
   /** CHECK constraints as the database prints them; name is "" for unnamed SQLite ones. */

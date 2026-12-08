@@ -19,6 +19,7 @@ const info: EditingInfo = {
   add: { unique: true, referenceDefault: true, timeDefault: true, requiredNeedsDefault: false },
   drop: { unique: false, indexed: false, ownReference: false, checked: false },
   atomic: true,
+  change: { columns: true },
 };
 const books = {
   name: "books", schema: "public", primaryKey: ["id"],

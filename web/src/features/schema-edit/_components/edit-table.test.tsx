@@ -14,7 +14,9 @@ const info: EditingInfo = {
   add: { unique: true, referenceDefault: true, timeDefault: true, requiredNeedsDefault: false },
   drop: { unique: false, indexed: false, ownReference: false, checked: false },
   atomic: true,
+  change: { columns: false },
 };
+const changing: EditingInfo = { ...info, types: [...info.types, { kind: "decimal", type: "numeric" }], change: { columns: true } };
 const books = {
   name: "books", schema: "public", primaryKey: ["id"],
   fields: [
@@ -23,7 +25,13 @@ const books = {
     { name: "pages", nativeType: "integer", nullable: true },
   ],
 } as unknown as Table;
-const free: TableEditing = { locked: { id: "id is the primary key." }, pointedToBy: [] };
+const free: TableEditing = { locked: { id: "id is the primary key." }, lockedIndexes: {}, pointedToBy: [] };
+const none = { dropIndexes: [], changes: [], addIndexes: [] };
+const pick = async (label: string, option: RegExp) => {
+  await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
+  await userEvent.click(screen.getByRole("combobox", { name: label }));
+  await userEvent.click(await within(await screen.findByRole("listbox")).findByRole("option", { name: option }));
+};
 
 function open(props: Partial<React.ComponentProps<typeof EditTableDialog>> = {}) {
   const Wrapper = withClient(new QueryClient());
@@ -63,6 +71,7 @@ it("renames, deletes and adds columns in one run, SQL first", async () => {
   await userEvent.type(within(dialog).getByRole("textbox", { name: "Name of new column 1" }), "in_print");
 
   const spec: ChangeSpec = {
+    ...none,
     renames: [{ from: "title", to: "heading" }],
     drops: ["pages"],
     adds: [expect.objectContaining({ name: "in_print" }) as never],
@@ -178,4 +187,119 @@ it("won't delete a table other tables point to, and lists them", async () => {
   expect(drop).not.toHaveBeenCalled();
   await userEvent.click(within(confirm).getAllByRole("button", { name: "loans" })[0]);
   expect(onOpenTable).toHaveBeenCalledWith("loans");
+});
+
+const shelf = {
+  ...books,
+  fields: [
+    { name: "id", type: "integer", nativeType: "integer", isPrimaryKey: true, defaultValue: null },
+    { name: "title", type: "text", nativeType: "text", defaultValue: null },
+    { name: "pages", type: "integer", nativeType: "integer", nullable: true, defaultValue: null },
+    { name: "author_id", type: "integer", nativeType: "integer", nullable: true, defaultValue: null },
+    { name: "slug", type: "text", nativeType: "text", nullable: true, defaultValue: null, generated: { expr: "lower(title)" } },
+  ],
+  indexes: [{ name: "books_title_idx", columns: ["title"], parts: [{ column: "title" }] }],
+} as unknown as Table;
+const authors = { name: "authors", schema: "public", primaryKey: ["id"], fields: [{ name: "id", type: "integer", nativeType: "integer", isPrimaryKey: true }] } as unknown as Table;
+
+it("changes an existing column's type, Required, default and key, each saying what it was", async () => {
+  vi.spyOn(api, "editing").mockResolvedValue(changing);
+  const alter = vi.spyOn(api, "alterTable").mockResolvedValue({ sql: "…" });
+  open({ table: shelf, tables: [shelf, authors] });
+  const dialog = await screen.findByRole("dialog", { name: "Edit books" });
+  expect(await within(dialog).findByRole("combobox", { name: "Type of pages" })).toHaveTextContent("keep integer");
+  expect(within(dialog).queryByRole("combobox", { name: "Type of id" })).not.toBeInTheDocument(); // the key stays
+  expect(within(dialog).queryByRole("combobox", { name: "Type of slug" })).not.toBeInTheDocument(); // computed
+
+  await pick("Type of pages", /^Decimal/);
+  await userEvent.click(within(dialog).getByRole("checkbox", { name: "pages is required" }));
+  await userEvent.type(within(dialog).getByRole("textbox", { name: "Default of pages" }), "0");
+  await pick("Type of author_id", /^Decimal/);
+  expect(screen.getByRole("combobox", { name: "Type of author_id" })).toHaveTextContent("Decimal");
+  await userEvent.click(within(dialog).getByRole("button", { name: /^Key of author_id/ }));
+  await userEvent.click(await screen.findByRole("menuitem", { name: /authors/ }));
+  expect(within(dialog).getByRole("combobox", { name: "Type of author_id" })).toHaveAttribute("data-disabled");
+  await userEvent.click(within(dialog).getByRole("button", { name: /^Key of title/ }));
+  await userEvent.click(await screen.findByRole("menuitem", { name: /Unique/ }));
+  for (const was of ["was integer", "was nullable", "was none", "was no key"]) expect(within(dialog).getAllByText(was).length).toBeGreaterThan(0);
+  expect(within(dialog).getByText(/Some of the 40 rows may not fit: title must not repeat a value, pages must have a value in every row, pages must convert to Decimal, and each author_id must match a row in authors/)).toBeInTheDocument();
+
+  await waitFor(() =>
+    expect(alter).toHaveBeenLastCalledWith(
+      "books",
+      {
+        ...none,
+        renames: [],
+        drops: [],
+        adds: [],
+        changes: [
+          { column: "pages", kind: "decimal", required: true, default: { kind: "value", value: "0" } },
+          { column: "author_id", reference: { table: "authors", column: "id", onDelete: "NO ACTION" } },
+        ],
+        addIndexes: [{ name: "books_title_key", columns: ["title"], unique: true }],
+      },
+      true,
+    ),
+  );
+  expect(within(dialog).getByRole("button", { name: "Apply 3 changes" })).toBeInTheDocument();
+
+  await pick("Type of pages", /^keep/);
+  expect(within(dialog).queryByText("was integer")).not.toBeInTheDocument();
+});
+
+it("drops and adds indexes, naming a new one after its columns until a name is typed", async () => {
+  vi.spyOn(api, "editing").mockResolvedValue(changing);
+  const alter = vi.spyOn(api, "alterTable").mockResolvedValue({ sql: "…" });
+  open({ table: shelf, tables: [shelf] });
+  const dialog = await screen.findByRole("dialog", { name: "Edit books" });
+  await userEvent.click(await within(dialog).findByRole("button", { name: "Delete index books_title_idx" }));
+  expect(within(dialog).getByRole("button", { name: "Keep index books_title_idx" })).toBeInTheDocument();
+
+  await userEvent.click(within(dialog).getByRole("button", { name: "Add index" }));
+  const name = within(dialog).getByRole("textbox", { name: "Name of new index 1" });
+  expect(within(dialog).getByText("Give each new index a name and a column to see the SQL.")).toBeInTheDocument();
+  await pick("Add a column to new index 1", /^pages$/);
+  await pick("Add a column to new index 1", /^title$/);
+  expect(name).toHaveValue("books_pages_title_idx");
+  await userEvent.click(within(dialog).getByRole("checkbox", { name: "New index 1 is unique" }));
+  expect(name).toHaveValue("books_pages_title_key");
+  await userEvent.click(within(dialog).getByRole("button", { name: "Remove pages from new index 1" }));
+  expect(name).toHaveValue("books_title_key");
+  await userEvent.clear(name);
+  await userEvent.type(name, "one_title");
+  await pick("Add a column to new index 1", /^pages$/);
+  expect(name).toHaveValue("one_title");
+
+  await userEvent.clear(within(dialog).getByRole("textbox", { name: "Name of pages" }));
+  await userEvent.type(within(dialog).getByRole("textbox", { name: "Name of pages" }), "page_count");
+  await waitFor(() =>
+    expect(alter).toHaveBeenLastCalledWith(
+      "books",
+      expect.objectContaining({ dropIndexes: ["books_title_idx"], addIndexes: [{ name: "one_title", columns: ["title", "page_count"], unique: true }] }),
+      true,
+    ),
+  );
+  await userEvent.click(within(dialog).getByRole("button", { name: "Delete pages" }));
+  await waitFor(() => expect(alter).toHaveBeenLastCalledWith("books", expect.objectContaining({ addIndexes: [{ name: "one_title", columns: ["title"], unique: true }] }), true));
+  await userEvent.click(within(dialog).getByRole("button", { name: "Remove new index 1" }));
+  expect(within(dialog).queryByRole("textbox", { name: "Name of new index 1" })).not.toBeInTheDocument();
+});
+
+it("says why an index can't be dropped", async () => {
+  vi.spyOn(api, "editing").mockResolvedValue(changing);
+  vi.spyOn(api, "tableEditing").mockResolvedValue({ ...free, lockedIndexes: { books_title_idx: "loans points to it." } });
+  open({ table: shelf, tables: [shelf] });
+  const dialog = await screen.findByRole("dialog", { name: "Edit books" });
+  const locked = await within(dialog).findByRole("button", { name: "Can't drop books_title_idx: loans points to it." });
+  await userEvent.click(locked);
+  expect(within(dialog).getByText("loans points to it.", { selector: "p" })).toBeInTheDocument();
+  expect(within(dialog).queryByRole("button", { name: "Keep index books_title_idx" })).not.toBeInTheDocument();
+});
+
+it("on a database that can't change columns in place, shows them as text and says why", async () => {
+  open({ table: shelf, tables: [shelf], provider: "sqlite" });
+  const dialog = await screen.findByRole("dialog", { name: "Edit books" });
+  expect(await within(dialog).findByText(/SQLite can't change a column's type, Required, default or reference in place/)).toBeInTheDocument();
+  expect(within(dialog).queryByRole("combobox", { name: "Type of pages" })).not.toBeInTheDocument();
+  expect(within(dialog).getByRole("button", { name: "Add index" })).toBeInTheDocument();
 });

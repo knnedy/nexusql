@@ -12,6 +12,8 @@ import { KIND_LABELS, ON_DELETE, withKey, withKind, withReference, type ColumnDr
 
 const who = (c: ColumnDraft) => c.name.trim() || "the new column";
 const FIELD = "w-full";
+/** Outlines a control whose value differs from the column's. */
+export const CHANGED = "border-accent! ring-2 ring-accent-tint";
 
 /** The column's type: portable names, each with what it becomes here; a reference follows its key. */
 export function TypeSelect({ col, info, onChange, noAuto }: { col: ColumnDraft; info: EditingInfo; onChange: (c: ColumnDraft) => void; noAuto?: boolean }) {
@@ -29,13 +31,14 @@ export function TypeSelect({ col, info, onChange, noAuto }: { col: ColumnDraft; 
 }
 
 /** The default: a typed value, true or false, the current time, or none. */
-export function DefaultControl({ col, onChange, timeDefault = true }: { col: ColumnDraft; onChange: (c: ColumnDraft) => void; timeDefault?: boolean }) {
+export function DefaultControl({ col, onChange, timeDefault = true, changed }: { col: ColumnDraft; onChange: (c: ColumnDraft) => void; timeDefault?: boolean; changed?: boolean }) {
   const label = `Default of ${who(col)}`;
+  const field = cx(FIELD, changed && CHANGED);
   if (col.kind === "auto_number" && !col.references) {
     return <Input aria-label={label} value="numbered" readOnly disabled wrapperClassName={FIELD} />;
   }
   const choose = (items: { value: string; label: string }[], value: string, set: (v: string) => ColumnDraft) => (
-    <Select aria-label={label} items={items} value={value} onValueChange={(v) => onChange(set(v))} className={FIELD} />
+    <Select aria-label={label} items={items} value={value} onValueChange={(v) => onChange(set(v))} className={field} />
   );
   if (col.kind === "boolean" && !col.references) {
     const value = col.default.kind === "value" ? col.default.value : "none";
@@ -68,7 +71,7 @@ export function DefaultControl({ col, onChange, timeDefault = true }: { col: Col
       value={col.default.kind === "value" ? col.default.value : ""}
       onChange={(e) => onChange({ ...col, default: e.target.value ? { kind: "value", value: e.target.value } : { kind: "none", value: "" } })}
       className="font-mono"
-      wrapperClassName={FIELD}
+      wrapperClassName={field}
     />
   );
 }
@@ -88,6 +91,12 @@ function Tag({ tone, children }: { tone?: "key" | "ref"; children: ReactNode }) 
 }
 
 const SHORT_DELETE: Record<string, string> = { CASCADE: "delete with it", "SET NULL": "set null" };
+
+/** A column's key in words: → table.column (and what a delete there does), unique, or no key. */
+export function keyLabel(unique: boolean, ref: ColumnDraft["references"]): string {
+  if (ref) return `→ ${ref.table}.${ref.column}${SHORT_DELETE[ref.onDelete] ? ` · ${SHORT_DELETE[ref.onDelete]}` : ""}`;
+  return unique ? "unique" : "no key";
+}
 const tick = (on: boolean) => <Check aria-hidden className={on ? "text-accent!" : "invisible"} />;
 
 /** Primary key, unique, or a reference to another table's key and what a delete there does. */
@@ -97,6 +106,7 @@ export function KeyMenu({
   onChange,
   primary = true,
   unique = true,
+  changed,
 }: {
   col: ColumnDraft;
   targets: KeyTarget[];
@@ -104,6 +114,7 @@ export function KeyMenu({
   /** Offered: Add column cannot add a primary key, and some databases no unique column. */
   primary?: boolean;
   unique?: boolean;
+  changed?: boolean;
 }) {
   const ref = col.references;
   const shown = ref ? (
@@ -125,7 +136,10 @@ export function KeyMenu({
     <Menu.Root>
       <Menu.Trigger
         aria-label={`Key of ${who(col)}: ${label}`}
-        className="flex h-7.5 w-full min-w-0 cursor-pointer items-center gap-1.5 overflow-hidden rounded-control border border-line-strong bg-panel pr-1.5 pl-2 text-body hover:border-fg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent data-popup-open:border-fg-subtle">
+        className={cx(
+          "flex h-7.5 w-full min-w-0 cursor-pointer items-center gap-1.5 overflow-hidden rounded-control border border-line-strong bg-panel pr-1.5 pl-2 text-body hover:border-fg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent data-popup-open:border-fg-subtle",
+          changed && CHANGED,
+        )}>
         <span translate="no" className="flex min-w-0 items-center gap-1.5 overflow-hidden">
           {shown}
         </span>

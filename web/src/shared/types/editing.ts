@@ -11,21 +11,47 @@ export interface EditingInfo {
   drop: { unique: boolean; indexed: boolean; ownReference: boolean; checked: boolean };
   /** A run of changes undoes together when one is refused. */
   atomic: boolean;
+  /** Existing columns' type, Required, default and reference change in place. */
+  change: { columns: boolean };
 }
 
 /** What stands in the way of changing one table. */
 export interface TableEditing {
   /** Column: why it can't be deleted. */
   locked: Record<string, string>;
+  /** Unique key: why it can't be dropped. */
+  lockedIndexes: Record<string, string>;
   pointedToBy: { table: string; columns: string[]; to: string[] }[];
 }
 
-/** The Edit table form's changes; the server runs deletes, renames, then adds. */
+/** The Edit table form's changes, run in this order; changes and new indexes use new names. */
 export interface ChangeSpec {
+  /** Indexes and unique keys, by name. */
+  dropIndexes: string[];
   renames: { from: string; to: string }[];
   drops: string[];
+  changes: ColumnChangeSpec[];
   adds: ColumnSpec[];
+  addIndexes: IndexSpec[];
 }
+
+/** What changes in one existing column; what's left out stays. */
+export interface ColumnChangeSpec {
+  column: string;
+  kind?: ColumnKind;
+  required?: boolean;
+  default?: ColumnSpec["default"];
+  reference?: Reference;
+  dropReference?: boolean;
+}
+
+export interface IndexSpec {
+  name: string;
+  columns: string[];
+  unique: boolean;
+}
+
+export type Reference = NonNullable<ColumnSpec["references"]>;
 
 export type OnDelete = "NO ACTION" | "CASCADE" | "SET NULL";
 

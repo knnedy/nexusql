@@ -46,6 +46,34 @@ test("creates a table, renames, adds and deletes its columns, then deletes it", 
   await expect(page.getByRole("button", { name: "New table" })).toBeVisible();
 });
 
+test("adds an index named after its columns, then drops it; SQLite says why columns stay", async ({ page }) => {
+  await connectSqlite(page, "CREATE TABLE pets (id INTEGER PRIMARY KEY, name TEXT, kind TEXT)");
+  await page.getByRole("tab", { name: "Structure" }).click();
+  await page.getByRole("region", { name: "All tables" }).getByRole("button", { name: /^pets/ }).click();
+  await page.getByRole("button", { name: "Edit table" }).click();
+  const edit = page.getByRole("dialog", { name: "Edit pets" });
+  await expect(edit.getByText(/SQLite can't change a column's type, Required, default or reference in place/)).toBeVisible();
+
+  await edit.getByRole("button", { name: "Add index" }).click();
+  for (const col of ["name", "kind"]) {
+    await edit.getByRole("combobox", { name: "Add a column to new index 1" }).click();
+    await page.getByRole("option", { name: col, exact: true }).click();
+  }
+  await expect(edit.getByRole("textbox", { name: "Name of new index 1" })).toHaveValue("pets_name_kind_idx");
+  await expect(edit.getByText('CREATE INDEX "pets_name_kind_idx" ON "pets" ("name", "kind");')).toBeVisible();
+  await edit.getByRole("button", { name: "Apply 1 change" }).click();
+  await expect(page.getByText("Applied 1 change to pets")).toBeVisible();
+  const keys = page.getByRole("region", { name: /^Keys, indexes and checks/ });
+  await expect(keys.getByRole("listitem").filter({ hasText: "pets_name_kind_idx" })).toContainText("name, kind");
+
+  await page.getByRole("button", { name: "Edit table" }).click();
+  await edit.getByRole("button", { name: "Delete index pets_name_kind_idx" }).click();
+  await expect(edit.getByText('DROP INDEX "pets_name_kind_idx";')).toBeVisible();
+  await edit.getByRole("button", { name: "Apply 1 change" }).click();
+  await expect(edit).toBeHidden();
+  await expect(keys).not.toContainText("pets_name_kind_idx");
+});
+
 test("the database's refusal stays in the dialog", async ({ page }) => {
   await connectSqlite(page, "CREATE TABLE pets (id INTEGER PRIMARY KEY)");
   await page.keyboard.press("Control+k");

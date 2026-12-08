@@ -1,21 +1,24 @@
 "use client";
 
 import { queryOptions, useMutation, useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Loader2, Plus, Trash2, Undo2, X } from "lucide-react";
+import { AlertTriangle, Info, Loader2, Plus, Trash2, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { api } from "@/shared/api/client";
 import { queryKeys } from "@/shared/api/query-keys";
 import { cx } from "@/shared/lib/cx";
-import type { EditingInfo, TableEditing } from "@/shared/types/editing";
+import type { EditingInfo } from "@/shared/types/editing";
 import { PROVIDERS, type DatabaseProvider } from "@/shared/types/provider";
-import type { Field, Relation, Table } from "@/shared/types/schema";
-import { Button, IconButton } from "@/shared/ui/button";
+import type { Relation, Table } from "@/shared/types/schema";
+import { Button } from "@/shared/ui/button";
 import { Dialog } from "@/shared/ui/dialog";
-import { Input } from "@/shared/ui/input";
 import { useDdlPreview, useEditing } from "../hooks/use-editing";
-import { addColumnNote, blankColumn, changeCount, changeSpec, dropNote, existingRows, keyTargets, type ColumnDraft, type ExistingRow } from "../lib/columns";
-import { COLUMN_ROW, NewColumnRow, ROW_BOX } from "./column-controls";
+import {
+  addColumnNote, blankColumn, changeCount, changeSpec, dropNote, existingRows, indexRows, keyTargets, refusalNote, type ColumnDraft, type ExistingRow, type IndexDraft,
+} from "../lib/columns";
+import { COLUMN_ROW, NewColumnRow } from "./column-controls";
 import { DropTableDialog } from "./drop-table-dialog";
+import { EditableColumn, FactsColumn } from "./existing-column";
+import { IndexList, renamed } from "./index-list";
 import { SqlPreview } from "./new-table-dialog";
 
 interface EditTableDialogProps {
@@ -37,7 +40,7 @@ const POPUP =
 export const tableEditingQueryOptions = (table: string) =>
   queryOptions({ queryKey: queryKeys.tableEditing(table), queryFn: () => api.tableEditing(table), staleTime: 0 });
 
-/** Renames, deletes and adds columns of a table in one run, shown as SQL first; deletes the table too. */
+/** Changes a table's columns and indexes in one run, shown as SQL first; deletes the table too. */
 export function EditTableDialog(props: EditTableDialogProps) {
   const { table } = props;
   return (
@@ -53,16 +56,20 @@ export function EditTableDialog(props: EditTableDialogProps) {
 function Form({ table, tables, relations, rows = 0, provider, onClose, onApplied, onDropped, onOpenTable }: EditTableDialogProps & { table: Table }) {
   const info = useEditing();
   const editing = useQuery(tableEditingQueryOptions(table.name)).data;
-  const [existing, setExisting] = useState<ExistingRow[]>(() => existingRows(table));
+  const [existing, setExisting] = useState<ExistingRow[]>(() => existingRows(table, relations));
   const [adds, setAdds] = useState<ColumnDraft[]>([]);
+  const [indexes, setIndexes] = useState<IndexDraft[]>(() => indexRows(table));
   const [failure, setFailure] = useState<string | null>(null);
   const [dropOpen, setDropOpen] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   const dialect = PROVIDERS.find((p) => p.id === provider)?.label;
 
-  const spec = changeSpec(existing, adds);
+  const spec = changeSpec(table.name, existing, adds, indexes);
   const count = changeCount(spec);
-  const complete = existing.every((r) => r.draft.trim()) && adds.every((a) => a.name.trim());
+  const named = existing.every((r) => r.draft.trim()) && adds.every((a) => a.name.trim());
+  const complete = named && indexes.every((i) => i.existing || (i.name.trim() && i.columns.length));
+  const columns = [...existing.filter((r) => !r.deleted).map((r) => r.draft.trim()), ...adds.map((a) => a.name.trim())].filter(Boolean);
+  const targets = keyTargets(tables);
   const preview = useDdlPreview(spec, (s) => api.alterTable(table.name, s, true), count > 0 && complete);
   const apply = useMutation({
     mutationFn: () => api.alterTable(table.name, spec),
@@ -70,13 +77,23 @@ function Form({ table, tables, relations, rows = 0, provider, onClose, onApplied
     onError: (e) => setFailure(e instanceof Error ? e.message : String(e)),
   });
 
-  const setRow = (name: string, next: Partial<ExistingRow>) => {
-    setFailure(null);
-    setExisting((rs) => rs.map((r) => (r.name === name ? { ...r, ...next } : r)));
+  // a new index names columns as they will be: a rename carries into it, a delete leaves it
+  const follow = (from: string, to: string | null) => {
+    setIndexes((is) => is.map((i) => (i.existing || !i.columns.includes(from) ? i : renamed(table.name, i, { columns: to === null ? i.columns.filter((c) => c !== from) : i.columns.map((c) => (c === from ? to : c)) }))));
   };
-  const setAdd = (id: number, next: ColumnDraft | null) => {
+  const setRow = (r: ExistingRow, next: Partial<ExistingRow>) => {
     setFailure(null);
-    setAdds((as) => (next ? as.map((a) => (a.id === id ? next : a)) : as.filter((a) => a.id !== id)));
+    follow(r.draft.trim(), next.deleted ? null : (next.draft ?? r.draft).trim());
+    setExisting((rs) => rs.map((x) => (x.name === r.name ? { ...x, ...next } : x)));
+  };
+  const setAdd = (a: ColumnDraft, next: ColumnDraft | null) => {
+    setFailure(null);
+    follow(a.name.trim(), next ? next.name.trim() : null);
+    setAdds((as) => (next ? as.map((x) => (x.id === a.id ? next : x)) : as.filter((x) => x.id !== a.id)));
+  };
+  const setIndexList = (next: IndexDraft[]) => {
+    setFailure(null);
+    setIndexes(next);
   };
   const addColumn = () => {
     setAdds((as) => [...as, blankColumn()]);
@@ -113,7 +130,13 @@ function Form({ table, tables, relations, rows = 0, provider, onClose, onApplied
             </div>
             {existing.map((r) => {
               const f = table.fields.find((x) => x.name === r.name);
-              return f ? <ExistingColumn key={r.name} row={r} field={f} table={table} relations={relations} editing={editing} onChange={(next) => setRow(r.name, next)} /> : null;
+              if (!f) return null;
+              const fixed = !info.change.columns || f.isPrimaryKey || f.autoGenerated || !!f.generated;
+              return fixed ? (
+                <FactsColumn key={r.name} row={r} field={f} table={table} relations={relations} editing={editing} onChange={(next) => setRow(r, next)} />
+              ) : (
+                <EditableColumn key={r.name} row={r} field={f} info={info} targets={targets.filter((t) => !(t.table === table.name && t.column === r.name))} editing={editing} onChange={(next) => setRow(r, next)} />
+              );
             })}
             {adds.map((a, i) => (
               <NewColumnRow
@@ -121,9 +144,9 @@ function Form({ table, tables, relations, rows = 0, provider, onClose, onApplied
                 col={a}
                 label={`new column ${i + 1}`}
                 info={info}
-                targets={keyTargets(tables)}
-                onChange={(n) => setAdd(a.id, n)}
-                onRemove={() => setAdd(a.id, null)}
+                targets={targets}
+                onChange={(n) => setAdd(a, n)}
+                onRemove={() => setAdd(a, null)}
                 forExisting
                 className="bg-relation-tint/40"
               />
@@ -137,8 +160,16 @@ function Form({ table, tables, relations, rows = 0, provider, onClose, onApplied
           <p className="text-body text-fg-subtle">Loading the types this database has…</p>
         )}
 
-        <Notes info={info} adds={adds} drops={spec.drops} count={count} table={table.name} rows={rows} dialect={dialect} />
-        <SqlPreview sql={preview.sql} dialect={dialect} waiting={count === 0 || !complete} problem={preview.problem} hint={count === 0 ? "Change a name, delete a column or add one to see the SQL." : "Name each column to see the SQL."} />
+        {info && <IndexList table={table.name} indexes={indexes} columns={columns} locked={editing?.lockedIndexes} ready={!!editing} onChange={setIndexList} />}
+
+        <Notes info={info} existing={existing} adds={adds} drops={spec.drops} count={count} table={table.name} rows={rows} dialect={dialect} />
+        <SqlPreview
+          sql={preview.sql}
+          dialect={dialect}
+          waiting={count === 0 || !complete}
+          problem={preview.problem}
+          hint={count === 0 ? "Change a name, delete a column, or change or add a column or index to see the SQL." : named ? "Give each new index a name and a column to see the SQL." : "Name each column to see the SQL."}
+        />
         {failure && (
           <p role="alert" className="mt-3 flex items-start gap-2 rounded-control bg-danger-tint px-3 py-2 text-label text-danger">
             <AlertTriangle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
@@ -175,89 +206,18 @@ function Form({ table, tables, relations, rows = 0, provider, onClose, onApplied
   );
 }
 
-/** An existing column: a name to change, its facts as text, and delete or keep. */
-function ExistingColumn({ row, field, table, relations, editing, onChange }: { row: ExistingRow; field: Field; table: Table; relations: Relation[]; editing?: TableEditing; onChange: (next: Partial<ExistingRow>) => void }) {
-  const [why, setWhy] = useState(false);
-  const locked = editing?.locked[row.name];
-  const renamed = row.draft.trim() !== row.name;
-  const ref = relations.find((r) => r.sourceTable === table.name && r.sourceFields.length === 1 && r.sourceField === field.name);
-  const key = field.isPrimaryKey ? "primary key" : ref ? `→ ${ref.targetTable}.${ref.targetField}` : table.unique?.some((u) => u.length === 1 && u[0] === field.name) ? "unique" : "";
-  const facts = [field.nativeType, field.nullable ? "nullable" : "required", field.defaultValue ?? "none"];
-  const dim = row.deleted ? "opacity-45" : "";
-
-  return (
-    <div data-row className={cx(COLUMN_ROW, ROW_BOX)}>
-      <div className="flex min-w-0 items-center gap-1.5">
-        <Input
-          aria-label={`Name of ${row.name}`}
-          autoComplete="off"
-          spellCheck={false}
-          value={row.draft}
-          disabled={row.deleted}
-          onChange={(e) => onChange({ draft: e.target.value })}
-          className={cx("font-mono", row.deleted && "line-through")}
-          wrapperClassName={cx("w-full", renamed && "border-accent", dim)}
-        />
-      </div>
-      <span translate="no" className={cx("truncate font-mono text-label text-fg-muted max-sm:hidden", dim)}>
-        {field.nativeType}
-      </span>
-      <span className={cx("text-label text-fg-muted max-sm:hidden", dim)}>{facts[1]}</span>
-      <span translate="no" className={cx("truncate font-mono text-label text-fg-muted max-sm:hidden", dim)}>
-        {facts[2]}
-      </span>
-      <span className="flex min-w-0 items-center gap-1.5 max-sm:hidden">
-        {key && (
-          <span translate="no" className={cx("truncate rounded-control px-1.5 py-0.5 font-mono text-label", dim, key === "primary key" ? "bg-accent-tint text-accent" : key.startsWith("→") ? "bg-relation-tint text-relation" : "border border-line text-fg-muted")}>
-            {key}
-          </span>
-        )}
-        {renamed && <Was name={row.name} className="min-w-0" />}
-        {row.deleted && <Deleted />}
-      </span>
-      {row.deleted ? (
-        <IconButton label={`Keep ${row.name}`} size="sm" onClick={() => onChange({ deleted: false })} className="max-sm:col-start-2 max-sm:row-start-1">
-          <Undo2 aria-hidden />
-        </IconButton>
-      ) : locked ? (
-        <IconButton label={`Can't delete ${row.name}: ${locked}`} size="sm" aria-disabled onClick={() => setWhy(true)} className="cursor-not-allowed opacity-40 max-sm:col-start-2 max-sm:row-start-1">
-          <Trash2 aria-hidden />
-        </IconButton>
-      ) : (
-        <IconButton label={`Delete ${row.name}`} size="sm" disabled={!editing} onClick={() => onChange({ deleted: true, draft: row.name })} className="max-sm:col-start-2 max-sm:row-start-1">
-          <Trash2 aria-hidden />
-        </IconButton>
-      )}
-      <p className="col-span-full flex min-w-0 items-center gap-1.5 text-label text-fg-subtle sm:hidden">
-        <span translate="no" className={cx("truncate font-mono", dim)}>
-          {[...facts, key].filter(Boolean).join(" · ")}
-        </span>
-        {renamed && <Was name={row.name} className="shrink-0" />}
-        {row.deleted && <Deleted />}
-      </p>
-      <div aria-live="polite" className="col-span-full empty:hidden">
-        {why && locked && <p className="text-label text-fg-muted">{locked}</p>}
-      </div>
-    </div>
-  );
-}
-
-function Was({ name, className }: { name: string; className?: string }) {
-  return (
-    <span translate="no" className={cx("truncate rounded-sm bg-accent-tint px-1.5 font-sans text-label whitespace-nowrap text-accent", className)}>
-      was {name}
-    </span>
-  );
-}
-
-function Deleted() {
-  return <span className="shrink-0 rounded-sm bg-danger-tint px-1.5 text-label text-danger">deleted</span>;
-}
-
 /** What the run will cost or can't do, said before Apply. */
-function Notes({ info, adds, drops, count, table, rows, dialect }: { info?: EditingInfo; adds: ColumnDraft[]; drops: string[]; count: number; table: string; rows: number; dialect?: string }) {
+function Notes({ info, existing, adds, drops, count, table, rows, dialect }: { info?: EditingInfo; existing: ExistingRow[]; adds: ColumnDraft[]; drops: string[]; count: number; table: string; rows: number; dialect?: string }) {
   if (!info) return null;
-  const notes: { text: string; tone: "warn" | "info" }[] = [];
+  const notes: { text: string; tone: "warn" | "info" | "about" }[] = [];
+  if (!info.change.columns) {
+    notes.push({
+      text: `${dialect ?? "This database"} can't change a column's type, Required, default or reference in place; that needs the table rebuilt, which NexusQL doesn't do yet. Renaming, adding and deleting columns and indexes work.`,
+      tone: "about",
+    });
+  }
+  const refusal = refusalNote(existing, rows, info.atomic, dialect);
+  if (refusal) notes.push({ text: refusal, tone: "warn" });
   if (drops.length && rows > 0) {
     const names = drops.length > 1 ? `${drops.slice(0, -1).join(", ")} and ${drops.at(-1)}` : drops[0];
     notes.push({ text: `The values of ${names} in ${rows === 1 ? "its one row" : `all ${rows.toLocaleString()} rows`} are deleted with ${drops.length > 1 ? "them" : "it"}. This can't be undone.`, tone: "warn" });
@@ -273,7 +233,7 @@ function Notes({ info, adds, drops, count, table, rows, dialect }: { info?: Edit
     <>
       {notes.map((n) => (
         <p key={n.text} className={cx("mt-3 flex items-start gap-2 rounded-control px-3 py-2 text-label", n.tone === "warn" ? "bg-warn-tint text-fg" : "bg-sunk text-fg-muted")}>
-          <AlertTriangle aria-hidden className={cx("mt-0.5 size-3.5 shrink-0", n.tone === "warn" ? "text-warn" : "text-fg-subtle")} />
+          {n.tone === "about" ? <Info aria-hidden className="mt-0.5 size-3.5 shrink-0 text-fg-subtle" /> : <AlertTriangle aria-hidden className={cx("mt-0.5 size-3.5 shrink-0", n.tone === "warn" ? "text-warn" : "text-fg-subtle")} />}
           {n.text}
         </p>
       ))}
