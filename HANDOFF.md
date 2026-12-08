@@ -1774,3 +1774,7 @@ SCHEMA EDITING (feat/schema-editing, 2026-12-07; user picked it next). Comp .imp
  merge/push/tag/release (build, then Go integration || web unit, then e2e alone; ~5 min; e2e 2 min since
  the helper connects through the API and traces only on retry). MariaDB is
  CI's matrix; tag/release waits for CI green. Parallel e2e with containers fails on 4 cores (tried).
+V1.0.0 (user 2026-12-08: "now we are ready for v1"; v0.10.2 = be062ba was the last patch). Notes
+ docs/releases/v1.0.0.md (rows, CSV import, saved queries, schema editing, back link, PG numbering,
+ tabs scrollbar). The user tags. Own SQLite store DROPPED: projects.json and queries.json already
+ reread on every call, so other instances' saves aren't lost; only same-millisecond saves race.
