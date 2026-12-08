@@ -1818,4 +1818,6 @@ COLUMN CHANGES (feat/column-changes, 2026-12-08; user picked "finish schema edit
  columns until typed; renames/deletes of columns follow into new indexes. e2e adds/drops an index on
  SQLite. Shots: d18-harness/schema-edit.config.ts (+ throwaway postgres:18 on 55432) → schema-edit/.
  Base UI resets an unlisted controlled Select value (masks the kind-reset mutant; explicit reset kept).
- NEXT: user looks at the shots; then ask before merging feat/column-changes (full-check first).
+ Merged + pushed 810cf7e. CI failed on it: export round-trips (export, mariadb jobs) compared
+ uniqueKeys, which ORMs name their own way (GORM uni_users_email). dbtest comparable() now drops
+ UniqueKeys; Unique sets still compare. make full-check skips -exportcheck, so it missed this.

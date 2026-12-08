@@ -297,14 +297,15 @@ func keyed(s *db.Schema) *db.Schema {
 	return &c
 }
 
-// comparable drops what a recreated schema may legitimately change: the
-// database it is in, and SQLite's foreign key names, made up from position.
+// comparable drops what a recreated schema may legitimately change: the database it is in, SQLite's
+// foreign key names, made up from position, and unique keys' names and style (Unique still compares).
 func comparable(s *db.Schema, dialect db.Exporter) *db.Schema {
 	c := *s
 	// The export leaves out tool tables, such as the one TypeORM records generated columns in.
 	c.Tables = slices.DeleteFunc(deepTables(s.Tables), func(t db.Table) bool { return !db.IsUserTable(t.Name) })
 	for i := range c.Tables {
 		c.Tables[i].Schema = ""
+		c.Tables[i].UniqueKeys = nil
 	}
 	c.Views = slices.Clone(s.Views)
 	for i := range c.Views {
