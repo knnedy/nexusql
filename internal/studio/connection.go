@@ -35,25 +35,9 @@ func (s *Service) connect(ctx context.Context, uri, name string, create bool) (C
 		s.session.Clear()
 	}
 
-	cctx, cancel := context.WithTimeout(ctx, s.cfg.ConnectTimeout)
-	defer cancel()
-	opts := s.cfg.Files
-	opts.CreateFile = create
-	conn, err := db.Connect(cctx, uri, opts)
+	conn, err := s.dial(ctx, uri, create)
 	if err != nil {
-		if errors.Is(cctx.Err(), context.DeadlineExceeded) {
-			err = fmt.Errorf("no answer within %s: %w", s.cfg.ConnectTimeout, err)
-		}
-		var reason db.ConnectReason
-		var nearby []string
-		var ce *db.ConnectError
-		if errors.As(err, &ce) {
-			reason, nearby = ce.Reason, ce.Nearby
-		}
-		if errors.Is(cctx.Err(), context.DeadlineExceeded) {
-			reason = db.ReasonTimeout
-		}
-		return ConnectResult{}, invalid(&db.ConnectError{Reason: reason, Err: scrubPassword(err, uri), Nearby: nearby})
+		return ConnectResult{}, err
 	}
 
 	if err := s.session.Set(conn); err != nil {
@@ -80,6 +64,31 @@ func (s *Service) connect(ctx context.Context, uri, name string, create bool) (C
 
 	res.ProjectID = p.ID
 	return res, nil
+}
+
+// dial opens uri within the connect timeout; a failure says why, without the password.
+func (s *Service) dial(ctx context.Context, uri string, create bool) (*db.Connection, error) {
+	cctx, cancel := context.WithTimeout(ctx, s.cfg.ConnectTimeout)
+	defer cancel()
+	opts := s.cfg.Files
+	opts.CreateFile = create
+	conn, err := db.Connect(cctx, uri, opts)
+	if err == nil {
+		return conn, nil
+	}
+	if errors.Is(cctx.Err(), context.DeadlineExceeded) {
+		err = fmt.Errorf("no answer within %s: %w", s.cfg.ConnectTimeout, err)
+	}
+	var reason db.ConnectReason
+	var nearby []string
+	var ce *db.ConnectError
+	if errors.As(err, &ce) {
+		reason, nearby = ce.Reason, ce.Nearby
+	}
+	if errors.Is(cctx.Err(), context.DeadlineExceeded) {
+		reason = db.ReasonTimeout
+	}
+	return nil, invalid(&db.ConnectError{Reason: reason, Err: scrubPassword(err, uri), Nearby: nearby})
 }
 
 // Disconnect closes the active connection.

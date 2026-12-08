@@ -42,13 +42,18 @@ func (c *schemaCache) pick(ctx context.Context, conn *db.Connection) error {
 	if err != nil {
 		return err
 	}
-	c.active = def
+	c.active = openingSchema(list, def)
+	return nil
+}
+
+// openingSchema is def when it has tables, else the first schema that has.
+func openingSchema(list []db.SchemaName, def string) string {
 	if i := slices.IndexFunc(list, func(s db.SchemaName) bool { return s.Name == def && s.Tables > 0 }); i < 0 {
 		if j := slices.IndexFunc(list, func(s db.SchemaName) bool { return s.Tables > 0 }); j >= 0 {
-			c.active = list[j].Name
+			return list[j].Name
 		}
 	}
-	return nil
+	return def
 }
 
 // get returns the cached schema for conn, introspecting it when missing or forced.

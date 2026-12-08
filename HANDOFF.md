@@ -1830,4 +1830,9 @@ SQL to make one side match. Step 1: internal/db/compare.go Compare(here, there) 
 default, computes. Keys as text: primary key, unique sets, references (matched by source columns,
 so target/on delete changes show as both), indexes and checks matched by shape (names ignored,
 environments name them differently). Not compared: column order, comments, sequences, triggers.
-Mutation-checked. NEXT step 2.
+Mutation-checked (8034b36). Step 2: studio.CompareWith(ctx, id, schema) opens the project on a
+connection of its own via dial (factored out of connect; never creates a SQLite file), lists its
+schemas, reads schema or openingSchema (factored out of schemaCache.pick), closes, diffs the open
+schema against it. GET /api/projects/{id}/compare?schema= → {there {id,name,provider}, schema,
+schemas ([] when one per connection), diff}. Unknown project 404, unknown schema 400, unreachable
+400 with the scrubbed connect error. The open connection is untouched. NEXT step 3: comp first.

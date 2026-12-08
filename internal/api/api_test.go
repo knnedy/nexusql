@@ -720,3 +720,48 @@ func TestSchemaEditing(t *testing.T) {
 		t.Fatalf("books still there: %s", w.Body)
 	}
 }
+
+func TestCompare(t *testing.T) {
+	h := newAPI(t)
+	connectTo := func(name string, sql ...string) string {
+		t.Helper()
+		path := filepath.Join(t.TempDir(), name+".db")
+		w := call(h, "POST", "/connect", `{"uri":"sqlite://`+path+`","name":"`+name+`","create":true}`)
+		var res struct{ ProjectID string }
+		if err := json.Unmarshal(w.Body.Bytes(), &res); err != nil || res.ProjectID == "" {
+			t.Fatalf("connect %s: %d %s", name, w.Code, w.Body)
+		}
+		for _, q := range sql {
+			if w := call(h, "POST", "/query", `{"sql":"`+q+`","confirmed":true}`); w.Code != http.StatusOK {
+				t.Fatalf("%s: %d %s", q, w.Code, w.Body)
+			}
+		}
+		return res.ProjectID
+	}
+	other := connectTo("other", "CREATE TABLE loans (id INTEGER PRIMARY KEY)")
+	connectTo("here")
+
+	w := call(h, "GET", "/projects/"+other+"/compare", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("compare: %d %s", w.Code, w.Body)
+	}
+	var got struct {
+		There   struct{ Name, Provider string }
+		Schema  string
+		Schemas []any
+		Diff    struct{ Tables, Views, Enums []struct{ Name, Side string } }
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.There.Name != "other" || got.Schemas == nil || got.Diff.Views == nil || got.Diff.Enums == nil ||
+		len(got.Diff.Tables) != 1 || got.Diff.Tables[0] != (struct{ Name, Side string }{"loans", "there"}) {
+		t.Fatalf("compare = %s", w.Body)
+	}
+	if w := call(h, "GET", "/projects/"+other+"/compare?schema=nope", ""); w.Code != http.StatusBadRequest {
+		t.Errorf("unknown schema: %d %s", w.Code, w.Body)
+	}
+	if w := call(h, "GET", "/projects/ghost/compare", ""); w.Code != http.StatusNotFound {
+		t.Errorf("unknown project: %d %s", w.Code, w.Body)
+	}
+}
