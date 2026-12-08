@@ -139,6 +139,7 @@ One workspace per database: the tables down the left, four views across the top,
 | **Diagram**   | Tables grouped by what they link to · details card · auto-layout · PNG export                                                  |
 | **Data**      | Rows with sort, search, filters and paging · inline editing · adding and deleting rows · key-following · CSV import and export |
 | **Structure** | Every table at a glance, then one table's columns, keys, checks, delete rules and `CREATE` SQL · edit tables, columns, indexes    |
+| **Compare**   | Another saved project's schema beside this one: tables, columns, keys, views and enums that differ                                |
 | **Export**    | DDL, Prisma, Drizzle, Kysely, TypeORM, GORM, SQLAlchemy, DBML, Mermaid and diagram images                                      |
 
 | Shortcut | Does                     |

@@ -27,6 +27,7 @@ import {
   UpdateRowResponse,
 } from "@/shared/types/rows";
 import { SchemaResponse, RowCounts, type SchemaList } from "@/shared/types/schema";
+import type { Comparison } from "@/shared/types/compare";
 import type { SeedRequest, SeedResponse, SeedSample } from "@/shared/types/seed";
 import type { SavedQuery } from "@/shared/types/queries";
 import type { ChangeSpec, EditingInfo, TableEditing, TableSpec } from "@/shared/types/editing";
@@ -297,6 +298,12 @@ export const api = {
 
   seedSample(body: { table: string; rows: number; nullChance: number }): Promise<SeedSample> {
     return request<SeedSample>("/api/seed/sample", { method: "POST", body: JSON.stringify(body) });
+  },
+
+  /** The open schema against another saved project's; schema picks one of its schemas. */
+  compare(projectId: string, schema?: string): Promise<Comparison> {
+    const q = schema ? `?schema=${encodeURIComponent(schema)}` : "";
+    return request<Comparison>(`/api/projects/${encodeURIComponent(projectId)}/compare${q}`);
   },
 
   projects: {

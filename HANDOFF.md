@@ -1835,4 +1835,12 @@ connection of its own via dial (factored out of connect; never creates a SQLite 
 schemas, reads schema or openingSchema (factored out of schemaCache.pick), closes, diffs the open
 schema against it. GET /api/projects/{id}/compare?schema= → {there {id,name,provider}, schema,
 schemas ([] when one per connection), diff}. Unknown project 404, unknown schema 400, unreachable
-400 with the scrubbed connect error. The open connection is untouched. NEXT step 3: comp first.
+400 with the scrubbed connect error. The open connection is untouched (63dcf25).
+Step 3 UI (comp .impeccable/mocks/schema-compare.html approved): features/compare CompareView, a
+workspace view between Structure and Export (?view=compare&with=<id>&withSchema=); nothing is read
+until a project is picked (no surprise connections). Coral dot = here, ring = there; differing
+column facts marked (factParts, "no default"/"not computed" when absent), keys that differ marked
+whole, view SQL side by side unmarked. States: choose, reading, error + Try again, same schema,
+no other project (link /projects). compareQueryOptions under the schema key, staleTime Infinity.
+e2e/compare.spec.ts; shots d18-harness/compare.config.ts → compare/. NEXT: step 4 (SQL to match)
+is later; ask before merging feat/schema-compare (full-check first).

@@ -30,6 +30,9 @@ export interface ButtonProps extends ComponentProps<"button"> {
   size?: ButtonSize;
 }
 
+/** A button's look, for a link that acts as one. */
+export const buttonClass = (variant: ButtonVariant = "secondary", size: ButtonSize = "md") => cx(BASE, VARIANTS[variant], SIZES[size]);
+
 /** A text button; defaults to type="button" so it never submits a form by accident. */
 export function Button({ variant = "secondary", size = "md", type = "button", className, ...rest }: ButtonProps) {
   return <button type={type} className={cx(BASE, VARIANTS[variant], SIZES[size], className)} {...rest} />;

@@ -4,9 +4,10 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTheme } from "next-themes";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileCode2, ListTree, Network, PanelLeft, PanelRight, Sprout, Table2 } from "lucide-react";
+import { FileCode2, GitCompareArrows, ListTree, Network, PanelLeft, PanelRight, Sprout, Table2 } from "lucide-react";
 import { CanvasStudio } from "@/features/canvas";
 import { SqlDock, useSavedQueries } from "@/features/console";
+import { CompareView } from "@/features/compare";
 import { ExportView, parseInclude } from "@/features/export";
 import { EditTableDialog, NewTableDialog } from "@/features/schema-edit";
 import { SeedDialog } from "@/features/seed";
@@ -40,6 +41,7 @@ const VIEW_TABS = [
   { id: "diagram", label: "Diagram", icon: <Network aria-hidden /> },
   { id: "data", label: "Data", icon: <Table2 aria-hidden /> },
   { id: "structure", label: "Structure", icon: <ListTree aria-hidden /> },
+  { id: "compare", label: "Compare", icon: <GitCompareArrows aria-hidden /> },
   { id: "export", label: "Export", icon: <FileCode2 aria-hidden /> },
 ];
 const TABS_ID = "workspace-view";
@@ -253,7 +255,7 @@ function WorkspaceInner() {
           )}
         </div>
         <TabPanel idPrefix={TABS_ID} id={view} className="relative min-h-0 overflow-hidden">
-          {noTables && view !== "export" ? (
+          {noTables && view !== "export" && view !== "compare" ? (
             <NoTables onOpenSql={openSql} onNewTable={readOnly ? undefined : () => setNewTableOpen(true)} />
           ) : (
             <>
@@ -286,6 +288,7 @@ function WorkspaceInner() {
                   hrefFor={(name) => `/studio/?${nextSearch(params, selectTableUpdates(name))}`}
                 />
               )}
+              {view === "compare" && <CompareView withId={params.get("with")} withSchema={params.get("withSchema")} onChange={(id, s) => go({ with: id, withSchema: s })} />}
               {view === "export" && (
                 <ExportView
                   format={params.get("format")}
