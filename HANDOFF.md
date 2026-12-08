@@ -1781,3 +1781,18 @@ V1.0.0 (user 2026-12-08: "now we are ready for v1"; v0.10.2 = be062ba was the la
  RELEASED v1.0.0 2026-12-08 (tag on c2a06d7; user asked me to tag). Merged branches deleted (user).
  release.yaml ci-passed job: waits (30s polls, 6h cap) for ci.yaml's push run on the tagged commit;
  fails if CI failed/cancelled or never ran (5 min grace). Tested locally on passed, failed, unknown.
+COLUMN CHANGES (feat/column-changes, 2026-12-08; user picked "finish schema editing"). Comp
+ .impeccable/mocks/schema-edit-columns.html approved ("ok continue"): existing columns get type
+ (first option "keep"), Required, default, key; changed controls outlined + "was …"; Indexes section
+ (add/drop, unique); SQLite column facts stay text with the reason (user: rebuild LATER, own step).
+ Step 1a backend: db.ChangeRules{Columns, WholeColumn, TypeUsing, DropForeignKey} (PG: in place,
+ USING col::type, DROP CONSTRAINT; MySQL/MariaDB: one MODIFY COLUMN restated by export.ColumnSQL,
+ the CREATE TABLE column writer pulled out, so collation/comment/ON UPDATE stay; SQLite: none).
+ db.ChangeColumnSQL (kindOf picks how a default is written), DropForeignKeySQL, AddForeignKeySQL.
+ studio ChangeSpec.Changes []ColumnChangeSpec{Column (pre-rename name), Kind, Required, Default,
+ Reference (adds or replaces), DropReference}; order deletes, renames, changes, adds; per column:
+ drop old reference, type/required/default, new reference. Refused before the dialect check: nothing
+ to change, twice, deleted, reference set+drop, drop without one, multi-column key, type of a
+ referencing column or one other tables point to, SET NULL on required; then SQLite "can't change a
+ column in place". EditingInfo.change.columns tells the UI. TestColumnChanges (integration) on PG,
+ MySQL and MariaDB 11.4. Mutation-checked. NEXT 1b: unique + indexes (needs unique constraint names).

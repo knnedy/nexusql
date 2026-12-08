@@ -349,3 +349,49 @@ func TestDropTable(t *testing.T) {
 		t.Fatalf("users, pointed to by nothing now: %v", err)
 	}
 }
+
+func TestColumnChangeChecks(t *testing.T) {
+	ctx := context.Background()
+	s := connected(t)
+	withPosts(t, s)
+	yes := true
+	ref := &studio.RefSpec{Table: "users", Column: "id"}
+	for _, q := range []string{`CREATE TABLE codes (code TEXT UNIQUE)`, `CREATE TABLE uses (code TEXT REFERENCES codes (code))`} {
+		if _, err := s.Query(ctx, q, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.AlterTable(ctx, "codes", studio.ChangeSpec{Changes: []studio.ColumnChangeSpec{{Column: "code", Kind: "integer"}}}, false); !errors.Is(err, studio.ErrConflict) || !strings.Contains(err.Error(), "point to code") {
+		t.Fatalf("err = %v, want the keys pointing to it named", err)
+	}
+	for _, c := range []struct {
+		name string
+		spec studio.ChangeSpec
+		want error
+		says string
+	}{
+		{"an unknown column", studio.ChangeSpec{Changes: []studio.ColumnChangeSpec{{Column: "nope", Required: &yes}}}, studio.ErrInvalid, "nope"},
+		{"nothing in it", studio.ChangeSpec{Changes: []studio.ColumnChangeSpec{{Column: "title"}}}, studio.ErrInvalid, "nothing to change in title"},
+		{"twice", studio.ChangeSpec{Changes: []studio.ColumnChangeSpec{{Column: "title", Required: &yes}, {Column: "title", Kind: "text"}}}, studio.ErrInvalid, "changed twice"},
+		{"changed and deleted", studio.ChangeSpec{Drops: []string{"body"}, Changes: []studio.ColumnChangeSpec{{Column: "body", Required: &yes}}}, studio.ErrInvalid, "both changed and deleted"},
+		{"a reference both set and dropped", studio.ChangeSpec{Changes: []studio.ColumnChangeSpec{{Column: "title", Reference: ref, DropReference: true}}}, studio.ErrInvalid, "either"},
+		{"dropping a reference it hasn't", studio.ChangeSpec{Changes: []studio.ColumnChangeSpec{{Column: "title", DropReference: true}}}, studio.ErrInvalid, "doesn't reference"},
+		{"the type of a referencing column", studio.ChangeSpec{Changes: []studio.ColumnChangeSpec{{Column: "user_id", Kind: "text"}}}, studio.ErrConflict, "takes the type of the key it references"},
+		{"a reference that isn't a key", studio.ChangeSpec{Changes: []studio.ColumnChangeSpec{{Column: "title", Reference: &studio.RefSpec{Table: "posts", Column: "body"}}}}, studio.ErrInvalid, "not a key"},
+		{"the type of a column given a reference", studio.ChangeSpec{Changes: []studio.ColumnChangeSpec{{Column: "title", Kind: "integer", Reference: ref}}}, studio.ErrConflict, "takes the type of the key it references"},
+		{"set to null, yet required", studio.ChangeSpec{Changes: []studio.ColumnChangeSpec{{Column: "title", Required: &yes, Reference: &studio.RefSpec{Table: "users", Column: "id", OnDelete: "SET NULL"}}}}, studio.ErrInvalid, "set to null"},
+		{"SQLite, in place", studio.ChangeSpec{Changes: []studio.ColumnChangeSpec{{Column: "title", Required: &yes}}}, studio.ErrConflict, "can't change a column in place"},
+		{"SQLite, a reference", studio.ChangeSpec{Changes: []studio.ColumnChangeSpec{{Column: "user_id", DropReference: true}}}, studio.ErrConflict, "can't change a column in place"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := s.AlterTable(ctx, "posts", c.spec, false)
+			if !errors.Is(err, c.want) || !strings.Contains(err.Error(), c.says) {
+				t.Fatalf("err = %v, want %v saying %q", err, c.want, c.says)
+			}
+		})
+	}
+	info, err := s.Editing()
+	if err != nil || info.Change.Columns {
+		t.Fatalf("SQLite says it changes columns in place: %+v (err %v)", info.Change, err)
+	}
+}

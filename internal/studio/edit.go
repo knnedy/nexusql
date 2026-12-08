@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/knnedy/nexusql/internal/db"
+	"github.com/knnedy/nexusql/internal/export"
 	"github.com/knnedy/nexusql/internal/sqlscan"
 )
 
@@ -53,15 +54,29 @@ type EditingInfo struct {
 	Types []TypeOption `json:"types"`
 	Add   db.AddRules  `json:"add"`
 	Drop  db.DropRules `json:"drop"`
+	// Change says whether columns that exist can change in place.
+	Change db.ChangeRules `json:"change"`
 	// Atomic: a run of changes undoes together when one is refused.
 	Atomic bool `json:"atomic"`
 }
 
-// ChangeSpec is what the Edit table form sends; it runs deletes, then renames, then adds.
+// ChangeSpec is what the Edit table form sends; it runs deletes, renames, changes, then adds.
 type ChangeSpec struct {
-	Renames []RenameSpec `json:"renames"`
-	Drops   []string     `json:"drops"`
-	Adds    []ColumnSpec `json:"adds"`
+	Renames []RenameSpec       `json:"renames"`
+	Drops   []string           `json:"drops"`
+	Changes []ColumnChangeSpec `json:"changes"`
+	Adds    []ColumnSpec       `json:"adds"`
+}
+
+// ColumnChangeSpec changes a column that exists, named as it was before any rename;
+// what is left out stays. Reference adds a reference or replaces the one it has.
+type ColumnChangeSpec struct {
+	Column        string       `json:"column"`
+	Kind          string       `json:"kind,omitempty"`
+	Required      *bool        `json:"required,omitempty"`
+	Default       *DefaultSpec `json:"default,omitempty"`
+	Reference     *RefSpec     `json:"reference,omitempty"`
+	DropReference bool         `json:"dropReference,omitempty"`
 }
 
 // RenameSpec renames column From to To; the values stay.
@@ -93,7 +108,7 @@ func (s *Service) Editing() (EditingInfo, error) {
 		return EditingInfo{}, err
 	}
 	d := conn.Impl.Editing()
-	out := EditingInfo{Add: d.Add, Drop: d.Drop, Atomic: d.TransactionalDDL}
+	out := EditingInfo{Add: d.Add, Drop: d.Drop, Change: d.Change, Atomic: d.TransactionalDDL}
 	for _, k := range db.ColumnKinds {
 		out.Types = append(out.Types, TypeOption{Kind: string(k), Type: d.Types[k]})
 	}
@@ -178,7 +193,7 @@ func pointing(rels []db.Relation, table string) []PointingKey {
 
 // AlterTable writes the changes to table and, when run, runs them; it returns the SQL.
 func (s *Service) AlterTable(ctx context.Context, table string, spec ChangeSpec, run bool) (string, error) {
-	if len(spec.Renames)+len(spec.Drops)+len(spec.Adds) == 0 {
+	if len(spec.Renames)+len(spec.Drops)+len(spec.Changes)+len(spec.Adds) == 0 {
 		return "", invalid(fmt.Errorf("nothing to change"))
 	}
 	conn, err := s.conn()
@@ -238,6 +253,11 @@ func (s *Service) AlterTable(ctx context.Context, table string, spec ChangeSpec,
 			stmts = append(stmts, db.RenameColumnSQL(conn.Impl, t, f.Name, to))
 		}
 	}
+	changes, err := s.columnChanges(ctx, conn, t, spec.Changes, dropped, renamed, slices.Concat(sch.Relations, sch.Outside))
+	if err != nil {
+		return "", err
+	}
+	stmts = append(stmts, changes...)
 	var added []string
 	for _, c := range spec.Adds {
 		col, err := s.newColumn(ctx, conn, c)
@@ -266,6 +286,117 @@ func (s *Service) AlterTable(ctx context.Context, table string, spec ChangeSpec,
 	}
 	sql := strings.Join(stmts, "\n")
 	return sql, s.runChanges(ctx, conn, sql, run, len(stmts), atomic)
+}
+
+// columnChanges writes the changes to t's existing columns, under their names after renames:
+// a reference goes first, the type, required and default next, a new reference last.
+func (s *Service) columnChanges(ctx context.Context, conn *db.Connection, t db.Table, specs []ColumnChangeSpec, dropped map[string]bool, renamed map[string]string, rels []db.Relation) ([]string, error) {
+	d := conn.Impl.Editing()
+	changed := map[string]bool{}
+	type item struct {
+		c   ColumnChangeSpec
+		f   db.Field
+		own int // its reference in rels, or -1
+		ref *db.Reference
+	}
+	var items []item
+	for _, c := range specs {
+		f, err := field(t, c.Column)
+		if err != nil {
+			return nil, err
+		}
+		own := slices.IndexFunc(rels, func(r db.Relation) bool { return r.SourceTable == t.Name && slices.Contains(r.SourceFields, f.Name) })
+		switch {
+		case c.Kind == "" && c.Required == nil && c.Default == nil && c.Reference == nil && !c.DropReference:
+			return nil, invalid(fmt.Errorf("nothing to change in %s", f.Name))
+		case changed[f.Name]:
+			return nil, invalid(fmt.Errorf("%s is changed twice", f.Name))
+		case dropped[f.Name]:
+			return nil, invalid(fmt.Errorf("%s is both changed and deleted", f.Name))
+		case c.Reference != nil && c.DropReference:
+			return nil, invalid(fmt.Errorf("%s: either set a reference or drop it", f.Name))
+		case c.DropReference && own < 0:
+			return nil, invalid(fmt.Errorf("%s doesn't reference another table", f.Name))
+		case (c.Reference != nil || c.DropReference) && own >= 0 && len(rels[own].SourceFields) > 1:
+			return nil, classed{ErrConflict, fmt.Errorf("%s is part of a key over several columns, which can't change here", f.Name)}
+		case c.Kind != "" && (own >= 0 || c.Reference != nil):
+			return nil, classed{ErrConflict, fmt.Errorf("%s takes the type of the key it references", f.Name)}
+		case c.Kind != "" && slices.ContainsFunc(rels, func(r db.Relation) bool {
+			return r.TargetSchema == "" && r.TargetTable == t.Name && r.SourceTable != t.Name && slices.Contains(r.TargetFields, f.Name)
+		}):
+			return nil, classed{ErrConflict, fmt.Errorf("other tables' keys point to %s, so its type must stay theirs", f.Name)}
+		}
+		changed[f.Name] = true
+		var ref *db.Reference
+		if c.Reference != nil {
+			if ref, err = s.reference(ctx, conn, f.Name, c.Reference); err != nil {
+				return nil, err
+			}
+			required := !f.Nullable
+			if c.Required != nil {
+				required = *c.Required
+			}
+			if ref.OnDelete == db.SetNull && required {
+				return nil, invalid(fmt.Errorf("%s: a required column cannot be set to null when its row is deleted", f.Name))
+			}
+		}
+		items = append(items, item{c, f, own, ref})
+	}
+	if len(items) > 0 && !d.Change.Columns {
+		return nil, classed{ErrConflict, fmt.Errorf("%s: this database can't change a column in place", items[0].f.Name)}
+	}
+	var stmts []string
+	var whole func(db.Field) string
+	for _, it := range items {
+		c, f, own, ref := it.c, it.f, it.own, it.ref
+		var err error
+		if to := renamed[f.Name]; to != "" {
+			f.Name = to
+		}
+		if own >= 0 && (c.DropReference || ref != nil) {
+			stmts = append(stmts, db.DropForeignKeySQL(conn.Impl, d, t, rels[own]))
+		}
+		ch := db.ColumnChange{Field: f, Required: c.Required}
+		if c.Kind != "" {
+			k := db.ColumnKind(c.Kind)
+			ch.Kind = &k
+		}
+		if c.Default != nil {
+			def, err := newDefault(f.Name, *c.Default)
+			if err != nil {
+				return nil, err
+			}
+			ch.Default = &def
+		}
+		if whole == nil && d.Change.WholeColumn {
+			if whole, err = s.columnWriter(ctx, conn); err != nil {
+				return nil, err
+			}
+		}
+		sql, err := db.ChangeColumnSQL(conn.Impl, d, t, ch, whole)
+		if err != nil {
+			return nil, invalid(err)
+		}
+		stmts = append(stmts, sql...)
+		if ref != nil {
+			stmts = append(stmts, db.AddForeignKeySQL(conn.Impl, t, f.Name, ref))
+		}
+	}
+	return stmts, nil
+}
+
+// columnWriter restates a column as the SQL export writes it, for dialects that change whole columns.
+func (s *Service) columnWriter(ctx context.Context, conn *db.Connection) (func(db.Field) string, error) {
+	sch, err := s.schemas.get(ctx, conn, false)
+	if err != nil {
+		return nil, err
+	}
+	dialect, err := db.ExporterFor(conn.Kind)
+	if err != nil {
+		return nil, invalid(err)
+	}
+	m := export.Build(sch, dialect)
+	return func(f db.Field) string { return export.ColumnSQL(m, f) }, nil
 }
 
 // oneEach refuses a table left with two columns of one name, ignoring case.
@@ -326,33 +457,53 @@ func (s *Service) newColumn(ctx context.Context, conn *db.Connection, spec Colum
 	if err != nil {
 		return db.NewColumn{}, err
 	}
-	col := db.NewColumn{Name: name, Kind: db.ColumnKind(spec.Kind), Required: spec.Required, Key: db.ColumnKey(spec.Key)}
-	switch spec.Default.Kind {
-	case "", "none":
-	case "now":
-		col.Default.Now = true
-	case "value":
-		v := spec.Default.Value
-		col.Default.Value = &v
-	default:
-		return db.NewColumn{}, invalid(fmt.Errorf("%s: unknown default %q", name, spec.Default.Kind))
+	def, err := newDefault(name, spec.Default)
+	if err != nil {
+		return db.NewColumn{}, err
 	}
-	if r := spec.References; r != nil {
-		t, err := s.table(ctx, conn, r.Table)
-		if err != nil {
+	col := db.NewColumn{Name: name, Kind: db.ColumnKind(spec.Kind), Required: spec.Required, Default: def, Key: db.ColumnKey(spec.Key)}
+	if spec.References != nil {
+		if col.References, err = s.reference(ctx, conn, name, spec.References); err != nil {
 			return db.NewColumn{}, err
 		}
-		f, err := field(t, r.Column)
-		if err != nil {
-			return db.NewColumn{}, err
-		}
-		single := []string{f.Name}
-		if !slices.Equal(t.PrimaryKey, single) && !slices.ContainsFunc(t.Unique, func(u []string) bool { return slices.Equal(u, single) }) {
-			return db.NewColumn{}, invalid(fmt.Errorf("%s: %s.%s is not a key on its own, so nothing can reference it", name, t.Name, f.Name))
-		}
-		col.References = &db.Reference{Table: t, Field: f, OnDelete: db.RefAction(r.OnDelete)}
 	}
 	return col, nil
+}
+
+// newDefault reads a default as the form sends it.
+func newDefault(col string, spec DefaultSpec) (db.NewDefault, error) {
+	switch spec.Kind {
+	case "", "none":
+		return db.NewDefault{}, nil
+	case "now":
+		return db.NewDefault{Now: true}, nil
+	case "value":
+		v := spec.Value
+		return db.NewDefault{Value: &v}, nil
+	}
+	return db.NewDefault{}, invalid(fmt.Errorf("%s: unknown default %q", col, spec.Kind))
+}
+
+// reference resolves r against the schema: a column that is a key on its own.
+func (s *Service) reference(ctx context.Context, conn *db.Connection, col string, r *RefSpec) (*db.Reference, error) {
+	t, err := s.table(ctx, conn, r.Table)
+	if err != nil {
+		return nil, err
+	}
+	f, err := field(t, r.Column)
+	if err != nil {
+		return nil, err
+	}
+	single := []string{f.Name}
+	if !slices.Equal(t.PrimaryKey, single) && !slices.ContainsFunc(t.Unique, func(u []string) bool { return slices.Equal(u, single) }) {
+		return nil, invalid(fmt.Errorf("%s: %s.%s is not a key on its own, so nothing can reference it", col, t.Name, f.Name))
+	}
+	switch db.RefAction(r.OnDelete) {
+	case "", db.NoAction, db.Restrict, db.Cascade, db.SetNull:
+	default:
+		return nil, invalid(fmt.Errorf("%s: unknown on delete rule %q", col, r.OnDelete))
+	}
+	return &db.Reference{Table: t, Field: f, OnDelete: db.RefAction(r.OnDelete)}, nil
 }
 
 // checkName trims name and refuses what no dialect keeps: nothing, too long, control characters.

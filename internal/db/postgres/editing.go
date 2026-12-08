@@ -10,6 +10,7 @@ var editing = db.EditDialect{
 	},
 	True: "true", False: "false",
 	Add:              db.AddRules{Unique: true, SeparateForeignKey: true, ReferenceDefault: true, TimeDefault: true},
+	Change:           db.ChangeRules{Columns: true, TypeUsing: true, DropForeignKey: "CONSTRAINT"},
 	TransactionalDDL: true,
 }
 

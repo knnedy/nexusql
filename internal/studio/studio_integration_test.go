@@ -4,8 +4,12 @@ package studio_test
 
 import (
 	"context"
+	"fmt"
+	"slices"
+	"strings"
 	"testing"
 
+	"github.com/knnedy/nexusql/internal/db"
 	"github.com/knnedy/nexusql/internal/db/dbtest"
 	_ "github.com/knnedy/nexusql/internal/db/mysql"
 	"github.com/knnedy/nexusql/internal/studio"
@@ -84,5 +88,92 @@ func TestPostgresSchemas(t *testing.T) {
 	}
 	if list, err = s.Schemas(ctx); err != nil || list.Active != "public" {
 		t.Fatalf("Schemas = %+v (err %v), want public active", list, err)
+	}
+}
+
+// Edit table changes existing columns in place, after renames, keeping their values; MySQL
+// restates the whole column, so what the form doesn't touch (a comment) stays.
+func TestColumnChanges(t *testing.T) {
+	for name, open := range map[string]func(*testing.T) string{"postgres": dbtest.PostgresDB, "mysql": dbtest.MySQLDB} {
+		t.Run(name, func(t *testing.T) {
+			s := newService(t)
+			ctx := context.Background()
+			if _, err := s.Connect(ctx, open(t), "changes"); err != nil {
+				t.Fatal(err)
+			}
+			setup := []string{
+				`CREATE TABLE authors (id integer PRIMARY KEY)`,
+				`CREATE TABLE publishers (id integer PRIMARY KEY)`,
+				`CREATE TABLE books (id integer PRIMARY KEY, price integer, pages integer, author_id integer, publisher_id integer, FOREIGN KEY (author_id) REFERENCES authors (id), FOREIGN KEY (publisher_id) REFERENCES publishers (id))`,
+				`INSERT INTO authors VALUES (1)`,
+				`INSERT INTO publishers VALUES (1)`,
+				`INSERT INTO books VALUES (1, 250, 12, 1, 1)`,
+			}
+			if name == "mysql" {
+				setup = append(setup, `ALTER TABLE books ADD COLUMN note varchar(40) COMMENT 'kept'`)
+			}
+			for _, sql := range setup {
+				if _, err := s.Query(ctx, sql, true); err != nil {
+					t.Fatalf("%s: %v", sql, err)
+				}
+			}
+			yes := true
+			spec := studio.ChangeSpec{
+				Renames: []studio.RenameSpec{{From: "pages", To: "page_count"}},
+				Changes: []studio.ColumnChangeSpec{
+					{Column: "price", Kind: "decimal", Default: &studio.DefaultSpec{Kind: "value", Value: "0"}},
+					{Column: "pages", Required: &yes},
+					{Column: "publisher_id", Reference: &studio.RefSpec{Table: "publishers", Column: "id", OnDelete: "SET NULL"}},
+					{Column: "author_id", DropReference: true},
+				},
+			}
+			if name == "mysql" {
+				spec.Changes = append(spec.Changes, studio.ColumnChangeSpec{Column: "note", Required: &yes})
+				if _, err := s.Query(ctx, `UPDATE books SET note = 'n'`, true); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if _, err := s.AlterTable(ctx, "books", spec, true); err != nil {
+				t.Fatal(err)
+			}
+			sch, err := s.Schema(ctx, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			books, _ := sch.Table("books")
+			col := func(n string) db.Field {
+				for _, f := range books.Fields {
+					if f.Name == n {
+						return f
+					}
+				}
+				t.Fatalf("no column %s in %+v", n, books.Fields)
+				return db.Field{}
+			}
+			if f := col("price"); f.Type != db.FieldTypeNumeric || f.DefaultValue == nil || !strings.Contains(*f.DefaultValue, "0") {
+				t.Errorf("price = %s default %v, want a decimal defaulting to 0", f.NativeType, f.DefaultValue)
+			}
+			if col("page_count").Nullable {
+				t.Error("page_count is still nullable")
+			}
+			if name == "mysql" {
+				if f := col("note"); f.Nullable || f.Comment != "kept" {
+					t.Errorf("note = nullable %v, comment %q; want required and its comment kept", f.Nullable, f.Comment)
+				}
+			}
+			var refs []string
+			for _, r := range sch.Relations {
+				if r.SourceTable == "books" {
+					refs = append(refs, r.SourceField+">"+r.TargetTable+" "+string(r.OnDelete))
+				}
+			}
+			if !slices.Equal(refs, []string{"publisher_id>publishers SET NULL"}) {
+				t.Errorf("references %q, want only publisher_id, set null", refs)
+			}
+			page, err := s.Rows(ctx, studio.RowsQuery{Table: "books", Limit: 1})
+			if err != nil || len(page.Rows) != 1 || !strings.HasPrefix(fmt.Sprint(page.Rows[0]["price"]), "250") {
+				t.Errorf("rows %+v (err %v), want price 250 kept", page.Rows, err)
+			}
+		})
 	}
 }
