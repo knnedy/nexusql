@@ -1820,4 +1820,4 @@ COLUMN CHANGES (feat/column-changes, 2026-12-08; user picked "finish schema edit
  Base UI resets an unlisted controlled Select value (masks the kind-reset mutant; explicit reset kept).
  Merged + pushed 810cf7e. CI failed on it: export round-trips (export, mariadb jobs) compared
  uniqueKeys, which ORMs name their own way (GORM uni_users_email). dbtest comparable() now drops
- UniqueKeys; Unique sets still compare. make full-check skips -exportcheck, so it missed this.
+ UniqueKeys; Unique sets still compare. make full-check now ends with export-check (it missed this).

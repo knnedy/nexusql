@@ -65,11 +65,12 @@ web-check:
 # Everything CI runs.
 check: vet test go-build web-check
 
-# Before a merge, push, tag or release. CI runs the MariaDB matrix; e2e runs alone,
-# since its browser tests time out when the containers and compiles share the CPU.
+# Before a merge, push, tag or release. CI runs the MariaDB matrix; e2e and the ORM
+# round-trips run alone, since browser tests time out when containers share the CPU.
 full-check: build
 	$(MAKE) -j --output-sync=target full-go full-web
 	$(MAKE) full-e2e
+	$(MAKE) export-check
 
 # The integration tag adds files, so this run is the unit tests too.
 full-go:
