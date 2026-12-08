@@ -1821,3 +1821,13 @@ COLUMN CHANGES (feat/column-changes, 2026-12-08; user picked "finish schema edit
  Merged + pushed 810cf7e. CI failed on it: export round-trips (export, mariadb jobs) compared
  uniqueKeys, which ORMs name their own way (GORM uni_users_email). dbtest comparable() now drops
  UniqueKeys; Unique sets still compare. make full-check now ends with export-check (it missed this).
+
+SCHEMA COMPARE (feat/schema-compare, from main e8da7bc, 2026-12-09). User chose: compare two
+saved projects (the open one = "here", another = "there"), read-only. Plan: 1 db.Compare (pure);
+2 read the other project's schema beside the open connection + API; 3 UI (comp first); 4 later:
+SQL to make one side match. Step 1: internal/db/compare.go Compare(here, there) SchemaDiff
+{tables, views, enums}, only what differs, by name. Columns: type (case-insensitive), required,
+default, computes. Keys as text: primary key, unique sets, references (matched by source columns,
+so target/on delete changes show as both), indexes and checks matched by shape (names ignored,
+environments name them differently). Not compared: column order, comments, sequences, triggers.
+Mutation-checked. NEXT step 2.
