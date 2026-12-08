@@ -5,8 +5,40 @@ on:
       - "v*"
 permissions:
   contents: write
+  actions: read
 jobs:
+  # A tag publishes only a commit whose CI on main passed; it waits while that CI still runs.
+  ci-passed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360 # macOS runners have queued for hours
+    steps:
+      - name: wait for ci on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 720); do
+            run=$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yaml --commit "$GITHUB_SHA" --event push \
+              --limit 1 --json status,conclusion,url -q '.[] | "\(.status) \(.conclusion) \(.url)"')
+            if [ -z "$run" ]; then
+              # The push to main may still be registering; after 5 minutes, there is none.
+              if [ "$i" -ge 10 ]; then
+                echo "::error::No CI run for $GITHUB_SHA. Push it to main, let CI pass, then tag it."
+                exit 1
+              fi
+            else
+              set -- $run
+              if [ "$1" = completed ]; then
+                [ "$2" = success ] && { echo "CI passed: $3"; exit 0; }
+                echo "::error::CI on this commit ended in $2: $3"
+                exit 1
+              fi
+              echo "CI $1: $3"
+            fi
+            sleep 30
+          done
+          exit 1
   release:
+    needs: ci-passed
     runs-on: ubuntu-latest
     steps:
       - name: checkout

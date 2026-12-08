@@ -1778,3 +1778,6 @@ V1.0.0 (user 2026-12-08: "now we are ready for v1"; v0.10.2 = be062ba was the la
  docs/releases/v1.0.0.md (rows, CSV import, saved queries, schema editing, back link, PG numbering,
  tabs scrollbar). The user tags. Own SQLite store DROPPED: projects.json and queries.json already
  reread on every call, so other instances' saves aren't lost; only same-millisecond saves race.
+ RELEASED v1.0.0 2026-12-08 (tag on c2a06d7; user asked me to tag). Merged branches deleted (user).
+ release.yaml ci-passed job: waits (30s polls, 6h cap) for ci.yaml's push run on the tagged commit;
+ fails if CI failed/cancelled or never ran (5 min grace). Tested locally on passed, failed, unknown.
