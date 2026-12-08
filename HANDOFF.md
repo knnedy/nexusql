@@ -1795,4 +1795,15 @@ COLUMN CHANGES (feat/column-changes, 2026-12-08; user picked "finish schema edit
  to change, twice, deleted, reference set+drop, drop without one, multi-column key, type of a
  referencing column or one other tables point to, SET NULL on required; then SQLite "can't change a
  column in place". EditingInfo.change.columns tells the UI. TestColumnChanges (integration) on PG,
- MySQL and MariaDB 11.4. Mutation-checked. NEXT 1b: unique + indexes (needs unique constraint names).
+ MySQL and MariaDB 11.4. Mutation-checked (784ddbf).
+ Step 1b backend: Table.UniqueKeys []UniqueKey{Name, Columns, Constraint} beside Unique, same order
+ (PG: pg_constraint contype u; SQLite: index_list origin "u"; MySQL can't tell, DROP INDEX drops
+ both). ChangeRules DropIndexOn (MySQL), DropUniqueConstraint (PG CONSTRAINT, MySQL INDEX, SQLite ""
+ = a declared UNIQUE stays until a rebuild). db CreateIndexSQL, DropIndexSQL (PG schema-qualified),
+ DropUniqueSQL. ChangeSpec.DropIndexes (indexes and unique keys by name) run first, AddIndexes
+ {name, columns as the table will have them, unique} last; a dropped index frees its columns for
+ DropBlocked and its name. Refused: unknown, twice, no name/columns, missing or repeated column,
+ name taken in the schema, two of one name, a key other tables point to (uniqueLocked), SQLite's
+ declared UNIQUE. TableEditing.lockedIndexes says why. Conformance "names unique keys…" on all five;
+ TestIndexChanges (SQLite, runs); TestColumnChanges drops a declared UNIQUE on PG/MySQL. Mutation-
+ checked. NEXT step 2: the form (comp schema-edit-columns.html).

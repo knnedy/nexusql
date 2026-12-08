@@ -104,10 +104,10 @@ func TestColumnChanges(t *testing.T) {
 			setup := []string{
 				`CREATE TABLE authors (id integer PRIMARY KEY)`,
 				`CREATE TABLE publishers (id integer PRIMARY KEY)`,
-				`CREATE TABLE books (id integer PRIMARY KEY, price integer, pages integer, author_id integer, publisher_id integer, FOREIGN KEY (author_id) REFERENCES authors (id), FOREIGN KEY (publisher_id) REFERENCES publishers (id))`,
+				`CREATE TABLE books (id integer PRIMARY KEY, price integer, pages integer, author_id integer, publisher_id integer, isbn varchar(20) UNIQUE, FOREIGN KEY (author_id) REFERENCES authors (id), FOREIGN KEY (publisher_id) REFERENCES publishers (id))`,
 				`INSERT INTO authors VALUES (1)`,
 				`INSERT INTO publishers VALUES (1)`,
-				`INSERT INTO books VALUES (1, 250, 12, 1, 1)`,
+				`INSERT INTO books VALUES (1, 250, 12, 1, 1, 'x')`,
 			}
 			if name == "mysql" {
 				setup = append(setup, `ALTER TABLE books ADD COLUMN note varchar(40) COMMENT 'kept'`)
@@ -117,9 +117,18 @@ func TestColumnChanges(t *testing.T) {
 					t.Fatalf("%s: %v", sql, err)
 				}
 			}
+			before, err := s.Schema(ctx, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			table, _ := before.Table("books")
+			if len(table.UniqueKeys) != 1 {
+				t.Fatalf("unique keys %+v, want isbn's", table.UniqueKeys)
+			}
 			yes := true
 			spec := studio.ChangeSpec{
-				Renames: []studio.RenameSpec{{From: "pages", To: "page_count"}},
+				DropIndexes: []string{table.UniqueKeys[0].Name},
+				Renames:     []studio.RenameSpec{{From: "pages", To: "page_count"}},
 				Changes: []studio.ColumnChangeSpec{
 					{Column: "price", Kind: "decimal", Default: &studio.DefaultSpec{Kind: "value", Value: "0"}},
 					{Column: "pages", Required: &yes},
@@ -141,6 +150,9 @@ func TestColumnChanges(t *testing.T) {
 				t.Fatal(err)
 			}
 			books, _ := sch.Table("books")
+			if len(books.UniqueKeys) != 0 {
+				t.Errorf("isbn is still unique: %+v", books.UniqueKeys)
+			}
 			col := func(n string) db.Field {
 				for _, f := range books.Fields {
 					if f.Name == n {

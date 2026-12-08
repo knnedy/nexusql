@@ -37,11 +37,11 @@ func (p *provider) IntrospectSchema(ctx context.Context, schema string) (*db.Sch
 		if err != nil {
 			return nil, fmt.Errorf("introspect columns for %s: %w", name, err)
 		}
-		unique, indexes, err := p.indexes(ctx, name)
+		keys, indexes, err := p.indexes(ctx, name)
 		if err != nil {
 			return nil, fmt.Errorf("introspect indexes for %s: %w", name, err)
 		}
-		t := db.Table{Name: name, Schema: "", Fields: fields, PrimaryKey: pk, Unique: unique, Indexes: indexes, Checks: tableChecks}
+		t := db.Table{Name: name, Schema: "", Fields: fields, PrimaryKey: pk, Unique: uniqueSets(keys), UniqueKeys: keys, Indexes: indexes, Checks: tableChecks}
 		t.ApplyChecks(sqlscan.SQLite, nil)
 		tables = append(tables, t)
 
@@ -325,3 +325,12 @@ func defaultExpr(v string) string {
 
 // Schemas is nil: a connection reaches one database.
 func (p *provider) Schemas(context.Context) ([]db.SchemaName, error) { return nil, nil }
+
+// uniqueSets are the keys' column sets, in order; nil when there are none.
+func uniqueSets(keys []db.UniqueKey) [][]string {
+	var out [][]string
+	for _, k := range keys {
+		out = append(out, k.Columns)
+	}
+	return out
+}

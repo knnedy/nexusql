@@ -15,7 +15,8 @@ SELECT t.relname, ic.relname, i.indisunique, i.indisprimary,
   array_agg(coalesce(a.attname::text, '') ORDER BY k.ord),
   array_agg(pg_get_indexdef(i.indexrelid, k.ord::int, true) ORDER BY k.ord),
   array_agg((i.indoption[k.ord - 1] & 1) = 1 ORDER BY k.ord),
-  coalesce(pg_get_expr(i.indpred, i.indrelid, true), '')
+  coalesce(pg_get_expr(i.indpred, i.indrelid, true), ''),
+  EXISTS (SELECT 1 FROM pg_constraint c WHERE c.conindid = i.indexrelid AND c.contype = 'u')
 FROM pg_index i
 JOIN pg_class t ON t.oid = i.indrelid
 JOIN pg_class ic ON ic.oid = i.indexrelid
@@ -45,10 +46,10 @@ func (p *provider) introspectIndexes(ctx context.Context, schema string, tables 
 	}
 	for rows.Next() {
 		var table, index, where string
-		var unique, primary bool
+		var unique, primary, constraint bool
 		var cols, defs []string
 		var descs []bool
-		if err := rows.Scan(&table, &index, &unique, &primary, &cols, &defs, &descs, &where); err != nil {
+		if err := rows.Scan(&table, &index, &unique, &primary, &cols, &defs, &descs, &where, &constraint); err != nil {
 			return err
 		}
 		ix := db.Index{Name: index, Columns: []string{}, Where: where}
@@ -76,6 +77,7 @@ func (p *provider) introspectIndexes(ctx context.Context, schema string, tables 
 		}
 		if unique && where == "" && len(ix.Columns) == len(ix.Parts) {
 			t.Unique = append(t.Unique, ix.Columns)
+			t.UniqueKeys = append(t.UniqueKeys, db.UniqueKey{Name: index, Columns: ix.Columns, Constraint: constraint})
 			continue
 		}
 		ix.Unique = unique

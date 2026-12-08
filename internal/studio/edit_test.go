@@ -395,3 +395,99 @@ func TestColumnChangeChecks(t *testing.T) {
 		t.Fatalf("SQLite says it changes columns in place: %+v (err %v)", info.Change, err)
 	}
 }
+
+func TestIndexChanges(t *testing.T) {
+	ctx := context.Background()
+	s := connected(t)
+	withPosts(t, s)
+	for _, q := range []string{
+		`CREATE TABLE codes (code TEXT UNIQUE)`,
+		`CREATE TABLE coded (code TEXT, alt TEXT)`,
+		`CREATE UNIQUE INDEX coded_code ON coded (code)`,
+		`CREATE UNIQUE INDEX coded_alt ON coded (alt)`,
+		`CREATE TABLE uses (code TEXT REFERENCES coded (code))`,
+	} {
+		if _, err := s.Query(ctx, q, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	t.Run("drops indexes first and creates them last, on the columns' new names", func(t *testing.T) {
+		spec := studio.ChangeSpec{
+			DropIndexes: []string{"posts_title"},
+			Drops:       []string{"title"}, // indexed, so SQLite refuses it unless the index goes first
+			Renames:     []studio.RenameSpec{{From: "body", To: "text"}},
+			AddIndexes:  []studio.IndexSpec{{Name: "posts_user_text", Columns: []string{"user_id", "text"}}, {Name: "posts_text_key", Columns: []string{"text"}, Unique: true}},
+		}
+		sql, err := s.AlterTable(ctx, "posts", spec, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lines := strings.Split(sql, "\n")
+		if len(lines) != 7 || !strings.HasPrefix(lines[1], `DROP INDEX `) || !strings.Contains(lines[2], `DROP COLUMN "title"`) ||
+			lines[4] != `CREATE INDEX "posts_user_text" ON "posts" ("user_id", "text");` || lines[6] != `COMMIT;` {
+			t.Fatalf("sql =\n%s", sql)
+		}
+		if _, err := s.AlterTable(ctx, "posts", spec, true); err != nil {
+			t.Fatal(err)
+		}
+		sch, _ := s.Schema(ctx, "")
+		posts, _ := sch.Table("posts")
+		if len(posts.Indexes) != 1 || posts.Indexes[0].Name != "posts_user_text" || len(posts.UniqueKeys) != 1 || posts.UniqueKeys[0].Name != "posts_text_key" {
+			t.Fatalf("indexes %+v, unique %+v", posts.Indexes, posts.UniqueKeys)
+		}
+	})
+
+	for _, c := range []struct {
+		name  string
+		table string
+		spec  studio.ChangeSpec
+		want  error
+		says  string
+	}{
+		{"an unknown index", "posts", studio.ChangeSpec{DropIndexes: []string{"nope"}}, studio.ErrInvalid, "no index named nope"},
+		{"dropped twice", "posts", studio.ChangeSpec{DropIndexes: []string{"posts_user_text", "posts_user_text"}}, studio.ErrInvalid, "twice"},
+		{"no name", "posts", studio.ChangeSpec{AddIndexes: []studio.IndexSpec{{Columns: []string{"text"}}}}, studio.ErrInvalid, "needs a name"},
+		{"no columns", "posts", studio.ChangeSpec{AddIndexes: []studio.IndexSpec{{Name: "x"}}}, studio.ErrInvalid, "at least one column"},
+		{"a column it won't have", "posts", studio.ChangeSpec{Renames: []studio.RenameSpec{{From: "text", To: "words"}}, AddIndexes: []studio.IndexSpec{{Name: "x", Columns: []string{"text"}}}}, studio.ErrInvalid, "no column text"},
+		{"a column twice", "posts", studio.ChangeSpec{AddIndexes: []studio.IndexSpec{{Name: "x", Columns: []string{"text", "text"}}}}, studio.ErrInvalid, "twice"},
+		{"a name taken", "posts", studio.ChangeSpec{AddIndexes: []studio.IndexSpec{{Name: "CODED_CODE", Columns: []string{"text"}}}}, studio.ErrConflict, "already exists"},
+		{"two of one name", "posts", studio.ChangeSpec{AddIndexes: []studio.IndexSpec{{Name: "x", Columns: []string{"text"}}, {Name: "X", Columns: []string{"user_id"}}}}, studio.ErrInvalid, "two indexes named"},
+		{"a key others point to", "coded", studio.ChangeSpec{DropIndexes: []string{"coded_code"}}, studio.ErrConflict, "uses points to it"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := s.AlterTable(ctx, c.table, c.spec, false)
+			if !errors.Is(err, c.want) || !strings.Contains(err.Error(), c.says) {
+				t.Fatalf("err = %v, want %v saying %q", err, c.want, c.says)
+			}
+		})
+	}
+
+	t.Run("a dropped index frees its name", func(t *testing.T) {
+		if _, err := s.AlterTable(ctx, "posts", studio.ChangeSpec{DropIndexes: []string{"posts_user_text"}, AddIndexes: []studio.IndexSpec{{Name: "posts_user_text", Columns: []string{"user_id"}}}}, false); err != nil {
+			t.Fatal(err)
+		}
+	})
+
+	t.Run("says which indexes can't go, and why", func(t *testing.T) {
+		codes, err := s.TableEditing(ctx, "codes")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(codes.LockedIndexes) != 1 {
+			t.Fatalf("codes locked %v, want its UNIQUE", codes.LockedIndexes)
+		}
+		for name, why := range codes.LockedIndexes {
+			if _, err := s.AlterTable(ctx, "codes", studio.ChangeSpec{DropIndexes: []string{name}}, false); !errors.Is(err, studio.ErrConflict) || !strings.Contains(why, "written into the table") || !strings.Contains(err.Error(), why) {
+				t.Fatalf("%s: why %q, err %v", name, why, err)
+			}
+		}
+		coded, _ := s.TableEditing(ctx, "coded")
+		if len(coded.LockedIndexes) != 1 || coded.LockedIndexes["coded_code"] != "uses points to it." {
+			t.Fatalf("coded locked %v", coded.LockedIndexes)
+		}
+		if posts, _ := s.TableEditing(ctx, "posts"); len(posts.LockedIndexes) != 0 {
+			t.Fatalf("posts locked %v", posts.LockedIndexes)
+		}
+	})
+}

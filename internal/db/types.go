@@ -129,6 +129,8 @@ type Table struct {
 	// Unique lists each unique constraint or full unique index other than the
 	// primary key, as column names in key order.
 	Unique [][]string `json:"unique,omitempty"`
+	// UniqueKeys name the Unique sets, in the same order.
+	UniqueKeys []UniqueKey `json:"uniqueKeys,omitempty"`
 	// Indexes are the plain (non-unique) column indexes, by name; partial and
 	// expression indexes are left out.
 	Indexes []Index `json:"indexes,omitempty"`
@@ -188,6 +190,14 @@ const (
 
 // Index is a non-unique index on columns, in key order.
 // Index is an index other than the primary key and the plain unique ones in Table.Unique.
+// UniqueKey is one unique column set by name; Constraint: a UNIQUE declared on the table,
+// where the database tells it apart from CREATE UNIQUE INDEX (Postgres, SQLite).
+type UniqueKey struct {
+	Name       string   `json:"name"`
+	Columns    []string `json:"columns"`
+	Constraint bool     `json:"constraint,omitempty"`
+}
+
 type Index struct {
 	Name string `json:"name"`
 	// Columns are the column parts, in order; an expression part adds none.

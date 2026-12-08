@@ -71,6 +71,7 @@ func (p *provider) introspectIndexes(ctx context.Context, schema string, tables 
 			t.PrimaryKey = ix.Columns
 		case ix.Unique && len(ix.Columns) == len(ix.Parts):
 			t.Unique = append(t.Unique, ix.Columns)
+			t.UniqueKeys = append(t.UniqueKeys, db.UniqueKey{Name: k.index, Columns: ix.Columns})
 		default:
 			t.Indexes = append(t.Indexes, *ix)
 		}

@@ -64,6 +64,10 @@ type ChangeRules struct {
 	TypeUsing   bool `json:"-"` // a type change converts the values with USING col::type
 	// DropForeignKey is the word ALTER TABLE ... DROP takes before a foreign key's name.
 	DropForeignKey string `json:"-"`
+	DropIndexOn    bool   `json:"-"` // DROP INDEX name ON table, the index name bare
+	// DropUniqueConstraint is the word ALTER TABLE ... DROP takes before a UNIQUE declared on
+	// the table; "": such a UNIQUE stays until the table is rebuilt.
+	DropUniqueConstraint string `json:"-"`
 }
 
 // AddRules are what ALTER TABLE ... ADD COLUMN allows beyond a plain column.
@@ -467,4 +471,36 @@ func DropForeignKeySQL(q Quoter, d EditDialect, t Table, r Relation) string {
 // AddForeignKeySQL makes the existing column col reference r.
 func AddForeignKeySQL(q Quoter, t Table, col string, r *Reference) string {
 	return "ALTER TABLE " + q.QuoteTable(t) + " ADD FOREIGN KEY (" + q.QuoteIdentifier(col) + ") " + references(q, r) + ";"
+}
+
+// CreateIndexSQL indexes cols of t, in order, under name.
+func CreateIndexSQL(q Quoter, t Table, name string, cols []string, unique bool) string {
+	kind := "INDEX"
+	if unique {
+		kind = "UNIQUE INDEX"
+	}
+	quoted := make([]string, len(cols))
+	for i, c := range cols {
+		quoted[i] = q.QuoteIdentifier(c)
+	}
+	return "CREATE " + kind + " " + q.QuoteIdentifier(name) + " ON " + q.QuoteTable(t) + " (" + strings.Join(quoted, ", ") + ");"
+}
+
+// DropIndexSQL drops t's index name.
+func DropIndexSQL(q Quoter, d EditDialect, t Table, name string) string {
+	if d.Change.DropIndexOn {
+		return "DROP INDEX " + q.QuoteIdentifier(name) + " ON " + q.QuoteTable(t) + ";"
+	}
+	return "DROP INDEX " + q.QuoteTable(Table{Name: name, Schema: t.Schema}) + ";"
+}
+
+// DropUniqueSQL drops one of t's unique keys: a constraint as one, a unique index as an index.
+func DropUniqueSQL(q Quoter, d EditDialect, t Table, k UniqueKey) (string, error) {
+	if !k.Constraint {
+		return DropIndexSQL(q, d, t, k.Name), nil
+	}
+	if d.Change.DropUniqueConstraint == "" {
+		return "", fmt.Errorf("%s: this database can't remove a UNIQUE written into the table without rebuilding it", k.Name)
+	}
+	return "ALTER TABLE " + q.QuoteTable(t) + " DROP " + d.Change.DropUniqueConstraint + " " + q.QuoteIdentifier(k.Name) + ";", nil
 }

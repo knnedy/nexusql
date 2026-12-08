@@ -13,15 +13,15 @@ import (
 )
 
 // indexes lists the table's plain unique column sets (constraints and full unique indexes),
-// then its other indexes by name, with their sort order, expressions and WHERE.
-func (p *provider) indexes(ctx context.Context, table string) ([][]string, []db.Index, error) {
+// by name, then its other indexes by name, with their sort order, expressions and WHERE.
+func (p *provider) indexes(ctx context.Context, table string) ([]db.UniqueKey, []db.Index, error) {
 	rows, err := p.conn.QueryContext(ctx, fmt.Sprintf("PRAGMA index_list(%s)", quoteIdent(table)))
 	if err != nil {
 		return nil, nil, err
 	}
 	type entry struct {
-		name            string
-		unique, partial bool
+		name                      string
+		unique, partial, declared bool
 	}
 	var list []entry
 	for rows.Next() {
@@ -32,7 +32,7 @@ func (p *provider) indexes(ctx context.Context, table string) ([][]string, []db.
 			return nil, nil, err
 		}
 		if origin != "pk" {
-			list = append(list, entry{name, unique == 1, partial == 1})
+			list = append(list, entry{name, unique == 1, partial == 1, origin == "u"})
 		}
 	}
 	rows.Close() // the one connection is needed for the queries below
@@ -40,7 +40,7 @@ func (p *provider) indexes(ctx context.Context, table string) ([][]string, []db.
 		return nil, nil, err
 	}
 
-	var sets [][]string
+	var keys []db.UniqueKey
 	var idx []db.Index
 	for _, e := range slices.Backward(list) { // index_list lists newest first
 		ix, err := p.index(ctx, e.name)
@@ -48,14 +48,14 @@ func (p *provider) indexes(ctx context.Context, table string) ([][]string, []db.
 			return nil, nil, err
 		}
 		if e.unique && !e.partial && len(ix.Columns) == len(ix.Parts) {
-			sets = append(sets, ix.Columns)
+			keys = append(keys, db.UniqueKey{Name: e.name, Columns: ix.Columns, Constraint: e.declared})
 			continue
 		}
 		ix.Unique = e.unique
 		idx = append(idx, ix)
 	}
 	slices.SortFunc(idx, func(a, b db.Index) int { return cmp.Compare(a.Name, b.Name) })
-	return sets, idx, nil
+	return keys, idx, nil
 }
 
 // index reads one index's key parts; expressions and WHERE come from its CREATE INDEX.

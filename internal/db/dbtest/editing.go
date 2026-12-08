@@ -233,6 +233,68 @@ func testEditing(t *testing.T, h Harness) {
 		}
 	})
 
+	t.Run("names unique keys, then drops and creates them and indexes", func(t *testing.T) {
+		mustExec(t, p, "CREATE TABLE uniq (id INTEGER PRIMARY KEY, a VARCHAR(20), b VARCHAR(20), c VARCHAR(20), UNIQUE (a))")
+		mustExec(t, p, "CREATE UNIQUE INDEX uniq_b ON uniq (b)")
+		mustExec(t, p, "CREATE INDEX uniq_c ON uniq (c)")
+		u := tableOf(t, p, "uniq")
+		if len(u.UniqueKeys) != 2 || len(u.Unique) != 2 {
+			t.Fatalf("unique keys %+v, want a and b", u.UniqueKeys)
+		}
+		var declared db.UniqueKey
+		for i, k := range u.UniqueKeys {
+			if !slices.Equal(k.Columns, u.Unique[i]) || k.Name == "" {
+				t.Fatalf("key %+v doesn't name unique set %v", k, u.Unique[i])
+			}
+			if slices.Equal(k.Columns, []string{"b"}) && (k.Name != "uniq_b" || k.Constraint) {
+				t.Errorf("index key %+v, want uniq_b, not a constraint", k)
+			}
+			if slices.Equal(k.Columns, []string{"a"}) {
+				declared = k
+			}
+		}
+		if declared.Constraint != (d.Change.DropUniqueConstraint != "INDEX") {
+			t.Errorf("declared UNIQUE %+v: Constraint should be told apart unless DROP INDEX drops both", declared)
+		}
+		drop, err := db.DropUniqueSQL(p, d, u, declared)
+		if d.Change.DropUniqueConstraint == "" {
+			if err == nil {
+				t.Errorf("DropUniqueSQL = %s, but the dialect can't drop a declared UNIQUE", drop)
+			}
+		} else {
+			mustExec(t, p, drop)
+		}
+		for _, k := range u.UniqueKeys {
+			if k.Name == "uniq_b" {
+				sql, err := db.DropUniqueSQL(p, d, u, k)
+				if err != nil {
+					t.Fatal(err)
+				}
+				mustExec(t, p, sql)
+			}
+		}
+		mustExec(t, p, db.DropIndexSQL(p, d, u, "uniq_c"))
+		mustExec(t, p, db.CreateIndexSQL(p, u, "uniq_bc", []string{"b", "c"}, false))
+		mustExec(t, p, db.CreateIndexSQL(p, u, "uniq_c_key", []string{"c"}, true))
+		u = tableOf(t, p, "uniq")
+		var keys, idx []string
+		for _, k := range u.UniqueKeys {
+			keys = append(keys, k.Name)
+		}
+		for _, ix := range u.Indexes {
+			idx = append(idx, ix.Name)
+		}
+		wantKeys := []string{"uniq_c_key"}
+		if d.Change.DropUniqueConstraint == "" {
+			wantKeys = []string{declared.Name, "uniq_c_key"}
+		}
+		slices.Sort(keys)
+		slices.Sort(wantKeys)
+		if !slices.Equal(keys, wantKeys) || !slices.Equal(idx, []string{"uniq_bc"}) {
+			t.Errorf("after: unique %v, indexes %v; want %v and [uniq_bc]", keys, idx, wantKeys)
+		}
+	})
+
 	t.Run("drops a table", func(t *testing.T) {
 		mustExec(t, p, "CREATE TABLE scratch (id INTEGER PRIMARY KEY)")
 		mustExec(t, p, db.DropTableSQL(p, tableOf(t, p, "scratch")))

@@ -333,3 +333,38 @@ func TestForeignKeySQL(t *testing.T) {
 }
 
 func ptr(s string) *string { return &s }
+
+func TestIndexSQL(t *testing.T) {
+	pg, my, lite := pgEdit, pgEdit, pgEdit
+	pg.Change = ChangeRules{DropUniqueConstraint: "CONSTRAINT"}
+	my.Change = ChangeRules{DropIndexOn: true, DropUniqueConstraint: "INDEX"}
+	for got, want := range map[string]string{
+		CreateIndexSQL(pgQuote{}, books, "by_title", []string{"title", "year"}, false): `CREATE INDEX "by_title" ON "public"."books" ("title", "year");`,
+		CreateIndexSQL(pgQuote{}, books, "books_isbn_key", []string{"isbn"}, true):     `CREATE UNIQUE INDEX "books_isbn_key" ON "public"."books" ("isbn");`,
+		DropIndexSQL(pgQuote{}, pg, books, "by_title"):                                 `DROP INDEX "public"."by_title";`,
+		DropIndexSQL(pgQuote{}, my, books, "by_title"):                                 `DROP INDEX "by_title" ON "public"."books";`,
+	} {
+		if got != want {
+			t.Errorf("got  %s\nwant %s", got, want)
+		}
+	}
+	key := UniqueKey{Name: "books_isbn_key", Columns: []string{"isbn"}, Constraint: true}
+	for _, c := range []struct {
+		d    EditDialect
+		k    UniqueKey
+		want string
+	}{
+		{pg, key, `ALTER TABLE "public"."books" DROP CONSTRAINT "books_isbn_key";`},
+		{my, key, `ALTER TABLE "public"."books" DROP INDEX "books_isbn_key";`},
+		{pg, UniqueKey{Name: "isbn_once", Columns: []string{"isbn"}}, `DROP INDEX "public"."isbn_once";`},
+		{lite, UniqueKey{Name: "isbn_once", Columns: []string{"isbn"}}, `DROP INDEX "public"."isbn_once";`},
+	} {
+		got, err := DropUniqueSQL(pgQuote{}, c.d, books, c.k)
+		if err != nil || got != c.want {
+			t.Errorf("%+v: got %s, %v\nwant %s", c.k, got, err, c.want)
+		}
+	}
+	if _, err := DropUniqueSQL(pgQuote{}, lite, books, key); err == nil || !strings.Contains(err.Error(), "can't remove a UNIQUE written into the table") {
+		t.Errorf("SQLite dropped a table's UNIQUE: %v", err)
+	}
+}

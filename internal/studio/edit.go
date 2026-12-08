@@ -60,12 +60,22 @@ type EditingInfo struct {
 	Atomic bool `json:"atomic"`
 }
 
-// ChangeSpec is what the Edit table form sends; it runs deletes, renames, changes, then adds.
+// ChangeSpec is what the Edit table form sends. It runs index drops, column deletes, renames,
+// changes, adds, then new indexes, which name columns as the table will have them.
 type ChangeSpec struct {
-	Renames []RenameSpec       `json:"renames"`
-	Drops   []string           `json:"drops"`
-	Changes []ColumnChangeSpec `json:"changes"`
-	Adds    []ColumnSpec       `json:"adds"`
+	DropIndexes []string           `json:"dropIndexes"` // indexes and unique keys, by name
+	Renames     []RenameSpec       `json:"renames"`
+	Drops       []string           `json:"drops"`
+	Changes     []ColumnChangeSpec `json:"changes"`
+	Adds        []ColumnSpec       `json:"adds"`
+	AddIndexes  []IndexSpec        `json:"addIndexes"`
+}
+
+// IndexSpec is an index to create on Columns, in order.
+type IndexSpec struct {
+	Name    string   `json:"name"`
+	Columns []string `json:"columns"`
+	Unique  bool     `json:"unique"`
 }
 
 // ColumnChangeSpec changes a column that exists, named as it was before any rename;
@@ -87,8 +97,9 @@ type RenameSpec struct {
 
 // TableEditing is what stands in the way of changing one table.
 type TableEditing struct {
-	Locked      map[string]string `json:"locked"` // column: why it can't be deleted
-	PointedToBy []PointingKey     `json:"pointedToBy"`
+	Locked        map[string]string `json:"locked"`        // column: why it can't be deleted
+	LockedIndexes map[string]string `json:"lockedIndexes"` // unique key: why it can't be dropped
+	PointedToBy   []PointingKey     `json:"pointedToBy"`
 }
 
 // PointingKey is another table's key into this one: its Columns to these To columns.
@@ -170,8 +181,13 @@ func (s *Service) TableEditing(ctx context.Context, table string) (TableEditing,
 	if err != nil {
 		return TableEditing{}, err
 	}
-	out := TableEditing{Locked: map[string]string{}, PointedToBy: pointing(sch.Relations, t.Name)}
+	out := TableEditing{Locked: map[string]string{}, LockedIndexes: map[string]string{}, PointedToBy: pointing(sch.Relations, t.Name)}
 	rels := slices.Concat(sch.Relations, sch.Outside)
+	for _, k := range t.UniqueKeys {
+		if why := uniqueLocked(conn.Impl.Editing(), t, k, sch.Relations); why != "" {
+			out.LockedIndexes[k.Name] = why
+		}
+	}
 	for _, f := range t.Fields {
 		if why := db.DropBlocked(conn.Impl.Editing(), t, f.Name, rels); why != "" {
 			out.Locked[f.Name] = why
@@ -193,7 +209,7 @@ func pointing(rels []db.Relation, table string) []PointingKey {
 
 // AlterTable writes the changes to table and, when run, runs them; it returns the SQL.
 func (s *Service) AlterTable(ctx context.Context, table string, spec ChangeSpec, run bool) (string, error) {
-	if len(spec.Renames)+len(spec.Drops)+len(spec.Changes)+len(spec.Adds) == 0 {
+	if len(spec.DropIndexes)+len(spec.Renames)+len(spec.Drops)+len(spec.Changes)+len(spec.Adds)+len(spec.AddIndexes) == 0 {
 		return "", invalid(fmt.Errorf("nothing to change"))
 	}
 	conn, err := s.conn()
@@ -210,7 +226,10 @@ func (s *Service) AlterTable(ctx context.Context, table string, spec ChangeSpec,
 	}
 	d := conn.Impl.Editing()
 	rels := slices.Concat(sch.Relations, sch.Outside)
-	var stmts []string
+	stmts, freed, err := dropIndexes(conn.Impl, d, t, spec.DropIndexes, sch.Relations)
+	if err != nil {
+		return "", err
+	}
 	dropped := map[string]bool{}
 	for _, name := range spec.Drops {
 		f, err := field(t, name)
@@ -220,7 +239,7 @@ func (s *Service) AlterTable(ctx context.Context, table string, spec ChangeSpec,
 		if dropped[f.Name] {
 			return "", invalid(fmt.Errorf("%s is deleted twice", f.Name))
 		}
-		if why := db.DropBlocked(d, t, f.Name, rels); why != "" {
+		if why := db.DropBlocked(d, freed, f.Name, rels); why != "" {
 			return "", classed{ErrConflict, fmt.Errorf("can't delete %s: %s", f.Name, why)}
 		}
 		dropped[f.Name] = true
@@ -277,6 +296,11 @@ func (s *Service) AlterTable(ctx context.Context, table string, spec ChangeSpec,
 	if err := oneEach(t, dropped, renamed, added); err != nil {
 		return "", err
 	}
+	created, err := createIndexes(conn.Impl, sch, t, spec.AddIndexes, spec.DropIndexes, finalColumns(t, dropped, renamed, added))
+	if err != nil {
+		return "", err
+	}
+	stmts = append(stmts, created...)
 	if len(stmts) == 0 {
 		return "", invalid(fmt.Errorf("nothing to change"))
 	}
@@ -397,6 +421,126 @@ func (s *Service) columnWriter(ctx context.Context, conn *db.Connection) (func(d
 	}
 	m := export.Build(sch, dialect)
 	return func(f db.Field) string { return export.ColumnSQL(m, f) }, nil
+}
+
+// dropIndexes writes the drops of t's indexes and unique keys named, and returns t without them,
+// so the columns they held can be deleted where the dialect refuses indexed ones.
+func dropIndexes(q db.Quoter, d db.EditDialect, t db.Table, names []string, rels []db.Relation) ([]string, db.Table, error) {
+	var stmts []string
+	gone := map[string]bool{}
+	for _, name := range names {
+		if gone[name] {
+			return nil, t, invalid(fmt.Errorf("index %s is dropped twice", name))
+		}
+		gone[name] = true
+		if slices.ContainsFunc(t.Indexes, func(ix db.Index) bool { return ix.Name == name }) {
+			stmts = append(stmts, db.DropIndexSQL(q, d, t, name))
+			continue
+		}
+		k := slices.IndexFunc(t.UniqueKeys, func(k db.UniqueKey) bool { return k.Name == name })
+		if k < 0 {
+			return nil, t, invalid(fmt.Errorf("%s has no index named %s", t.Name, name))
+		}
+		if why := uniqueLocked(d, t, t.UniqueKeys[k], rels); why != "" {
+			return nil, t, classed{ErrConflict, fmt.Errorf("can't drop %s: %s", name, why)}
+		}
+		sql, err := db.DropUniqueSQL(q, d, t, t.UniqueKeys[k])
+		if err != nil {
+			return nil, t, invalid(err)
+		}
+		stmts = append(stmts, sql)
+	}
+	freed := t
+	freed.Indexes = slices.DeleteFunc(slices.Clone(t.Indexes), func(ix db.Index) bool { return gone[ix.Name] })
+	freed.Unique, freed.UniqueKeys = nil, nil
+	for _, k := range t.UniqueKeys {
+		if !gone[k.Name] {
+			freed.Unique = append(freed.Unique, k.Columns)
+			freed.UniqueKeys = append(freed.UniqueKeys, k)
+		}
+	}
+	return stmts, freed, nil
+}
+
+// uniqueLocked says why t's unique key k can't be dropped: other tables point to it, or the
+// dialect can't drop a UNIQUE declared on the table.
+func uniqueLocked(d db.EditDialect, t db.Table, k db.UniqueKey, rels []db.Relation) string {
+	var from []string
+	for _, r := range rels {
+		if r.TargetSchema == "" && r.TargetTable == t.Name && slices.Equal(r.TargetFields, k.Columns) && !slices.Contains(from, r.SourceTable) {
+			from = append(from, r.SourceTable)
+		}
+	}
+	switch {
+	case len(from) == 1:
+		return from[0] + " points to it."
+	case len(from) > 1:
+		return strings.Join(from, ", ") + " point to it."
+	case k.Constraint && d.Change.DropUniqueConstraint == "":
+		return "This database can't remove a UNIQUE written into the table without rebuilding it."
+	}
+	return ""
+}
+
+// finalColumns are t's column names once the changes ran.
+func finalColumns(t db.Table, dropped map[string]bool, renamed map[string]string, added []string) []string {
+	var out []string
+	for _, f := range t.Fields {
+		switch {
+		case dropped[f.Name]:
+		case renamed[f.Name] != "":
+			out = append(out, renamed[f.Name])
+		default:
+			out = append(out, f.Name)
+		}
+	}
+	return append(out, added...)
+}
+
+// createIndexes writes the new indexes on cols, t's columns once the changes ran; a name must not
+// be another index's or unique key's in the schema, unless that one is dropped here.
+func createIndexes(q db.Quoter, sch *db.Schema, t db.Table, specs []IndexSpec, dropping []string, cols []string) ([]string, error) {
+	taken := func(name string) bool {
+		for _, o := range sch.Tables {
+			for _, ix := range o.Indexes {
+				if strings.EqualFold(ix.Name, name) && !(o.Name == t.Name && slices.Contains(dropping, ix.Name)) {
+					return true
+				}
+			}
+			for _, k := range o.UniqueKeys {
+				if strings.EqualFold(k.Name, name) && !(o.Name == t.Name && slices.Contains(dropping, k.Name)) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	var stmts, names []string
+	for _, ix := range specs {
+		name, err := checkName(ix.Name, "index")
+		if err != nil {
+			return nil, err
+		}
+		switch {
+		case len(ix.Columns) == 0:
+			return nil, invalid(fmt.Errorf("index %s needs at least one column", name))
+		case slices.ContainsFunc(names, func(o string) bool { return strings.EqualFold(o, name) }):
+			return nil, invalid(fmt.Errorf("two indexes named %s", name))
+		case taken(name):
+			return nil, classed{ErrConflict, fmt.Errorf("an index named %s already exists", name)}
+		}
+		for i, c := range ix.Columns {
+			if !slices.Contains(cols, c) {
+				return nil, invalid(fmt.Errorf("index %s: %s will have no column %s", name, t.Name, c))
+			}
+			if slices.Contains(ix.Columns[:i], c) {
+				return nil, invalid(fmt.Errorf("index %s names %s twice", name, c))
+			}
+		}
+		names = append(names, name)
+		stmts = append(stmts, db.CreateIndexSQL(q, t, name, ix.Columns, ix.Unique))
+	}
+	return stmts, nil
 }
 
 // oneEach refuses a table left with two columns of one name, ignoring case.
