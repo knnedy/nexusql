@@ -84,7 +84,7 @@ it("renames, deletes and adds columns in one run, SQL first", async () => {
   await userEvent.click(apply);
   await waitFor(() => expect(onApplied).toHaveBeenCalledWith("books", 3));
   expect(alter).toHaveBeenLastCalledWith("books", spec);
-});
+}, 15_000); // a long walk through the form: slow when the full check loads the machine
 
 it("undoes a delete, and says why a column can't be deleted", async () => {
   open();
@@ -246,7 +246,7 @@ it("changes an existing column's type, Required, default and key, each saying wh
 
   await pick("Type of pages", /^keep/);
   expect(within(dialog).queryByText("was integer")).not.toBeInTheDocument();
-});
+}, 15_000); // a long walk through the form: slow when the full check loads the machine
 
 it("drops and adds indexes, naming a new one after its columns until a name is typed", async () => {
   vi.spyOn(api, "editing").mockResolvedValue(changing);
@@ -284,7 +284,7 @@ it("drops and adds indexes, naming a new one after its columns until a name is t
   await waitFor(() => expect(alter).toHaveBeenLastCalledWith("books", expect.objectContaining({ addIndexes: [{ name: "one_title", columns: ["title"], unique: true }] }), true));
   await userEvent.click(within(dialog).getByRole("button", { name: "Remove new index 1" }));
   expect(within(dialog).queryByRole("textbox", { name: "Name of new index 1" })).not.toBeInTheDocument();
-});
+}, 15_000); // a long walk through the form: slow when the full check loads the machine
 
 it("says why an index can't be dropped", async () => {
   vi.spyOn(api, "editing").mockResolvedValue(changing);

@@ -306,6 +306,7 @@ func comparable(s *db.Schema, dialect db.Exporter) *db.Schema {
 	for i := range c.Tables {
 		c.Tables[i].Schema = ""
 		c.Tables[i].UniqueKeys = nil
+		c.Tables[i].PrimaryKeyName = "" // each tool names it its own way (TypeORM: PK_<hash>)
 	}
 	c.Views = slices.Clone(s.Views)
 	for i := range c.Views {

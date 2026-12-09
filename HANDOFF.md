@@ -1931,3 +1931,9 @@ MatchComputed (MySQL: LINES is reserved, fixture uses items).
 Branches stacked, none merged: feat/sqlite-rebuild -> feat/match-keys -> feat/match-enums ->
 feat/match-computed. NEXT: release v1.2.0 when the user calls it: full-check, merge, notes in
 docs/releases/v1.2.0.md, tag after CI green.
+
+### v1.2.0 prep (2026-12-10)
+Full check run 1: three long edit-table form tests timed out at 5s under load (1-2s alone);
+they get 15s. Run 2: export-check failed: Table.PrimaryKeyName (item 2) differs in round trips
+(TypeORM names PKs PK_<hash>); comparable() blanks it like UniqueKeys. Rest of run 2 green;
+export-check re-run alone green.
