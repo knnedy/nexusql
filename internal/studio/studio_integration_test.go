@@ -4,6 +4,7 @@ package studio_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -187,5 +188,44 @@ func TestColumnChanges(t *testing.T) {
 				t.Errorf("rows %+v (err %v), want price 250 kept", page.Rows, err)
 			}
 		})
+	}
+}
+
+// SQL to match runs in the schema shown, and only between databases of one kind.
+func TestMatchWithPostgres(t *testing.T) {
+	s := newService(t)
+	ctx := context.Background()
+	other, err := s.Connect(ctx, dbtest.PostgresDB(t), "other")
+	if err != nil {
+		t.Fatal(err)
+	}
+	run(t, s, `CREATE TABLE loans (id integer PRIMARY KEY, due date)`)
+	uri := dbtest.PostgresDB(t)
+	if _, err := s.Connect(ctx, uri, "here"); err != nil {
+		t.Fatal(err)
+	}
+	run(t, s, `CREATE SCHEMA app`, `CREATE TABLE app.invoices (id integer PRIMARY KEY)`)
+	if _, err := s.Connect(ctx, uri, "here"); err != nil { // opens on app, as public is empty
+		t.Fatal(err)
+	}
+	m, err := s.MatchWith(ctx, other.ProjectID, "", false, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.MatchWith(ctx, other.ProjectID, "", true, m.SQL); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.CompareWith(ctx, other.ProjectID, ""); err != nil || len(got.Diff.Tables) > 0 {
+		t.Fatalf("after matching: %+v, %v", got.Diff.Tables, err)
+	}
+	if res, err := s.Query(ctx, `SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'`, true); err != nil || fmt.Sprint(res.Rows[0][0]) != "0" {
+		t.Fatalf("tables made in public: %v, %v", res, err)
+	}
+
+	if _, err := s.Connect(ctx, sqliteURI(t), "lite"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.MatchWith(ctx, other.ProjectID, "", false, ""); !errors.Is(err, studio.ErrInvalid) || !strings.Contains(err.Error(), "same kind") {
+		t.Fatalf("across kinds: %v", err)
 	}
 }

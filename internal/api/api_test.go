@@ -764,4 +764,24 @@ func TestCompare(t *testing.T) {
 	if w := call(h, "GET", "/projects/ghost/compare", ""); w.Code != http.StatusNotFound {
 		t.Errorf("unknown project: %d %s", w.Code, w.Body)
 	}
+
+	w = call(h, "GET", "/projects/"+other+"/match", "")
+	var m struct {
+		SQL              string
+		Skipped, Deletes []string
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &m); err != nil || w.Code != http.StatusOK || !strings.Contains(m.SQL, `CREATE TABLE "loans"`) || m.Skipped == nil || m.Deletes == nil {
+		t.Fatalf("match: %d %s", w.Code, w.Body)
+	}
+	body, _ := json.Marshal(map[string]string{"sql": "DROP TABLE loans;"})
+	if w := call(h, "POST", "/projects/"+other+"/match", string(body)); w.Code != http.StatusConflict {
+		t.Errorf("other SQL than the script: %d %s", w.Code, w.Body)
+	}
+	body, _ = json.Marshal(map[string]string{"sql": m.SQL})
+	if w := call(h, "POST", "/projects/"+other+"/match", string(body)); w.Code != http.StatusCreated {
+		t.Fatalf("run match: %d %s", w.Code, w.Body)
+	}
+	if w := call(h, "GET", "/projects/"+other+"/compare", ""); !strings.Contains(w.Body.String(), `"tables":[]`) {
+		t.Errorf("after matching: %s", w.Body)
+	}
 }

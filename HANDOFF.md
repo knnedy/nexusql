@@ -1857,5 +1857,10 @@ Skipped (with why): SQLite column changes + references (table rebuild), checks, 
 computed-expression changes, enum values not appended, keys into other schemas, migration tools'
 tables. db.Keys/PairKeys/Pair/Differs exported from compare.go for this. Conformance
 dbtest/match.go: create-all, delete-all (Export fixture), a changes case, limits; applies the
-script and expects Compare to be empty on all three. NEXT 4b: studio + API preview/run
-(runChanges: atomic on PG/SQLite), then 4c UI (comp first; deletes listed before Run).
+script and expects Compare to be empty on all three (2d7d0a3).
+4b studio.MatchWith(id, schema, run, expect) → Matching{SQL, Skipped, Deletes}; SQL wrapped in
+BEGIN/COMMIT where DDL is transactional; run refuses (409) unless expect == the SQL it writes now,
+so nothing unseen runs if either schema changed; different database kinds refused (400).
+readThere shared with CompareWith. API GET /projects/{id}/match?schema= and POST {schema, sql}
+(201). Integration TestMatchWithPostgres: runs in the shown schema (app), not public.
+NEXT 4c UI (comp first; deletes listed before Run, read-only connections copy only).

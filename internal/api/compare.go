@@ -20,3 +20,30 @@ func (h *handler) handleCompare(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, res)
 }
+
+// handleMatch writes the SQL that makes the open schema match a saved project's (GET), or runs
+// it (POST {schema, sql}) when sql is still what it writes.
+func (h *handler) handleMatch(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Schema string `json:"schema"`
+		SQL    string `json:"sql"`
+	}
+	run := r.Method == http.MethodPost
+	if run {
+		if !decodeJSON(w, r, &body) {
+			return
+		}
+	} else {
+		body.Schema = r.URL.Query().Get("schema")
+	}
+	res, err := h.studio.MatchWith(r.Context(), chi.URLParam(r, "id"), body.Schema, run, body.SQL)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	status := http.StatusOK
+	if run {
+		status = http.StatusCreated
+	}
+	writeJSON(w, status, res)
+}

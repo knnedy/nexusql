@@ -69,3 +69,42 @@ func TestCompareWith(t *testing.T) {
 		t.Errorf("comparing created %s", path)
 	}
 }
+
+func TestMatchWith(t *testing.T) {
+	ctx := context.Background()
+	s := newService(t)
+	other, err := s.Connect(ctx, dbtest.SQLiteFile(t, "other.db"), "other")
+	if err != nil {
+		t.Fatal(err)
+	}
+	run(t, s, `CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT)`, `CREATE TABLE loans (id INTEGER PRIMARY KEY)`, `CREATE INDEX users_email ON users (email)`)
+	if _, err := s.Connect(ctx, sqliteURI(t), "here"); err != nil {
+		t.Fatal(err)
+	}
+	run(t, s, `CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT NOT NULL)`, `CREATE TABLE drafts (id INTEGER PRIMARY KEY)`)
+
+	m, err := s.MatchWith(ctx, other.ProjectID, "", false, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "BEGIN;\nDROP TABLE \"drafts\";\nCREATE TABLE \"loans\" (\n  \"id\" INTEGER PRIMARY KEY\n);\nCREATE INDEX \"users_email\" ON \"users\" (\"email\");\nCOMMIT;"
+	if m.SQL != want || len(m.Skipped) != 1 || len(m.Deletes) != 1 || m.Deletes[0] != "drafts" {
+		t.Fatalf("matching = %q\nskipped %q, deletes %q", m.SQL, m.Skipped, m.Deletes)
+	}
+	if _, err := s.MatchWith(ctx, other.ProjectID, "", true, "DROP TABLE users;"); !errors.Is(err, studio.ErrConflict) {
+		t.Fatalf("running SQL other than the script: %v", err)
+	}
+	if _, err := s.MatchWith(ctx, other.ProjectID, "", true, m.SQL); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.CompareWith(ctx, other.ProjectID, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Diff.Tables) != 1 || got.Diff.Tables[0].Name != "users" || len(got.Diff.Tables[0].Keys) > 0 {
+		t.Fatalf("after running, still differs: %+v", got.Diff.Tables)
+	}
+	if _, err := s.MatchWith(ctx, other.ProjectID, "", true, ""); !errors.Is(err, studio.ErrInvalid) {
+		t.Fatalf("nothing left to run: %v", err)
+	}
+}
