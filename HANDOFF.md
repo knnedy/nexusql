@@ -1843,4 +1843,4 @@ column facts marked (factParts, "no default"/"not computed" when absent), keys t
 whole, view SQL side by side unmarked. States: choose, reading, error + Try again, same schema,
 no other project (link /projects). compareQueryOptions under the schema key, staleTime Infinity.
 e2e/compare.spec.ts; shots d18-harness/compare.config.ts → compare/. NEXT: step 4 (SQL to match)
-is later; ask before merging feat/schema-compare (full-check first).
+is later. Merged + pushed with release notes; RELEASED v1.1.0 2026-12-09 (user asked: minor, new features).
