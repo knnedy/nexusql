@@ -1909,4 +1909,15 @@ keys and add after columns, keeping there's name. Every table's references now d
 key; references into a table whose primary key moves are dropped and added again even when the
 same (else the key can't go). Conformance MatchKeys (all dialects; SQLite via rebuild). MySQL
 ignores column-level REFERENCES: fixtures use FOREIGN KEY (...).
-NEXT item 3: SQL to match removes/reorders enum values; then release v1.2.0 (user's call).
+
+### SQL to match: enum values (feat/match-enums, 2026-12-10; Postgres enum types only)
+Values added with the old ones kept in order: ALTER TYPE ADD VALUE ... AFTER the one before
+(BEFORE the first old value when it leads). Lost or reordered values: the enum is made anew:
+RENAME TO nexusql_old_<e>, CREATE TYPE, each here column of it (arrays too) DROP DEFAULT, TYPE
+<e> USING col::text::<e>, SET DEFAULT there's (same type only; else the columns phase sets it),
+DROP TYPE the old one; views over those tables are redone. A row holding a value there lacks
+fails the run and the transaction leaves everything as it was. Tests: postgres
+match_integration_test.go (TestMatchRemovesAndReordersEnumValues, TestMatchRefuses...).
+ITEMS 1-3 DONE (branches stacked: feat/sqlite-rebuild -> feat/match-keys -> feat/match-enums,
+none merged). NEXT: release v1.2.0 when the user calls it: full-check, merge, notes in
+docs/releases/v1.2.0.md, tag after CI green.

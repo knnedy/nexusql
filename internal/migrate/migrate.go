@@ -87,7 +87,11 @@ func Match(here, there *db.Schema, q db.Quoter, d db.EditDialect, exp db.Exporte
 		}
 	}
 	inPlace := slices.DeleteFunc(slices.Clone(both), func(n string) bool { return slices.Contains(rebuilt, n) })
-	views := w.views(both, slices.Concat(gone, rebuilt))
+	var retyped []string // tables with a column of an enum made anew
+	if exp.SQL().EnumTypes {
+		retyped = w.retyped()
+	}
+	views := w.views(both, slices.Concat(gone, rebuilt, retyped))
 	w.dropViews(views)
 	for _, name := range inPlace {
 		if w.d.Change.DropForeignKey != "" && w.keyMoves(name) {
@@ -369,14 +373,94 @@ func (w *writer) addEnums() {
 		}
 		switch {
 		case slices.Equal(have, want):
-		case len(want) > len(have) && slices.Equal(want[:len(have)], have):
-			for _, v := range want[len(have):] {
-				w.add("ALTER TYPE " + w.q.QuoteIdentifier(e.Name) + " ADD VALUE '" + strings.ReplaceAll(v, "'", "''") + "';")
+		case kept(have, want):
+			for i, v := range want {
+				if slices.Contains(have, v) {
+					continue
+				}
+				at := ""
+				switch {
+				case i > 0:
+					at = " AFTER " + literal(want[i-1])
+				case len(have) > 0:
+					at = " BEFORE " + literal(have[0])
+				}
+				w.add("ALTER TYPE " + w.q.QuoteIdentifier(e.Name) + " ADD VALUE " + literal(v) + at + ";")
 			}
 		default:
-			w.skip("%s: only values added at the end can change here", e.Name)
+			w.remakeEnum(e)
 		}
 	}
+}
+
+// kept says whether have's values all stay in want, in the same order.
+func kept(have, want []string) bool {
+	i := 0
+	for _, v := range want {
+		if i < len(have) && have[i] == v {
+			i++
+		}
+	}
+	return i == len(have)
+}
+
+func literal(v string) string { return "'" + strings.ReplaceAll(v, "'", "''") + "'" }
+
+// remade says whether enum name is created anew: it loses values or they change order.
+func (w *writer) remade(name string) bool {
+	h := slices.IndexFunc(w.here.Enums, func(e db.EnumType) bool { return e.Name == name })
+	th := slices.IndexFunc(w.there.Enums, func(e db.EnumType) bool { return e.Name == name })
+	return h >= 0 && th >= 0 && !kept(w.here.Enums[h].Values, w.there.Enums[th].Values)
+}
+
+// enumOf is the enum type a column's native type names, and whether it's an array of it.
+func (w *writer) enumOf(native string) (string, bool) {
+	base, array := strings.CutSuffix(native, "[]")
+	for _, e := range w.here.Enums {
+		if base == e.Name || base == w.q.QuoteIdentifier(e.Name) {
+			return e.Name, array
+		}
+	}
+	return "", false
+}
+
+// retyped are here's tables, still there, with a column of an enum made anew.
+func (w *writer) retyped() []string {
+	var out []string
+	for _, t := range w.here.Tables {
+		there := slices.ContainsFunc(w.there.Tables, func(o db.Table) bool { return o.Name == t.Name })
+		if there && slices.ContainsFunc(t.Fields, func(f db.Field) bool { e, _ := w.enumOf(f.NativeType); return e != "" && w.remade(e) }) {
+			out = append(out, t.Name)
+		}
+	}
+	return out
+}
+
+// remakeEnum creates e anew beside the old type, moves every column onto it through text, and
+// drops the old one; a value no longer in e makes the run fail.
+func (w *writer) remakeEnum(e *export.Enum) {
+	old := "nexusql_old_" + e.Name
+	w.add("ALTER TYPE "+w.q.QuoteIdentifier(e.Name)+" RENAME TO "+w.q.QuoteIdentifier(old)+";", export.EnumSQL(w.tm, e))
+	for _, name := range w.retyped() {
+		h, th := table(w.here, name), table(w.there, name)
+		for _, f := range h.Fields {
+			if en, array := w.enumOf(f.NativeType); en == e.Name {
+				col := "ALTER TABLE " + w.q.QuoteTable(*h) + " ALTER COLUMN " + w.q.QuoteIdentifier(f.Name)
+				typ := w.q.QuoteIdentifier(e.Name)
+				if array {
+					typ += "[]"
+				}
+				if f.DefaultValue != nil {
+					w.add(col + " DROP DEFAULT;")
+				}
+				w.add(col + " TYPE " + typ + " USING " + w.q.QuoteIdentifier(f.Name) + "::text::" + typ + ";")
+				if i := slices.IndexFunc(th.Fields, func(o db.Field) bool { return o.Name == f.Name }); i >= 0 && th.Fields[i].DefaultValue != nil && th.Fields[i].NativeType == f.NativeType {
+					w.add(col + " SET DEFAULT " + *th.Fields[i].DefaultValue + ";")
+				}
+			}
+		}
+	}
+	w.add("DROP TYPE " + w.q.QuoteIdentifier(old) + ";")
 }
 
 func (w *writer) dropEnums() {
