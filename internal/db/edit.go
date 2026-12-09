@@ -80,6 +80,12 @@ type ChangeRules struct {
 	// DropUniqueConstraint is the word ALTER TABLE ... DROP takes before a UNIQUE declared on
 	// the table; "": such a UNIQUE stays until the table is rebuilt.
 	DropUniqueConstraint string `json:"-"`
+	// DropPrimaryKey: ALTER TABLE ... DROP PRIMARY KEY; else it's dropped by constraint name.
+	DropPrimaryKey bool `json:"-"`
+	// SwapPrimaryKey: drop and add the primary key in one ALTER TABLE (an auto number stays keyed).
+	SwapPrimaryKey bool `json:"-"`
+	// DropCheck is the word ALTER TABLE ... DROP takes before a check's name; "": checks stay.
+	DropCheck string `json:"-"`
 }
 
 // AddRules are what ALTER TABLE ... ADD COLUMN allows beyond a plain column.
@@ -554,6 +560,43 @@ func DropIndexSQL(q Quoter, d EditDialect, t Table, name string) string {
 }
 
 // DropUniqueSQL drops one of t's unique keys: a constraint as one, a unique index as an index.
+// DropPrimaryKeyAction is the ALTER TABLE action dropping t's primary key.
+func DropPrimaryKeyAction(q Quoter, d EditDialect, t Table) (string, error) {
+	switch {
+	case d.Change.DropPrimaryKey:
+		return "DROP PRIMARY KEY", nil
+	case t.PrimaryKeyName == "":
+		return "", fmt.Errorf("the primary key of %s has no name to remove it by", t.Name)
+	}
+	return "DROP CONSTRAINT " + q.QuoteIdentifier(t.PrimaryKeyName), nil
+}
+
+// AddPrimaryKeyAction is the ALTER TABLE action making cols t's primary key.
+func AddPrimaryKeyAction(q Quoter, cols []string) string {
+	quoted := make([]string, len(cols))
+	for i, c := range cols {
+		quoted[i] = q.QuoteIdentifier(c)
+	}
+	return "ADD PRIMARY KEY (" + strings.Join(quoted, ", ") + ")"
+}
+
+// DropCheckSQL drops t's check c by its name.
+func DropCheckSQL(q Quoter, d EditDialect, t Table, c Check) (string, error) {
+	if d.Change.DropCheck == "" || c.Name == "" {
+		return "", fmt.Errorf("the check %s can't be removed without rebuilding %s", c.Expr, t.Name)
+	}
+	return "ALTER TABLE " + q.QuoteTable(t) + " DROP " + d.Change.DropCheck + " " + q.QuoteIdentifier(c.Name) + ";", nil
+}
+
+// AddCheckSQL adds check c, in its dialect's SQL, to t.
+func AddCheckSQL(q Quoter, t Table, c Check) string {
+	name := ""
+	if c.Name != "" {
+		name = "CONSTRAINT " + q.QuoteIdentifier(c.Name) + " "
+	}
+	return "ALTER TABLE " + q.QuoteTable(t) + " ADD " + name + "CHECK (" + c.Expr + ");"
+}
+
 func DropUniqueSQL(q Quoter, d EditDialect, t Table, k UniqueKey) (string, error) {
 	if !k.Constraint {
 		return DropIndexSQL(q, d, t, k.Name), nil

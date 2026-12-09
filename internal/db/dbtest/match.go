@@ -337,3 +337,42 @@ func read2(t *testing.T, p db.Provider) *db.Schema {
 func scriptSQL(s migrate.Script) string {
 	return strings.Join(slices.Concat(s.Before, []string{"BEGIN;"}, s.Statements, []string{"COMMIT;"}, s.After), "\n")
 }
+
+// testMatchKeys checks the SQL to match changes checks and moves a primary key, keeping a
+// reference into the table that both sides have.
+func testMatchKeys(t *testing.T, h Harness) {
+	here, there := h.Open(t), h.Open(t)
+	mustExec(t, here, `CREATE TABLE authors (id INTEGER NOT NULL, code VARCHAR(10) NOT NULL, PRIMARY KEY (id), UNIQUE (code))`)
+	mustExec(t, there, `CREATE TABLE authors (id INTEGER NOT NULL, code VARCHAR(10) NOT NULL, PRIMARY KEY (code), UNIQUE (id))`)
+	mustExec(t, here, `CREATE TABLE editions (book INTEGER NOT NULL, lang VARCHAR(5) NOT NULL, price INTEGER,
+		CONSTRAINT price_positive CHECK (price > 0), CONSTRAINT price_cap CHECK (price < 1000), PRIMARY KEY (book))`)
+	mustExec(t, there, `CREATE TABLE editions (book INTEGER NOT NULL, lang VARCHAR(5) NOT NULL, price INTEGER,
+		CONSTRAINT price_positive CHECK (price >= 0), CONSTRAINT lang_short CHECK (lang <> ''), PRIMARY KEY (book, lang))`)
+	for _, p := range []db.Provider{here, there} {
+		mustExec(t, p, "CREATE TABLE books (id INTEGER PRIMARY KEY, author_id INTEGER, FOREIGN KEY (author_id) REFERENCES authors (id))")
+	}
+	for _, s := range []string{"INSERT INTO authors (id, code) VALUES (1, 'ann')", "INSERT INTO books (id, author_id) VALUES (1, 1)",
+		"INSERT INTO editions (book, lang, price) VALUES (1, 'en', 500)"} {
+		mustExec(t, here, s)
+	}
+	exp, _ := db.ExporterFor(here.Kind())
+	s := migrate.Match(read2(t, here), read2(t, there), here, here.Editing(), exp)
+	if len(s.Skipped) > 0 || len(s.Deletes) > 0 {
+		t.Fatalf("skipped %q, deletes %q\n%s", s.Skipped, s.Deletes, scriptSQL(s))
+	}
+	if _, err := Script(context.Background(), here, scriptSQL(s), 0); err != nil {
+		t.Fatalf("%v\n%s", err, scriptSQL(s))
+	}
+	if d := db.Compare(read2(t, here), read2(t, there)); len(d.Tables) > 0 {
+		t.Fatalf("still differs: %+v\n%s", d.Tables, scriptSQL(s))
+	}
+	if ed := tableOf(t, here, "editions"); !slices.ContainsFunc(ed.Checks, func(c db.Check) bool { return c.Name == "lang_short" }) {
+		t.Errorf("checks = %+v, want lang_short by its name", ed.Checks)
+	}
+	mustExec(t, here, "INSERT INTO editions (book, lang, price) VALUES (1, 'fr', 0)") // a second lang, and 0 allowed
+	for _, bad := range []string{"INSERT INTO editions (book, lang, price) VALUES (2, 'en', -1)", "INSERT INTO books (id, author_id) VALUES (2, 9)"} {
+		if _, err := Script(context.Background(), here, bad, 0); err == nil {
+			t.Errorf("%s ran", bad)
+		}
+	}
+}

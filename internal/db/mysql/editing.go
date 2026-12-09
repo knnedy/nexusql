@@ -12,7 +12,8 @@ var editing = db.EditDialect{
 	True: "TRUE", False: "FALSE", BackslashEscapes: true,
 	ParenDefaults: map[db.ColumnKind]bool{db.KindText: true, db.KindJSON: true},
 	Add:           db.AddRules{Unique: true, SeparateForeignKey: true, ReferenceDefault: true, TimeDefault: true},
-	Change:        db.ChangeRules{Columns: true, WholeColumn: true, DropForeignKey: "FOREIGN KEY", DropIndexOn: true, DropUniqueConstraint: "INDEX"},
+	Change: db.ChangeRules{Columns: true, WholeColumn: true, DropForeignKey: "FOREIGN KEY", DropIndexOn: true, DropUniqueConstraint: "INDEX",
+		DropPrimaryKey: true, SwapPrimaryKey: true, DropCheck: "CONSTRAINT"},
 	// DDL commits on its own, so a script of changes stops part way.
 	Drop: db.DropRules{OwnReference: true, Checked: true},
 }

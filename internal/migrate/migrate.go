@@ -32,10 +32,23 @@ type writer struct {
 	out      Script
 	addKeys  []string // foreign keys, once every table exists
 	addIndex []string
+	moved    map[string]bool // tables whose primary key changes: references into them are redone
+}
+
+// keyMoves says whether table name's primary key differs between the sides.
+func (w *writer) keyMoves(name string) bool {
+	h, th := table(w.here, name), table(w.there, name)
+	return !slices.Equal(h.PrimaryKey, th.PrimaryKey)
+}
+
+// redo says whether reference k stays the same yet must be dropped and added, its target's key moving.
+func (w *writer) redo(k *db.Key) bool {
+	return k.Kind == "reference" && w.moved[k.Relation.TargetTable] && k.Relation.TargetSchema == ""
 }
 
 func newWriter(here, there *db.Schema, q db.Quoter, d db.EditDialect, exp db.Exporter) *writer {
 	w := &writer{q: q, d: d, here: here, there: there, hm: export.Build(here, exp), tm: export.Build(there, exp), inline: exp.SQL().InlineForeignKeys}
+	w.moved = map[string]bool{}
 	w.out = Script{Before: []string{}, After: []string{}, Statements: []string{}, Skipped: []string{}, Deletes: []string{}}
 	return w
 }
@@ -77,8 +90,14 @@ func Match(here, there *db.Schema, q db.Quoter, d db.EditDialect, exp db.Exporte
 	views := w.views(both, slices.Concat(gone, rebuilt))
 	w.dropViews(views)
 	for _, name := range inPlace {
-		w.dropKeys(name, true)
-		w.dropKeys(name, false)
+		if w.d.Change.DropForeignKey != "" && w.keyMoves(name) {
+			w.moved[name] = true
+		}
+	}
+	for _, refs := range []bool{true, false} { // every reference first: keys can't go while one leans on them
+		for _, name := range inPlace {
+			w.dropKeys(name, refs)
+		}
 	}
 	w.dropTables(gone)
 	if exp.SQL().EnumTypes {
@@ -208,7 +227,7 @@ func (w *writer) createViews(redo map[string]bool) {
 func (w *writer) dropKeys(name string, refs bool) {
 	h := table(w.here, name)
 	db.PairKeys(db.Keys(h, w.here), db.Keys(table(w.there, name), w.there), func(x, y *db.Key) {
-		if x == nil || (y != nil && x.Text == y.Text) || (x.Kind == "reference") != refs {
+		if x == nil || (y != nil && x.Text == y.Text && !w.redo(x)) || (x.Kind == "reference") != refs {
 			return
 		}
 		switch x.Kind {
@@ -237,9 +256,22 @@ func (w *writer) dropKeys(name string, refs bool) {
 			}
 			w.add(sql)
 		case "primary key":
-			w.skip("%s: the primary key %s stays; changing it needs the table rebuilt", name, x.Text)
+			if w.d.Change.SwapPrimaryKey && y != nil {
+				return // dropped as the new one is added
+			}
+			action, err := db.DropPrimaryKeyAction(w.q, w.d, *h)
+			if err != nil {
+				w.skip("%s: %v", name, err)
+				return
+			}
+			w.add("ALTER TABLE " + w.q.QuoteTable(*h) + " " + action + ";")
 		case "check":
-			w.skip("%s: the check %s stays", name, x.Text)
+			sql, err := db.DropCheckSQL(w.q, w.d, *h, *x.Check)
+			if err != nil {
+				w.skip("%s: %v", name, err)
+				return
+			}
+			w.add(sql)
 		}
 	})
 }
@@ -249,9 +281,10 @@ func (w *writer) dropKeys(name string, refs bool) {
 func (w *writer) addTableKeys(name string) {
 	th := table(w.there, name)
 	db.PairKeys(db.Keys(table(w.here, name), w.here), db.Keys(th, w.there), func(x, y *db.Key) {
-		if y == nil || (x != nil && x.Text == y.Text) {
+		if y == nil || (x != nil && x.Text == y.Text && !w.redo(y)) {
 			return
 		}
+		h := table(w.here, name)
 		switch y.Kind {
 		case "reference":
 			r := w.relation(y.Relation)
@@ -276,11 +309,14 @@ func (w *writer) addTableKeys(name string) {
 			}
 			w.addIndex = append(w.addIndex, db.CreateIndexSQL(w.q, *table(w.here, name), ix, y.Columns, true))
 		case "primary key":
-			if x == nil {
-				w.skip("%s: adding the primary key %s needs the table rebuilt", name, y.Text)
+			action := db.AddPrimaryKeyAction(w.q, y.Columns)
+			if w.d.Change.SwapPrimaryKey && x != nil {
+				drop, _ := db.DropPrimaryKeyAction(w.q, w.d, *h)
+				action = drop + ", " + action
 			}
+			w.addIndex = append(w.addIndex, "ALTER TABLE "+w.q.QuoteTable(*h)+" "+action+";")
 		case "check":
-			w.skip("%s: the check %s isn't added", name, y.Text)
+			w.addIndex = append(w.addIndex, db.AddCheckSQL(w.q, *h, *y.Check))
 		}
 	})
 }

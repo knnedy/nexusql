@@ -126,6 +126,8 @@ type Table struct {
 	Fields []Field `json:"fields"`
 	// PrimaryKey names the primary-key columns in key order, which may differ from column order.
 	PrimaryKey []string `json:"primaryKey,omitempty"`
+	// PrimaryKeyName is its constraint's name where one drops it by name (Postgres).
+	PrimaryKeyName string `json:"primaryKeyName,omitempty"`
 	// Unique lists each unique constraint or full unique index other than the
 	// primary key, as column names in key order.
 	Unique [][]string `json:"unique,omitempty"`

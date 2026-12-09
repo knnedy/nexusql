@@ -72,7 +72,7 @@ func (p *provider) introspectIndexes(ctx context.Context, schema string, tables 
 			continue
 		}
 		if primary {
-			t.PrimaryKey = ix.Columns
+			t.PrimaryKey, t.PrimaryKeyName = ix.Columns, index
 			continue
 		}
 		if unique && where == "" && len(ix.Columns) == len(ix.Parts) {

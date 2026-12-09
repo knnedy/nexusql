@@ -1899,5 +1899,14 @@ and new indexes in place, so SQLite's RENAME COLUMN rewrites views/indexes/trigg
 recreating views from old text broke a view over a renamed column). PRAGMAs wrap BEGIN/COMMIT.
 Form note: "SQLite changes a column by copying <t> into its new shape...". e2e schema-editing
 (SQLite Required change) and compare (books.title now rebuilt, ends on "Same schema").
-ITEM 1 (SQLite rebuild) DONE. NEXT item 2: SQL to match changes checks and primary keys
-(Postgres/MySQL; SQLite already rebuilds for them).
+ITEM 1 (SQLite rebuild) DONE.
+
+### SQL to match: checks and primary keys (feat/match-keys, 2026-12-10)
+ChangeRules gains DropPrimaryKey (MySQL DROP PRIMARY KEY; Postgres drops Table.PrimaryKeyName,
+new, from the index query), SwapPrimaryKey (MySQL drops + adds in one ALTER so an auto number
+stays keyed, done in the add phase) and DropCheck ("CONSTRAINT" on both). Checks drop with the
+keys and add after columns, keeping there's name. Every table's references now drop before any
+key; references into a table whose primary key moves are dropped and added again even when the
+same (else the key can't go). Conformance MatchKeys (all dialects; SQLite via rebuild). MySQL
+ignores column-level REFERENCES: fixtures use FOREIGN KEY (...).
+NEXT item 3: SQL to match removes/reorders enum values; then release v1.2.0 (user's call).

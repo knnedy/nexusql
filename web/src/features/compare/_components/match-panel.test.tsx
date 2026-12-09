@@ -12,7 +12,7 @@ import { MatchPanel } from "./match-panel";
 const matching: Matching = {
   sql: 'BEGIN;\nDROP TABLE "loans";\nALTER TABLE "books" DROP COLUMN "legacy";\nCOMMIT;',
   statements: 2,
-  skipped: ["books: the check price >= 0 stays"],
+  skipped: ["schema_migrations: a migration tool's own table, left as it is"],
   deletes: ["books.legacy", "loans"],
 };
 
@@ -44,7 +44,7 @@ it("lists what it deletes and runs the SQL shown once they are confirmed", async
   const onRan = open();
   expect(await screen.findByText("Deletes 1 table and 1 column, with their data")).toBeInTheDocument();
   expect(await screen.findByText("412 rows")).toBeInTheDocument();
-  expect(screen.getByText("books: the check price >= 0 stays")).toBeInTheDocument();
+  expect(screen.getByText("schema_migrations: a migration tool's own table, left as it is")).toBeInTheDocument();
   expect(screen.getByText("SQL · 2 statements")).toBeInTheDocument();
   const button = screen.getByRole("button", { name: "Run on shop" });
   expect(button).toBeDisabled();
@@ -104,9 +104,9 @@ it("writes no SQL across kinds of database", async () => {
 });
 
 it("says when nothing can run here", async () => {
-  vi.spyOn(api, "match").mockResolvedValue({ sql: "", statements: 0, skipped: ["notes.body: changing its required needs the table rebuilt"], deletes: [] });
+  vi.spyOn(api, "match").mockResolvedValue({ sql: "", statements: 0, skipped: ["notes.shout: what it computes can't change in place"], deletes: [] });
   open();
   expect(await screen.findByRole("heading", { name: "Nothing to run here" })).toBeInTheDocument();
-  expect(screen.getByText("notes.body: changing its required needs the table rebuilt")).toBeInTheDocument();
+  expect(screen.getByText("notes.shout: what it computes can't change in place")).toBeInTheDocument();
   await waitFor(() => expect(screen.queryByRole("button", { name: "Run on shop" })).not.toBeInTheDocument());
 });
