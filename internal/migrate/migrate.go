@@ -2,6 +2,7 @@
 package migrate
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -13,6 +14,9 @@ import (
 // Script makes here match there. Deletes are the tables and columns it removes with their
 // data; Skipped is what it can't do here, and why.
 type Script struct {
+	// Before and After run outside the transaction Statements go in.
+	Before     []string `json:"before"`
+	After      []string `json:"after"`
 	Statements []string `json:"statements"`
 	Skipped    []string `json:"skipped"`
 	Deletes    []string `json:"deletes"`
@@ -34,7 +38,7 @@ type writer struct {
 // views and keys that go come off first, new tables and columns go in, new keys and views last.
 func Match(here, there *db.Schema, q db.Quoter, d db.EditDialect, exp db.Exporter) Script {
 	w := &writer{q: q, d: d, here: here, there: there, hm: export.Build(here, exp), tm: export.Build(there, exp), inline: exp.SQL().InlineForeignKeys}
-	w.out = Script{Statements: []string{}, Skipped: []string{}, Deletes: []string{}}
+	w.out = Script{Before: []string{}, After: []string{}, Statements: []string{}, Skipped: []string{}, Deletes: []string{}}
 	var both, gone, added []string
 	db.Pair(user(here.Tables), user(there.Tables), func(t db.Table) string { return t.Name }, func(name string, h, th *db.Table) {
 		switch {
@@ -46,9 +50,16 @@ func Match(here, there *db.Schema, q db.Quoter, d db.EditDialect, exp db.Exporte
 			both = append(both, name)
 		}
 	})
-	views := w.views(both, gone)
-	w.dropViews(views)
+	var rebuilt []string
 	for _, name := range both {
+		if w.needsRebuild(name) {
+			rebuilt = append(rebuilt, name)
+		}
+	}
+	inPlace := slices.DeleteFunc(slices.Clone(both), func(n string) bool { return slices.Contains(rebuilt, n) })
+	views := w.views(both, slices.Concat(gone, rebuilt))
+	w.dropViews(views)
+	for _, name := range inPlace {
 		w.dropKeys(name, true)
 		w.dropKeys(name, false)
 	}
@@ -64,9 +75,13 @@ func Match(here, there *db.Schema, q db.Quoter, d db.EditDialect, exp db.Exporte
 		w.addKeys = append(w.addKeys, keys...)
 	}
 	for _, name := range both {
-		w.columns(name)
+		if slices.Contains(rebuilt, name) {
+			w.rebuild(name)
+		} else {
+			w.columns(name)
+		}
 	}
-	for _, name := range both {
+	for _, name := range inPlace {
 		w.addTableKeys(name)
 	}
 	w.add(w.addIndex...)
@@ -74,6 +89,9 @@ func Match(here, there *db.Schema, q db.Quoter, d db.EditDialect, exp db.Exporte
 	w.createViews(views)
 	if exp.SQL().EnumTypes {
 		w.dropEnums()
+	}
+	if len(rebuilt) > 0 {
+		w.out.Before, w.out.After = []string{d.Rebuild.KeysOff}, []string{d.Rebuild.KeysOn}
 	}
 	db.Pair(here.Tables, there.Tables, func(t db.Table) string { return t.Name }, func(name string, h, th *db.Table) {
 		if !db.IsUserTable(name) && (h == nil || th == nil) {
@@ -101,7 +119,7 @@ func table(s *db.Schema, name string) *db.Table {
 // views are the views to drop here and create from there: those that differ or are on one side,
 // and those reading a table that loses or changes columns, or a view so redone, which the
 // database may not let change under them.
-func (w *writer) views(both, gone []string) map[string]bool {
+func (w *writer) views(both, gone []string) map[string]bool { // gone: tables dropped or rebuilt
 	redo := map[string]bool{}
 	for _, v := range db.Compare(w.here, w.there).Views {
 		redo[v.Name] = true
@@ -365,4 +383,63 @@ func and(words []string) string {
 		return strings.Join(words, "")
 	}
 	return strings.Join(words[:len(words)-1], ", ") + " and " + words[len(words)-1]
+}
+
+// needsRebuild reports whether table name changes in a way the dialect can only make on a new
+// copy of it: a column's facts, a reference, a check, the primary key or a UNIQUE in the table.
+func (w *writer) needsRebuild(name string) bool {
+	if w.d.Rebuild == nil {
+		return false
+	}
+	h, th := table(w.here, name), table(w.there, name)
+	need := false
+	db.Pair(h.Fields, th.Fields, func(f db.Field) string { return f.Name }, func(_ string, x, y *db.Field) {
+		need = need || x != nil && y != nil && len(db.Differs(*x, *y)) > 0
+	})
+	db.PairKeys(db.Keys(h, w.here), db.Keys(th, w.there), func(x, y *db.Key) {
+		if x != nil && y != nil && x.Text == y.Text {
+			return
+		}
+		switch k := cmp.Or(x, y); k.Kind {
+		case "index":
+		case "unique": // a unique index goes in place; a UNIQUE written into the table doesn't
+			need = need || x != nil && slices.ContainsFunc(h.UniqueKeys, func(u db.UniqueKey) bool { return u.Constraint && slices.Equal(u.Columns, x.Columns) })
+		default:
+			need = true
+		}
+	})
+	return need
+}
+
+// rebuild replaces table name with a new copy as there has it: create it under another name,
+// copy the rows of the columns both have, drop the old one, rename, then its indexes and triggers.
+func (w *writer) rebuild(name string) {
+	h, th, t := table(w.here, name), table(w.there, name), w.tm.Table(name)
+	tmp := *t
+	tmp.Name = "nexusql_new_" + name
+	create, _, _ := export.TableStatements(w.tm, &tmp)
+	_, indexes, _ := export.TableStatements(w.tm, t)
+	var cols []string
+	for _, f := range th.Fields {
+		if f.Generated == nil && slices.ContainsFunc(h.Fields, func(o db.Field) bool { return o.Name == f.Name }) {
+			cols = append(cols, w.q.QuoteIdentifier(f.Name))
+		}
+	}
+	for _, f := range h.Fields {
+		if !slices.ContainsFunc(th.Fields, func(o db.Field) bool { return o.Name == f.Name }) {
+			w.out.Deletes = append(w.out.Deletes, name+"."+f.Name)
+		}
+	}
+	list := strings.Join(cols, ", ")
+	w.add(create,
+		"INSERT INTO "+w.q.QuoteIdentifier(tmp.Name)+" ("+list+") SELECT "+list+" FROM "+w.q.QuoteTable(*h)+";",
+		db.DropTableSQL(w.q, *h),
+		"ALTER TABLE "+w.q.QuoteIdentifier(tmp.Name)+" RENAME TO "+w.q.QuoteIdentifier(name)+";")
+	w.add(indexes...)
+	for _, tr := range h.Triggers {
+		w.add(strings.TrimRight(strings.TrimSpace(tr.SQL), ";") + ";")
+	}
+	for _, c := range w.d.Rebuild.KeyCheck {
+		w.add(strings.ReplaceAll(c, "%s", "'"+strings.ReplaceAll(name, "'", "''")+"'"))
+	}
 }

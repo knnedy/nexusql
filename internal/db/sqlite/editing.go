@@ -15,6 +15,13 @@ var editing = db.EditDialect{
 	// OwnReference: a FOREIGN KEY line blocks the drop; an inline REFERENCES, which looks the same, doesn't.
 	Drop:             db.DropRules{Unique: true, Indexed: true, OwnReference: true, Checked: true},
 	TransactionalDDL: true,
+	Rebuild: &db.RebuildRules{
+		KeysOff: "PRAGMA foreign_keys = OFF;", KeysOn: "PRAGMA foreign_keys = ON;",
+		KeyCheck: []string{
+			"CREATE TEMP TABLE IF NOT EXISTS rows_pointing_nowhere (n INTEGER CHECK (n = 0));",
+			"INSERT INTO rows_pointing_nowhere SELECT count(*) FROM pragma_foreign_key_check(%s);",
+		},
+	},
 }
 
 func (p *provider) Editing() db.EditDialect { return editing }

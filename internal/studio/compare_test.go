@@ -87,9 +87,10 @@ func TestMatchWith(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "BEGIN;\nDROP TABLE \"drafts\";\nCREATE TABLE \"loans\" (\n  \"id\" INTEGER PRIMARY KEY\n);\nCREATE INDEX \"users_email\" ON \"users\" (\"email\");\nCOMMIT;"
-	if m.SQL != want || m.Statements != 3 || len(m.Skipped) != 1 || len(m.Deletes) != 1 || m.Deletes[0] != "drafts" {
-		t.Fatalf("matching = %q\nskipped %q, deletes %q", m.SQL, m.Skipped, m.Deletes)
+	// users.email turns nullable: a rebuild on SQLite, with foreign keys off around it
+	if !strings.HasPrefix(m.SQL, "PRAGMA foreign_keys = OFF;\nBEGIN;\nDROP TABLE \"drafts\";") || !strings.HasSuffix(m.SQL, "COMMIT;\nPRAGMA foreign_keys = ON;") ||
+		!strings.Contains(m.SQL, `ALTER TABLE "nexusql_new_users" RENAME TO "users";`) || len(m.Skipped) > 0 || len(m.Deletes) != 1 || m.Deletes[0] != "drafts" {
+		t.Fatalf("matching = %s\nskipped %q, deletes %q", m.SQL, m.Skipped, m.Deletes)
 	}
 	if _, err := s.MatchWith(ctx, other.ProjectID, "", true, "DROP TABLE users;"); !errors.Is(err, studio.ErrConflict) {
 		t.Fatalf("running SQL other than the script: %v", err)
@@ -101,7 +102,7 @@ func TestMatchWith(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got.Diff.Tables) != 1 || got.Diff.Tables[0].Name != "users" || len(got.Diff.Tables[0].Keys) > 0 {
+	if len(got.Diff.Tables) > 0 {
 		t.Fatalf("after running, still differs: %+v", got.Diff.Tables)
 	}
 	if _, err := s.MatchWith(ctx, other.ProjectID, "", true, ""); !errors.Is(err, studio.ErrInvalid) {

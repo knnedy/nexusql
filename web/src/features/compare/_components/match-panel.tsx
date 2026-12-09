@@ -190,7 +190,7 @@ export function MatchPanel({ withId, schema, here, there, kindsDiffer, onRan }: 
             ? "Read-only: switch to Read-write to run it, or copy it."
             : needsConfirm && !confirmed
               ? "Tick “Delete them when this runs” first."
-              : m.sql.startsWith("BEGIN;")
+              : m.sql.split("\n").includes("BEGIN;")
                 ? "All or nothing: if one statement fails, nothing changes."
                 : "Each statement commits as it runs; a refusal says which already did."}
         </span>

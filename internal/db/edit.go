@@ -46,6 +46,18 @@ type EditDialect struct {
 	Change        ChangeRules         `json:"change"`
 	// TransactionalDDL: schema changes between BEGIN and COMMIT undo together on failure.
 	TransactionalDDL bool `json:"transactional"`
+	// Rebuild is how a change that can't be made in place goes through a new copy of the
+	// table; nil where none is needed.
+	Rebuild *RebuildRules `json:"rebuild,omitempty"`
+}
+
+// RebuildRules are a rebuild's dialect parts: foreign keys go off around the transaction (a
+// dropped table would otherwise delete or null the rows pointing to it), and a check refuses rows
+// left pointing nowhere.
+type RebuildRules struct {
+	KeysOff, KeysOn string `json:"-"`
+	// KeyCheck fails the transaction when rows of the table (%s, a string literal) point to no row.
+	KeyCheck []string `json:"-"`
 }
 
 // DropRules are what ALTER TABLE ... DROP COLUMN refuses beyond keys and columns pointed to.

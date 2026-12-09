@@ -30,7 +30,7 @@ func testMatch(t *testing.T, h Harness) {
 		}
 		s := migrate.Match(read(t, here), read(t, there), here, here.Editing(), exp)
 		if len(s.Statements) > 0 {
-			mustExec(t, here, strings.Join(s.Statements, "\n"))
+			mustExec(t, here, scriptSQL(s))
 		}
 		return s
 	}
@@ -169,7 +169,8 @@ func testMatch(t *testing.T, h Harness) {
 
 const migrations = "schema_migrations: a migration tool's own table, left as it is"
 
-// testMatchLimits checks a change the database can't make in place is named, not written.
+// testMatchLimits checks a change of a column and its reference is written, and a migration
+// tool's own table is named and left.
 func testMatchLimits(t *testing.T, h Harness) {
 	here, there := h.Open(t), h.Open(t)
 	d := here.Editing()
@@ -202,13 +203,137 @@ func testMatchLimits(t *testing.T, h Harness) {
 	hs, _ := here.IntrospectSchema(context.Background(), here.DefaultSchema())
 	ts, _ := there.IntrospectSchema(context.Background(), there.DefaultSchema())
 	s := migrate.Match(hs, ts, here, d, exp)
-	if d.Change.Columns {
-		if !slices.Equal(s.Skipped, []string{migrations}) || len(s.Statements) == 0 {
-			t.Fatalf("statements %q, skipped %q", s.Statements, s.Skipped)
+	if !slices.Equal(s.Skipped, []string{migrations}) || len(s.Statements) == 0 {
+		t.Fatalf("statements %q, skipped %q", s.Statements, s.Skipped)
+	}
+}
+
+// testRebuild matches what only a new copy of a table can change, where the dialect rebuilds:
+// rows, the tables pointing to it, its indexes, triggers and views all come through.
+func testRebuild(t *testing.T, h Harness) {
+	here, there := h.Open(t), h.Open(t)
+	if here.Editing().Rebuild == nil {
+		t.Skip("changes tables in place")
+	}
+	base := []string{
+		"CREATE TABLE authors (id INTEGER PRIMARY KEY, name TEXT)",
+		"CREATE TABLE loans (id INTEGER PRIMARY KEY, book_id INTEGER NOT NULL REFERENCES books (id) ON DELETE CASCADE)",
+		"CREATE INDEX books_title ON books (title)",
+		"CREATE VIEW cheap AS SELECT title FROM books WHERE price < 10",
+		"CREATE VIEW tag_codes AS SELECT code FROM tags", // over a table only its key changes in
+	}
+	mustExec(t, here, `CREATE TABLE books (id INTEGER PRIMARY KEY, title TEXT, price INTEGER, author_id INTEGER REFERENCES authors (id),
+		shout TEXT GENERATED ALWAYS AS (upper(title)) VIRTUAL, legacy TEXT)`)
+	mustExec(t, there, `CREATE TABLE books (id INTEGER PRIMARY KEY, title VARCHAR(200) NOT NULL DEFAULT 'untitled', price INTEGER CHECK (price >= 0),
+		author_id INTEGER REFERENCES authors (id) ON DELETE SET NULL, shout TEXT GENERATED ALWAYS AS (upper(title)) VIRTUAL)`)
+	mustExec(t, here, "CREATE TABLE tags (code TEXT, label TEXT, PRIMARY KEY (code))")
+	mustExec(t, there, "CREATE TABLE tags (code TEXT, label TEXT, PRIMARY KEY (code, label))")
+	for _, p := range []db.Provider{here, there} {
+		for _, s := range base {
+			mustExec(t, p, s)
 		}
-		return
 	}
-	if want := []string{"notes: changing the reference (person_id) needs the table rebuilt", "notes.body: changing its required and default needs the table rebuilt", migrations}; !slices.Equal(s.Skipped, want) || len(s.Statements) > 0 {
-		t.Fatalf("statements %q, skipped %q, want %q", s.Statements, s.Skipped, want)
+	for _, s := range []string{
+		"CREATE TRIGGER books_touch AFTER UPDATE ON books BEGIN UPDATE authors SET name = name WHERE id = NEW.author_id; END",
+		"INSERT INTO authors (id, name) VALUES (1, 'Ada')",
+		"INSERT INTO books (id, title, price, author_id) VALUES (1, 'Notes', 5, 1), (2, 'Engines', 12, 1)",
+		"INSERT INTO loans (id, book_id) VALUES (1, 1), (2, 2), (3, 2)",
+		"INSERT INTO tags VALUES ('a', 'x')",
+	} {
+		mustExec(t, here, s)
 	}
+	read := func(p db.Provider) *db.Schema {
+		s, err := p.IntrospectSchema(context.Background(), p.DefaultSchema())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	exp, err := db.ExporterFor(here.Kind())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := migrate.Match(read(here), read(there), here, here.Editing(), exp)
+	if len(s.Skipped) > 0 || !slices.Equal(s.Deletes, []string{"books.legacy"}) {
+		t.Fatalf("skipped %q, deletes %q", s.Skipped, s.Deletes)
+	}
+	mustExec(t, here, scriptSQL(s))
+	if d := db.Compare(read(here), read(there)); len(d.Tables)+len(d.Views) > 0 {
+		b, _ := json.MarshalIndent(d, "", "  ")
+		t.Fatalf("still differs:\n%s", b)
+	}
+	for q, want := range map[string]string{
+		"SELECT count(*) FROM loans":                                    "3",
+		"SELECT title || price FROM books WHERE id = 2":                 "Engines12",
+		"SELECT count(*) FROM cheap":                                    "1",
+		"SELECT count(*) FROM tags":                                     "1",
+		"SELECT count(*) FROM sqlite_master WHERE name = 'books_touch'": "1",
+	} {
+		res, err := Script(context.Background(), here, q, 0)
+		if err != nil || len(res.Rows) != 1 || str(res.Rows[0][0]) != want {
+			t.Errorf("%s = %v (%v), want %s", q, res.Rows, err, want)
+		}
+	}
+	if _, err := Script(context.Background(), here, "INSERT INTO loans (id, book_id) VALUES (9, 99)", 0); err == nil {
+		t.Error("loans still has to point to a book")
+	}
+}
+
+// testRebuildRefused checks rows that no longer fit leave the table as it was.
+func testRebuildRefused(t *testing.T, h Harness) {
+	here, there := h.Open(t), h.Open(t)
+	if here.Editing().Rebuild == nil {
+		t.Skip("changes tables in place")
+	}
+	mustExec(t, here, "CREATE TABLE books (id INTEGER PRIMARY KEY, title TEXT)")
+	mustExec(t, here, "INSERT INTO books (id, title) VALUES (1, NULL)")
+	mustExec(t, there, "CREATE TABLE books (id INTEGER PRIMARY KEY, title TEXT NOT NULL)")
+	hs, _ := here.IntrospectSchema(context.Background(), here.DefaultSchema())
+	ts, _ := there.IntrospectSchema(context.Background(), there.DefaultSchema())
+	exp, _ := db.ExporterFor(here.Kind())
+	s := migrate.Match(hs, ts, here, here.Editing(), exp)
+	_, err := Script(context.Background(), here, scriptSQL(s), 0)
+	if err == nil {
+		t.Fatal("a NULL title was copied into a required column")
+	}
+	if d := db.Compare(read2(t, here), hs); len(d.Tables) > 0 {
+		t.Fatalf("the table changed: %+v", d.Tables)
+	}
+}
+
+// testRebuildBrokenKey checks a new reference refuses rows that point to no row.
+func testRebuildBrokenKey(t *testing.T, h Harness) {
+	here, there := h.Open(t), h.Open(t)
+	if here.Editing().Rebuild == nil {
+		t.Skip("changes tables in place")
+	}
+	for _, p := range []db.Provider{here, there} {
+		mustExec(t, p, "CREATE TABLE authors (id INTEGER PRIMARY KEY)")
+	}
+	mustExec(t, here, "CREATE TABLE books (id INTEGER PRIMARY KEY, author_id INTEGER)")
+	mustExec(t, here, "INSERT INTO books (id, author_id) VALUES (1, 99)")
+	mustExec(t, there, "CREATE TABLE books (id INTEGER PRIMARY KEY, author_id INTEGER REFERENCES authors (id))")
+	hs := read2(t, here)
+	exp, _ := db.ExporterFor(here.Kind())
+	s := migrate.Match(hs, read2(t, there), here, here.Editing(), exp)
+	if _, err := Script(context.Background(), here, scriptSQL(s), 0); err == nil {
+		t.Fatal("a book pointing to no author was kept under a new reference")
+	}
+	if d := db.Compare(read2(t, here), hs); len(d.Tables) > 0 {
+		t.Fatalf("the table changed: %+v", d.Tables)
+	}
+}
+
+func read2(t *testing.T, p db.Provider) *db.Schema {
+	t.Helper()
+	s, err := p.IntrospectSchema(context.Background(), p.DefaultSchema())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+// scriptSQL is s as the studio runs it: its statements in one transaction, Before and After round it.
+func scriptSQL(s migrate.Script) string {
+	return strings.Join(slices.Concat(s.Before, []string{"BEGIN;"}, s.Statements, []string{"COMMIT;"}, s.After), "\n")
 }

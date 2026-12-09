@@ -1877,3 +1877,20 @@ during the first render): useMounted, as top-bar does. Dev check d18-harness/com
 (dev.config.ts; rsync web/src to webdev/src first; dev.config now passes -browser=false;
 hydrate-dev.spec.ts still uses the old connect form, which Home v2 replaced).
 Merged to main + pushed 2026-12-09 (user asked; full-check green). Later: SQLite table rebuild.
+
+### Plan to v1.2.0 (user, 2026-12-09): 1 SQLite table rebuild, 2 SQL to match changes checks and
+primary keys, 3 SQL to match removes/reorders enum values, then release v1.2.0 (minor).
+
+### SQLite table rebuild (feat/sqlite-rebuild, 2026-12-10)
+Step 1 (SQL to match): EditDialect.Rebuild (SQLite only): KeysOff/KeysOn PRAGMA foreign_keys
+run outside the transaction (Script.Before/After; studio wraps BEGIN/COMMIT between; a write
+session's connection is discarded after, so OFF can't leak), KeyCheck = temp table
+rows_pointing_nowhere (n CHECK n = 0) fed by pragma_foreign_key_check('<table>'). migrate:
+needsRebuild = a column's facts, a reference, a check, the primary key or a UNIQUE written into
+the table differ (indexes, column adds/drops stay in place); rebuild = CREATE "nexusql_new_<t>"
+from there's export definition, INSERT the shared non-computed columns, DROP, RENAME, there's
+indexes, here's triggers, key check; views over rebuilt tables are redone. Conformance
+Rebuild/RebuildRefused/RebuildBrokenKey (SQLite; others skip). SQLite's "Not done here" for
+these is gone; checks and primary keys on SQLite now match too.
+NEXT step 2: Edit table on SQLite through the same rebuild (column type/required/default/
+reference controls become editable on SQLite).

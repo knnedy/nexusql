@@ -113,6 +113,7 @@ func (s *Service) MatchWith(ctx context.Context, id, schema string, run bool, ex
 	if atomic {
 		stmts = slices.Concat([]string{"BEGIN;"}, stmts, []string{"COMMIT;"})
 	}
+	stmts = slices.Concat(sc.Before, stmts, sc.After) // outside the transaction: they set up the session
 	m := Matching{SQL: strings.Join(stmts, "\n"), Statements: len(sc.Statements), Skipped: sc.Skipped, Deletes: sc.Deletes}
 	switch {
 	case !run:
