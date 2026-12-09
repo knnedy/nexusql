@@ -1872,4 +1872,8 @@ statements on <here>" + what's left. Different kinds: no SQL, said why (client-s
 Fixes found by the shots: a UNIQUE constraint only there got SQLite's internal index name
 (sqlite_autoindex_*), now <table>_<cols>_key for constraints; one note per changed reference on
 SQLite; differences listed as a sentence. e2e/compare.spec.ts runs it; shots compare/sql-*.png.
-NEXT: ask before merging feat/compare-sql (full-check first). Later: SQLite table rebuild.
+FIXED hydration mismatch in Compare under next dev (it read the project name from sessionStorage
+during the first render): useMounted, as top-bar does. Dev check d18-harness/compare-dev.spec.ts
+(dev.config.ts; rsync web/src to webdev/src first; dev.config now passes -browser=false;
+hydrate-dev.spec.ts still uses the old connect form, which Home v2 replaced).
+Merged to main + pushed 2026-12-09 (user asked; full-check green). Later: SQLite table rebuild.

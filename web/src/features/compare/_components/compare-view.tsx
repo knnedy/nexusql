@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 import { api } from "@/shared/api/client";
 import { queryKeys } from "@/shared/api/query-keys";
+import { useMounted } from "@/shared/hooks/use-mounted";
 import { projectsQueryOptions } from "@/shared/hooks/use-projects";
 import { cx } from "@/shared/lib/cx";
 import { studioSession } from "@/shared/lib/session-storage";
@@ -36,8 +37,10 @@ interface CompareViewProps {
 
 /** The open schema against another saved project's: what differs, and what is on one side only. */
 export function CompareView({ withId, withSchema, onChange, sql, onSql, onRan }: CompareViewProps) {
-  const here = studioSession.projectName() ?? "this project";
-  const hereId = studioSession.projectId();
+  // sessionStorage is the browser's: read after hydration, so the first render is the server's.
+  const mounted = useMounted();
+  const here = (mounted && studioSession.projectName()) || "this project";
+  const hereId = mounted ? studioSession.projectId() : null;
   const projects = useQuery(projectsQueryOptions).data?.projects;
   const others = (projects ?? []).filter((p) => p.id !== hereId);
   const there = others.find((p) => p.id === withId);
