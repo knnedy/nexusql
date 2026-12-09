@@ -46,13 +46,19 @@ test("creates a table, renames, adds and deletes its columns, then deletes it", 
   await expect(page.getByRole("button", { name: "New table" })).toBeVisible();
 });
 
-test("adds an index named after its columns, then drops it; SQLite says why columns stay", async ({ page }) => {
-  await connectSqlite(page, "CREATE TABLE pets (id INTEGER PRIMARY KEY, name TEXT, kind TEXT)");
+test("SQLite changes a column by rebuilding the table, then adds an index and drops it", async ({ page }) => {
+  await connectSqlite(page, "CREATE TABLE pets (id INTEGER PRIMARY KEY, name TEXT, kind TEXT); INSERT INTO pets (name) VALUES ('Rex')");
   await page.getByRole("tab", { name: "Structure" }).click();
   await page.getByRole("region", { name: "All tables" }).getByRole("button", { name: /^pets/ }).click();
   await page.getByRole("button", { name: "Edit table" }).click();
   const edit = page.getByRole("dialog", { name: "Edit pets" });
-  await expect(edit.getByText(/SQLite can't change a column's type, Required, default or reference in place/)).toBeVisible();
+  await edit.getByRole("checkbox", { name: "name is required" }).click();
+  await expect(edit.getByText(/SQLite changes a column by copying pets into its new shape/)).toBeVisible();
+  await expect(edit.getByText(/"name" TEXT NOT NULL/)).toBeVisible();
+  await edit.getByRole("button", { name: "Apply 1 change" }).click();
+  await expect(page.getByText("Applied 1 change to pets")).toBeVisible();
+
+  await page.getByRole("button", { name: "Edit table" }).click();
 
   await edit.getByRole("button", { name: "Add index" }).click();
   for (const col of ["name", "kind"]) {

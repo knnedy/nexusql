@@ -20,6 +20,7 @@ const info: EditingInfo = {
   drop: { unique: false, indexed: false, ownReference: false, checked: false },
   atomic: true,
   change: { columns: true },
+  rebuild: false,
 };
 const books = {
   name: "books", schema: "public", primaryKey: ["id"],

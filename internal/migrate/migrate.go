@@ -34,11 +34,28 @@ type writer struct {
 	addIndex []string
 }
 
+func newWriter(here, there *db.Schema, q db.Quoter, d db.EditDialect, exp db.Exporter) *writer {
+	w := &writer{q: q, d: d, here: here, there: there, hm: export.Build(here, exp), tm: export.Build(there, exp), inline: exp.SQL().InlineForeignKeys}
+	w.out = Script{Before: []string{}, After: []string{}, Statements: []string{}, Skipped: []string{}, Deletes: []string{}}
+	return w
+}
+
+// RebuildTable makes table name of here as there has it, on a new copy of it, where the dialect
+// rebuilds tables; its columns keep their names.
+func RebuildTable(here, there *db.Schema, name string, q db.Quoter, d db.EditDialect, exp db.Exporter) Script {
+	w := newWriter(here, there, q, d, exp)
+	views := w.views(nil, []string{name})
+	w.dropViews(views)
+	w.rebuild(name)
+	w.createViews(views)
+	w.out.Before, w.out.After = []string{d.Rebuild.KeysOff}, []string{d.Rebuild.KeysOn}
+	return w.out
+}
+
 // Match writes the statements that make here match there, in an order each can run in:
 // views and keys that go come off first, new tables and columns go in, new keys and views last.
 func Match(here, there *db.Schema, q db.Quoter, d db.EditDialect, exp db.Exporter) Script {
-	w := &writer{q: q, d: d, here: here, there: there, hm: export.Build(here, exp), tm: export.Build(there, exp), inline: exp.SQL().InlineForeignKeys}
-	w.out = Script{Before: []string{}, After: []string{}, Statements: []string{}, Skipped: []string{}, Deletes: []string{}}
+	w := newWriter(here, there, q, d, exp)
 	var both, gone, added []string
 	db.Pair(user(here.Tables), user(there.Tables), func(t db.Table) string { return t.Name }, func(name string, h, th *db.Table) {
 		switch {

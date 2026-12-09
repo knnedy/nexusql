@@ -29,14 +29,12 @@ test("compares the open schema with another saved project", async ({ page }) => 
 
   await page.getByRole("button", { name: "SQL to match" }).click();
   await expect(page.getByText("Deletes 1 table, with their data")).toBeVisible();
-  await expect(page.getByRole("region", { name: "Not done here" })).toContainText("books.title");
+  await expect(page.getByRole("region", { name: "Not done here" })).toBeHidden(); // SQLite rebuilds books to change title
+  await expect(page.getByText(/ALTER TABLE "nexusql_new_books" RENAME TO "books";/)).toBeVisible();
   const run = page.getByRole("button", { name: /^Run on / });
   await expect(run).toBeDisabled();
   await page.getByRole("checkbox", { name: "Delete them when this runs" }).check();
   await run.click();
-  await expect(page.getByRole("heading", { name: /^Ran \d+ statements? on / })).toBeVisible();
-  await page.getByRole("button", { name: "Differences" }).click();
-  await expect(page.getByText("1 table differs")).toBeVisible(); // books.title, which SQLite can't change in place
-  await expect(page.getByText("1 only in staging")).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Same schema" })).toBeVisible(); // nothing left, so the panel compares again
   await expect(page.getByRole("button", { name: "loans" })).toBeVisible(); // the sidebar read the new schema
 });

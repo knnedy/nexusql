@@ -236,22 +236,36 @@ func column(q Quoter, d EditDialect, c NewColumn) (string, error) {
 	if !auto && (c.Required || c.Key == KeyPrimary) {
 		out += " NOT NULL"
 	}
-	switch {
-	case auto && (c.Default.Now || c.Default.Value != nil):
+	if auto && (c.Default.Now || c.Default.Value != nil) {
 		return "", fmt.Errorf("%s: an auto number is numbered by the database and takes no default", c.Name)
+	}
+	def, err := DefaultSQL(d, c)
+	if err != nil {
+		return "", err
+	}
+	if def != nil {
+		out += " DEFAULT " + *def
+	}
+	return out, nil
+}
+
+// DefaultSQL is c's default as DDL writes it; nil when it has none.
+func DefaultSQL(d EditDialect, c NewColumn) (*string, error) {
+	switch {
 	case c.Default.Now:
 		if c.References != nil || c.Kind != KindDateTime {
-			return "", fmt.Errorf("%s: only a date and time column can default to the current time", c.Name)
+			return nil, fmt.Errorf("%s: only a date and time column can default to the current time", c.Name)
 		}
-		out += " DEFAULT CURRENT_TIMESTAMP"
+		now := "CURRENT_TIMESTAMP"
+		return &now, nil
 	case c.Default.Value != nil:
 		lit, err := defaultLiteral(d, c, *c.Default.Value)
 		if err != nil {
-			return "", err
+			return nil, err
 		}
-		out += " DEFAULT " + lit
+		return &lit, nil
 	}
-	return out, nil
+	return nil, nil
 }
 
 var (
@@ -372,7 +386,7 @@ type ColumnChange struct {
 // dialect changes whole columns. No statements when nothing differs.
 func ChangeColumnSQL(q Quoter, d EditDialect, t Table, ch ColumnChange, whole func(Field) string) ([]string, error) {
 	f := ch.Field
-	kind := kindOf(f)
+	kind := KindOf(f)
 	switch {
 	case !d.Change.Columns:
 		return nil, fmt.Errorf("%s: this database can't change a column in place", f.Name)
@@ -487,8 +501,8 @@ func MatchColumnSQL(q Quoter, d EditDialect, t Table, from, to Field, typ string
 	return out
 }
 
-// kindOf is the portable kind closest to f's type, which decides how its default is written.
-func kindOf(f Field) ColumnKind {
+// KindOf is the portable kind closest to f's type, which decides how its default is written.
+func KindOf(f Field) ColumnKind {
 	switch f.Type {
 	case FieldTypeSmallint, FieldTypeInteger, FieldTypeBigint, FieldTypeSerial, FieldTypeBigserial:
 		return KindInteger

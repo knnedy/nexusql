@@ -3,11 +3,13 @@ package studio_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/knnedy/nexusql/internal/db"
 	"github.com/knnedy/nexusql/internal/studio"
 )
 
@@ -380,8 +382,6 @@ func TestColumnChangeChecks(t *testing.T) {
 		{"a reference that isn't a key", studio.ChangeSpec{Changes: []studio.ColumnChangeSpec{{Column: "title", Reference: &studio.RefSpec{Table: "posts", Column: "body"}}}}, studio.ErrInvalid, "not a key"},
 		{"the type of a column given a reference", studio.ChangeSpec{Changes: []studio.ColumnChangeSpec{{Column: "title", Kind: "integer", Reference: ref}}}, studio.ErrConflict, "takes the type of the key it references"},
 		{"set to null, yet required", studio.ChangeSpec{Changes: []studio.ColumnChangeSpec{{Column: "title", Required: &yes, Reference: &studio.RefSpec{Table: "users", Column: "id", OnDelete: "SET NULL"}}}}, studio.ErrInvalid, "set to null"},
-		{"SQLite, in place", studio.ChangeSpec{Changes: []studio.ColumnChangeSpec{{Column: "title", Required: &yes}}}, studio.ErrConflict, "can't change a column in place"},
-		{"SQLite, a reference", studio.ChangeSpec{Changes: []studio.ColumnChangeSpec{{Column: "user_id", DropReference: true}}}, studio.ErrConflict, "can't change a column in place"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			_, err := s.AlterTable(ctx, "posts", c.spec, false)
@@ -391,8 +391,98 @@ func TestColumnChangeChecks(t *testing.T) {
 		})
 	}
 	info, err := s.Editing()
-	if err != nil || info.Change.Columns {
-		t.Fatalf("SQLite says it changes columns in place: %+v (err %v)", info.Change, err)
+	if err != nil || !info.Change.Columns || !info.Rebuild {
+		t.Fatalf("SQLite should change columns through a rebuild: %+v (err %v)", info, err)
+	}
+}
+
+// SQLite changes a column by copying the table into a new shape: rows, renames, the tables
+// pointing to it, its indexes and views all come through.
+func TestAlterTableRebuild(t *testing.T) {
+	ctx := context.Background()
+	s := connected(t)
+	withPosts(t, s)
+	run(t, s, `CREATE TABLE notes (id INTEGER PRIMARY KEY, post_id INTEGER NOT NULL REFERENCES posts (id) ON DELETE CASCADE)`,
+		`INSERT INTO notes (post_id) VALUES (1)`, `CREATE VIEW titles AS SELECT title FROM posts`)
+	yes := true
+	spec := studio.ChangeSpec{
+		Renames:    []studio.RenameSpec{{From: "body", To: "text"}},
+		Changes:    []studio.ColumnChangeSpec{{Column: "title", Required: &yes, Default: &studio.DefaultSpec{Kind: "value", Value: "untitled"}}, {Column: "user_id", DropReference: true}},
+		Adds:       []studio.ColumnSpec{{Name: "score", Kind: "integer", Default: studio.DefaultSpec{Kind: "value", Value: "0"}}},
+		AddIndexes: []studio.IndexSpec{{Name: "posts_score", Columns: []string{"score"}}},
+	}
+	sql, err := s.AlterTable(ctx, "posts", spec, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"PRAGMA foreign_keys = OFF;\nBEGIN;\n", `"title" TEXT NOT NULL DEFAULT 'untitled'`, `"score" INTEGER DEFAULT 0`,
+		`SELECT "id", "user_id", "title", "body" FROM "posts";`, `CREATE INDEX "posts_title" ON "posts" ("title");`, `CREATE INDEX "posts_score"`, "COMMIT;\nPRAGMA foreign_keys = ON;"} {
+		if !strings.Contains(sql, want) {
+			t.Fatalf("sql =\n%s\nwant it to have %s", sql, want)
+		}
+	}
+	if strings.Contains(sql, "REFERENCES") {
+		t.Fatalf("the reference dropped is still in\n%s", sql)
+	}
+	lone, err := s.AlterTable(ctx, "posts", studio.ChangeSpec{Changes: []studio.ColumnChangeSpec{{Column: "title", Required: &yes}}}, false)
+	if err != nil || !strings.Contains(lone, `"title" TEXT NOT NULL`) {
+		t.Fatalf("one change alone = %s (%v)", lone, err)
+	}
+	if _, err := s.AlterTable(ctx, "posts", spec, true); err != nil {
+		t.Fatal(err)
+	}
+	for q, want := range map[string]string{
+		"SELECT text || '/' || title || '/' || score FROM posts": "first/Hello/0",
+		"SELECT count(*) FROM notes":                             "1",
+		"SELECT count(*) FROM titles":                            "1",
+	} {
+		res, err := s.Query(ctx, q, true)
+		if err != nil || fmt.Sprint(res.Rows[0][0]) != want {
+			t.Errorf("%s = %v (%v), want %s", q, res.Rows, err, want)
+		}
+	}
+	sch, err := s.Schema(ctx, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	posts, _ := sch.Table("posts")
+	if f := posts.Fields[2]; f.Name != "title" || f.Nullable || f.DefaultValue == nil {
+		t.Errorf("title = %+v, want required with a default", f)
+	}
+	if slices.ContainsFunc(posts.Fields, func(f db.Field) bool { return f.IsForeignKey }) {
+		t.Error("user_id still references users")
+	}
+
+	if _, err := s.Query(ctx, "INSERT INTO posts (id, title) VALUES (2, NULL)", true); err == nil {
+		t.Error("title takes NULL")
+	}
+	if _, err := s.Query(ctx, "INSERT INTO notes (post_id) VALUES (99)", true); err == nil {
+		t.Error("foreign keys were left off after the rebuild")
+	}
+	again := studio.ChangeSpec{
+		Drops:   []string{"text"},
+		Renames: []studio.RenameSpec{{From: "title", To: "heading"}},
+		Changes: []studio.ColumnChangeSpec{{Column: "score", Kind: "text"}, {Column: "user_id", Reference: &studio.RefSpec{Table: "users", Column: "id"}}},
+	}
+	if _, err := s.AlterTable(ctx, "posts", again, true); err != nil {
+		t.Fatal(err)
+	}
+	if sch, err = s.Schema(ctx, ""); err != nil {
+		t.Fatal(err)
+	}
+	posts, _ = sch.Table("posts")
+	var cols []string
+	for _, f := range posts.Fields {
+		cols = append(cols, f.Name+" "+f.NativeType)
+	}
+	if !slices.Equal(cols, []string{"id INTEGER", "user_id INTEGER", "heading TEXT", "score TEXT"}) {
+		t.Errorf("columns = %v", cols)
+	}
+	if ix := posts.Indexes[slices.IndexFunc(posts.Indexes, func(ix db.Index) bool { return ix.Name == "posts_title" })]; !slices.Equal(ix.Columns, []string{"heading"}) {
+		t.Errorf("posts_title = %v, want it on the renamed column", ix.Columns)
+	}
+	if !slices.ContainsFunc(sch.Relations, func(r db.Relation) bool { return r.SourceTable == "posts" && r.TargetTable == "users" }) {
+		t.Error("user_id doesn't reference users")
 	}
 }
 

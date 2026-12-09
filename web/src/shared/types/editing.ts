@@ -11,8 +11,10 @@ export interface EditingInfo {
   drop: { unique: boolean; indexed: boolean; ownReference: boolean; checked: boolean };
   /** A run of changes undoes together when one is refused. */
   atomic: boolean;
-  /** Existing columns' type, Required, default and reference change in place. */
+  /** Existing columns' type, Required, default and reference can change. */
   change: { columns: boolean };
+  /** Those changes copy the table into its new shape rather than altering it in place. */
+  rebuild: boolean;
 }
 
 /** What stands in the way of changing one table. */

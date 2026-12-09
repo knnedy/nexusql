@@ -162,7 +162,7 @@ function Form({ table, tables, relations, rows = 0, provider, onClose, onApplied
 
         {info && <IndexList table={table.name} indexes={indexes} columns={columns} locked={editing?.lockedIndexes} ready={!!editing} onChange={setIndexList} />}
 
-        <Notes info={info} existing={existing} adds={adds} drops={spec.drops} count={count} table={table.name} rows={rows} dialect={dialect} />
+        <Notes info={info} existing={existing} adds={adds} drops={spec.drops} changing={spec.changes.length > 0} count={count} table={table.name} rows={rows} dialect={dialect} />
         <SqlPreview
           sql={preview.sql}
           dialect={dialect}
@@ -207,9 +207,12 @@ function Form({ table, tables, relations, rows = 0, provider, onClose, onApplied
 }
 
 /** What the run will cost or can't do, said before Apply. */
-function Notes({ info, existing, adds, drops, count, table, rows, dialect }: { info?: EditingInfo; existing: ExistingRow[]; adds: ColumnDraft[]; drops: string[]; count: number; table: string; rows: number; dialect?: string }) {
+function Notes({ info, existing, adds, drops, changing, count, table, rows, dialect }: { info?: EditingInfo; existing: ExistingRow[]; adds: ColumnDraft[]; drops: string[]; changing: boolean; count: number; table: string; rows: number; dialect?: string }) {
   if (!info) return null;
   const notes: { text: string; tone: "warn" | "info" | "about" }[] = [];
+  if (info.rebuild && changing) {
+    notes.push({ text: `${dialect ?? "This database"} changes a column by copying ${table} into its new shape. Its rows, indexes, triggers and the views over it come along, and the copy checks every reference before it commits.`, tone: "about" });
+  }
   if (!info.change.columns) {
     notes.push({
       text: `${dialect ?? "This database"} can't change a column's type, Required, default or reference in place; that needs the table rebuilt, which NexusQL doesn't do yet. Renaming, adding and deleting columns and indexes work.`,

@@ -15,6 +15,7 @@ const info: EditingInfo = {
   drop: { unique: false, indexed: false, ownReference: false, checked: false },
   atomic: true,
   change: { columns: false },
+  rebuild: false,
 };
 const changing: EditingInfo = { ...info, types: [...info.types, { kind: "decimal", type: "numeric" }], change: { columns: true } };
 const books = {
@@ -302,4 +303,13 @@ it("on a database that can't change columns in place, shows them as text and say
   expect(await within(dialog).findByText(/SQLite can't change a column's type, Required, default or reference in place/)).toBeInTheDocument();
   expect(within(dialog).queryByRole("combobox", { name: "Type of pages" })).not.toBeInTheDocument();
   expect(within(dialog).getByRole("button", { name: "Add index" })).toBeInTheDocument();
+});
+
+it("on a database that rebuilds tables, changes columns and says how", async () => {
+  vi.spyOn(api, "editing").mockResolvedValue({ ...changing, rebuild: true });
+  open({ table: shelf, tables: [shelf], provider: "sqlite" });
+  const dialog = await screen.findByRole("dialog", { name: "Edit books" });
+  await userEvent.click(await within(dialog).findByRole("checkbox", { name: "pages is required" }));
+  expect(await within(dialog).findByText(/SQLite changes a column by copying books into its new shape/)).toBeInTheDocument();
+  expect(within(dialog).queryByText(/can't change a column's type/)).not.toBeInTheDocument();
 });

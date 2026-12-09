@@ -1892,5 +1892,12 @@ from there's export definition, INSERT the shared non-computed columns, DROP, RE
 indexes, here's triggers, key check; views over rebuilt tables are redone. Conformance
 Rebuild/RebuildRefused/RebuildBrokenKey (SQLite; others skip). SQLite's "Not done here" for
 these is gone; checks and primary keys on SQLite now match too.
-NEXT step 2: Edit table on SQLite through the same rebuild (column type/required/default/
-reference controls become editable on SQLite).
+Step 2 (Edit table): EditingInfo.rebuild; change.columns is true on SQLite. AlterTable runs
+index drops + column deletes in place, then migrate.RebuildTable (studio/rebuild.go builds the
+before/after shapes from the spec; changes name columns by their old names), then renames, adds
+and new indexes in place, so SQLite's RENAME COLUMN rewrites views/indexes/triggers (a rebuild
+recreating views from old text broke a view over a renamed column). PRAGMAs wrap BEGIN/COMMIT.
+Form note: "SQLite changes a column by copying <t> into its new shape...". e2e schema-editing
+(SQLite Required change) and compare (books.title now rebuilt, ends on "Same schema").
+ITEM 1 (SQLite rebuild) DONE. NEXT item 2: SQL to match changes checks and primary keys
+(Postgres/MySQL; SQLite already rebuilds for them).

@@ -11,6 +11,7 @@ import (
 
 	"github.com/knnedy/nexusql/internal/db"
 	"github.com/knnedy/nexusql/internal/export"
+	"github.com/knnedy/nexusql/internal/migrate"
 	"github.com/knnedy/nexusql/internal/sqlscan"
 )
 
@@ -58,6 +59,8 @@ type EditingInfo struct {
 	Change db.ChangeRules `json:"change"`
 	// Atomic: a run of changes undoes together when one is refused.
 	Atomic bool `json:"atomic"`
+	// Rebuild: columns change by copying the table into its new shape, not in place.
+	Rebuild bool `json:"rebuild"`
 }
 
 // ChangeSpec is what the Edit table form sends. It runs index drops, column deletes, renames,
@@ -119,7 +122,8 @@ func (s *Service) Editing() (EditingInfo, error) {
 		return EditingInfo{}, err
 	}
 	d := conn.Impl.Editing()
-	out := EditingInfo{Add: d.Add, Drop: d.Drop, Change: d.Change, Atomic: d.TransactionalDDL}
+	out := EditingInfo{Add: d.Add, Drop: d.Drop, Change: d.Change, Atomic: d.TransactionalDDL, Rebuild: d.Rebuild != nil}
+	out.Change.Columns = d.Change.Columns || d.Rebuild != nil
 	for _, k := range db.ColumnKinds {
 		out.Types = append(out.Types, TypeOption{Kind: string(k), Type: d.Types[k]})
 	}
@@ -245,6 +249,7 @@ func (s *Service) AlterTable(ctx context.Context, table string, spec ChangeSpec,
 		dropped[f.Name] = true
 		stmts = append(stmts, db.DropColumnSQL(conn.Impl, t, f.Name))
 	}
+	mark := len(stmts) // a rebuild goes here: after the deletes, before the renames
 	if len(dropped) == len(t.Fields) {
 		return "", invalid(fmt.Errorf("%s must keep at least one of its columns", t.Name))
 	}
@@ -301,11 +306,24 @@ func (s *Service) AlterTable(ctx context.Context, table string, spec ChangeSpec,
 		return "", err
 	}
 	stmts = append(stmts, created...)
+	rebuild := len(spec.Changes) > 0 && !d.Change.Columns && d.Rebuild != nil
+	if rebuild { // renames run in place after it, so the database rewrites views and indexes
+		before, after, err := s.rebuildShapes(ctx, conn, sch, freed, spec)
+		if err != nil {
+			return "", err
+		}
+		exp, err := db.ExporterFor(conn.Kind)
+		if err != nil {
+			return "", invalid(err)
+		}
+		sc := migrate.RebuildTable(before, after, t.Name, conn.Impl, d, exp)
+		stmts = slices.Concat(sc.Before, []string{"BEGIN;"}, stmts[:mark], sc.Statements, stmts[mark:], []string{"COMMIT;"}, sc.After)
+	}
 	if len(stmts) == 0 {
 		return "", invalid(fmt.Errorf("nothing to change"))
 	}
 	atomic := d.TransactionalDDL && len(stmts) > 1
-	if atomic {
+	if atomic && !rebuild {
 		stmts = slices.Concat([]string{"BEGIN;"}, stmts, []string{"COMMIT;"})
 	}
 	sql := strings.Join(stmts, "\n")
@@ -366,7 +384,10 @@ func (s *Service) columnChanges(ctx context.Context, conn *db.Connection, t db.T
 		}
 		items = append(items, item{c, f, own, ref})
 	}
-	if len(items) > 0 && !d.Change.Columns {
+	switch {
+	case len(items) > 0 && !d.Change.Columns && d.Rebuild != nil:
+		return nil, nil // the table is rebuilt in its new shape instead
+	case len(items) > 0 && !d.Change.Columns:
 		return nil, classed{ErrConflict, fmt.Errorf("%s: this database can't change a column in place", items[0].f.Name)}
 	}
 	var stmts []string
