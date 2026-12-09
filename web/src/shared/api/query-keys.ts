@@ -22,6 +22,7 @@ export const queryKeys = {
   tableDdl: (table: string) => [...scope(), "schema", "ddl", table] as const,
   // Under schema, so a refresh compares again; with names the other project.
   compare: (withId: string, schema: string | null) => [...scope(), "schema", "compare", withId, schema] as const,
+  match: (withId: string, schema: string | null) => [...scope(), "schema", "match", withId, schema] as const,
   seedPlan: () => [...scope(), "schema", "seed-plan"] as const,
   seedSample: (table: string, rows: number, nullChance: number, round: number) => [...scope(), "schema", "seed-sample", table, rows, nullChance, round] as const,
   rows: () => [...scope(), "rows"] as const,

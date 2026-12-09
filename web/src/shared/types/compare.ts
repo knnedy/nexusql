@@ -53,3 +53,14 @@ export interface Comparison {
   schemas: { name: string; tables: number }[];
   diff: SchemaDiff;
 }
+
+/** The SQL that makes the open schema match another project's. */
+export interface Matching {
+  sql: string;
+  /** In sql, BEGIN and COMMIT aside. */
+  statements: number;
+  /** What it can't do here, and why. */
+  skipped: string[];
+  /** Tables, and table.column, it removes with their data. */
+  deletes: string[];
+}

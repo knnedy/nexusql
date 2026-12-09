@@ -288,7 +288,16 @@ function WorkspaceInner() {
                   hrefFor={(name) => `/studio/?${nextSearch(params, selectTableUpdates(name))}`}
                 />
               )}
-              {view === "compare" && <CompareView withId={params.get("with")} withSchema={params.get("withSchema")} onChange={(id, s) => go({ with: id, withSchema: s })} />}
+              {view === "compare" && (
+                <CompareView
+                  withId={params.get("with")}
+                  withSchema={params.get("withSchema")}
+                  onChange={(id, s) => go({ with: id, withSchema: s })}
+                  sql={params.get("match") === "sql"}
+                  onSql={(on) => go({ match: on ? "sql" : null })}
+                  onRan={() => void schemaChanged()}
+                />
+              )}
               {view === "export" && (
                 <ExportView
                   format={params.get("format")}

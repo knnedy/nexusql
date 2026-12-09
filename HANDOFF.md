@@ -1863,4 +1863,13 @@ BEGIN/COMMIT where DDL is transactional; run refuses (409) unless expect == the 
 so nothing unseen runs if either schema changed; different database kinds refused (400).
 readThere shared with CompareWith. API GET /projects/{id}/match?schema= and POST {schema, sql}
 (201). Integration TestMatchWithPostgres: runs in the shown schema (app), not public.
-NEXT 4c UI (comp first; deletes listed before Run, read-only connections copy only).
+4c UI (comp .impeccable/mocks/compare-sql.html approved: "do it make look good"): Compare view
+gets a Differences | SQL to match switch (?match=sql); MatchPanel: what it deletes with row
+counts + a tick before Run, "Not done here", the SQL (SqlCode) with Copy, Run on <here> (read-only:
+copy only). A failed run re-reads the SQL: changed → "A schema changed since…" and the tick resets,
+else "Didn't run: <reason>". Done: "<here> matches <there>" only when nothing is left, else "Ran N
+statements on <here>" + what's left. Different kinds: no SQL, said why (client-side check).
+Fixes found by the shots: a UNIQUE constraint only there got SQLite's internal index name
+(sqlite_autoindex_*), now <table>_<cols>_key for constraints; one note per changed reference on
+SQLite; differences listed as a sentence. e2e/compare.spec.ts runs it; shots compare/sql-*.png.
+NEXT: ask before merging feat/compare-sql (full-check first). Later: SQLite table rebuild.

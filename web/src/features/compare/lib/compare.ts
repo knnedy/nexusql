@@ -28,3 +28,14 @@ export function factParts(f: ColumnFacts, differs: ColumnDiff["differs"] = []): 
   else if (differs.includes("computes")) parts.push(["not computed", "computes"]);
   return parts.map(([text, what]) => ({ text, marked: differs.includes(what) }));
 }
+
+/** n of a thing: "1 statement", "3 statements". */
+export const plural = (n: number, thing: string) => count(n, thing, `${thing}s`);
+
+/** What a script deletes, in a line: "Deletes 1 table and 2 columns, with their data". */
+export function deletesTitle(deletes: string[]): string {
+  const columns = deletes.filter((d) => d.includes(".")).length;
+  const tables = deletes.length - columns;
+  const what = [tables && plural(tables, "table"), columns && plural(columns, "column")].filter(Boolean).join(" and ");
+  return `Deletes ${what}, with their data`;
+}

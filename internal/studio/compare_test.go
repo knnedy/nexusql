@@ -88,7 +88,7 @@ func TestMatchWith(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := "BEGIN;\nDROP TABLE \"drafts\";\nCREATE TABLE \"loans\" (\n  \"id\" INTEGER PRIMARY KEY\n);\nCREATE INDEX \"users_email\" ON \"users\" (\"email\");\nCOMMIT;"
-	if m.SQL != want || len(m.Skipped) != 1 || len(m.Deletes) != 1 || m.Deletes[0] != "drafts" {
+	if m.SQL != want || m.Statements != 3 || len(m.Skipped) != 1 || len(m.Deletes) != 1 || m.Deletes[0] != "drafts" {
 		t.Fatalf("matching = %q\nskipped %q, deletes %q", m.SQL, m.Skipped, m.Deletes)
 	}
 	if _, err := s.MatchWith(ctx, other.ProjectID, "", true, "DROP TABLE users;"); !errors.Is(err, studio.ErrConflict) {

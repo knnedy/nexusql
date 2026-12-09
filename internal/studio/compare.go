@@ -78,9 +78,10 @@ func (s *Service) readThere(ctx context.Context, id, schema string) (thereSide, 
 // Matching is the SQL that makes the open schema match another project's: what it removes with
 // its data, and what it can't do here.
 type Matching struct {
-	SQL     string   `json:"sql"`
-	Skipped []string `json:"skipped"`
-	Deletes []string `json:"deletes"`
+	SQL        string   `json:"sql"`
+	Statements int      `json:"statements"` // in SQL, BEGIN and COMMIT aside
+	Skipped    []string `json:"skipped"`
+	Deletes    []string `json:"deletes"`
 }
 
 // MatchWith writes the SQL that makes the open schema match project id's; run runs it, if it is
@@ -112,7 +113,7 @@ func (s *Service) MatchWith(ctx context.Context, id, schema string, run bool, ex
 	if atomic {
 		stmts = slices.Concat([]string{"BEGIN;"}, stmts, []string{"COMMIT;"})
 	}
-	m := Matching{SQL: strings.Join(stmts, "\n"), Skipped: sc.Skipped, Deletes: sc.Deletes}
+	m := Matching{SQL: strings.Join(stmts, "\n"), Statements: len(sc.Statements), Skipped: sc.Skipped, Deletes: sc.Deletes}
 	switch {
 	case !run:
 		return m, nil

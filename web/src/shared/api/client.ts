@@ -27,7 +27,7 @@ import {
   UpdateRowResponse,
 } from "@/shared/types/rows";
 import { SchemaResponse, RowCounts, type SchemaList } from "@/shared/types/schema";
-import type { Comparison } from "@/shared/types/compare";
+import type { Comparison, Matching } from "@/shared/types/compare";
 import type { SeedRequest, SeedResponse, SeedSample } from "@/shared/types/seed";
 import type { SavedQuery } from "@/shared/types/queries";
 import type { ChangeSpec, EditingInfo, TableEditing, TableSpec } from "@/shared/types/editing";
@@ -304,6 +304,17 @@ export const api = {
   compare(projectId: string, schema?: string): Promise<Comparison> {
     const q = schema ? `?schema=${encodeURIComponent(schema)}` : "";
     return request<Comparison>(`/api/projects/${encodeURIComponent(projectId)}/compare${q}`);
+  },
+
+  /** The SQL that makes the open schema match another project's. */
+  match(projectId: string, schema?: string): Promise<Matching> {
+    const q = schema ? `?schema=${encodeURIComponent(schema)}` : "";
+    return request<Matching>(`/api/projects/${encodeURIComponent(projectId)}/match${q}`);
+  },
+
+  /** Runs sql, refused unless it is still the SQL match writes. */
+  runMatch(projectId: string, schema: string | undefined, sql: string): Promise<Matching> {
+    return request<Matching>(`/api/projects/${encodeURIComponent(projectId)}/match`, { method: "POST", body: JSON.stringify({ schema: schema ?? "", sql }) });
   },
 
   projects: {

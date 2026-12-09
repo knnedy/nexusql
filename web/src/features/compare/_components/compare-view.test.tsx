@@ -6,6 +6,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { api } from "@/shared/api/client";
 import type { Comparison } from "@/shared/types/compare";
 import type { Project } from "@/shared/types/project";
+import { ToastProvider } from "@/shared/ui/toast";
 import { TooltipProvider } from "@/shared/ui/tooltip";
 import { openProject, withClient } from "@/test/connection-cache";
 import { CompareView } from "./compare-view";
@@ -39,6 +40,7 @@ const comparison: Comparison = {
 function Harness({ start = null as string | null }) {
   const [withId, setWith] = useState(start);
   const [schema, setSchema] = useState<string | null>(null);
+  const [sql, setSql] = useState(false);
   return (
     <CompareView
       withId={withId}
@@ -47,6 +49,9 @@ function Harness({ start = null as string | null }) {
         setWith(id);
         setSchema(s);
       }}
+      sql={sql}
+      onSql={setSql}
+      onRan={() => {}}
     />
   );
 }
@@ -55,9 +60,11 @@ function open(start: string | null = null) {
   const Wrapper = withClient(new QueryClient({ defaultOptions: { queries: { retry: false } } }));
   render(
     <Wrapper>
-      <TooltipProvider>
-        <Harness start={start} />
-      </TooltipProvider>
+      <ToastProvider>
+        <TooltipProvider>
+          <Harness start={start} />
+        </TooltipProvider>
+      </ToastProvider>
     </Wrapper>,
   );
 }
@@ -113,4 +120,15 @@ it("points to Projects when no other project is saved", async () => {
   open();
   expect(await screen.findByRole("heading", { name: "Nothing to compare with" })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Open Projects" })).toHaveAttribute("href", "/projects");
+});
+
+it("switches to the SQL that makes this project match, and refuses it across kinds", async () => {
+  vi.spyOn(api, "compare").mockResolvedValue({ ...comparison, there: { ...comparison.there, provider: "mysql" } });
+  vi.spyOn(api.readOnly, "get").mockResolvedValue({ readOnly: false });
+  open("stg");
+  await userEvent.click(await screen.findByRole("button", { name: "SQL to match" }));
+  expect(await screen.findByRole("heading", { name: "No SQL across kinds" })).toBeInTheDocument();
+  expect(screen.getByText(/staging is a MySQL database and shop PostgreSQL\./)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Differences" }));
+  expect(screen.getByRole("region", { name: "books" })).toBeInTheDocument();
 });

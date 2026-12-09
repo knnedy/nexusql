@@ -107,6 +107,16 @@ func testMatch(t *testing.T, h Harness) {
 		exec(t, here, edits, db.CreateIndexSQL(here, hereUsers, "users_email", []string{"email"}, true),
 			db.CreateIndexSQL(here, hereUsers, "users_name", []string{"name"}, false), "CREATE VIEW titles AS SELECT title FROM posts")
 		exec(t, there, db.CreateIndexSQL(there, posts, "posts_user_title", []string{"user_id", "title"}, true))
+		for i, p := range []db.Provider{here, there} { // a UNIQUE written into the table, only there
+			sql, err := db.CreateTableSQL(p, d, db.Table{Name: "codes", Schema: tableOf(t, p, "users").Schema}, []db.NewColumn{
+				{Name: "id", Kind: db.KindAutoNumber, Key: db.KeyPrimary},
+				{Name: "code", Kind: db.KindShortText, Key: map[bool]db.ColumnKey{true: db.KeyUnique}[i == 1]},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			exec(t, p, sql)
+		}
 		if d.Change.Columns {
 			rel := slices.IndexFunc(read(t, there).Relations, func(r db.Relation) bool { return r.SourceTable == "posts" })
 			exec(t, there, db.DropForeignKeySQL(there, d, posts, read(t, there).Relations[rel]),
@@ -165,9 +175,20 @@ func testMatchLimits(t *testing.T, h Harness) {
 	d := here.Editing()
 	mustExec(t, here, "CREATE TABLE schema_migrations (version VARCHAR(20) PRIMARY KEY)")
 	for i, p := range []db.Provider{here, there} {
-		sql, err := db.CreateTableSQL(p, d, db.Table{Name: "notes"}, []db.NewColumn{
+		people, err := db.CreateTableSQL(p, d, db.Table{Name: "people"}, []db.NewColumn{{Name: "id", Kind: db.KindAutoNumber, Key: db.KeyPrimary}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		mustExec(t, p, people)
+		ppl := tableOf(t, p, "people")
+		ref := &db.Reference{Table: ppl, Field: fieldOf(t, ppl, "id")}
+		if i == 1 {
+			ref.OnDelete = db.Cascade
+		}
+		sql, err := db.CreateTableSQL(p, d, db.Table{Name: "notes", Schema: ppl.Schema}, []db.NewColumn{
 			{Name: "id", Kind: db.KindAutoNumber, Key: db.KeyPrimary},
-			{Name: "body", Kind: db.KindText, Required: i == 1, Default: value("")},
+			{Name: "body", Kind: db.KindText, Required: i == 1, Default: value(map[bool]string{true: "none"}[i == 1])},
+			{Name: "person_id", References: ref},
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -182,12 +203,12 @@ func testMatchLimits(t *testing.T, h Harness) {
 	ts, _ := there.IntrospectSchema(context.Background(), there.DefaultSchema())
 	s := migrate.Match(hs, ts, here, d, exp)
 	if d.Change.Columns {
-		if !slices.Equal(s.Skipped, []string{migrations}) || len(s.Statements) != 1 {
+		if !slices.Equal(s.Skipped, []string{migrations}) || len(s.Statements) == 0 {
 			t.Fatalf("statements %q, skipped %q", s.Statements, s.Skipped)
 		}
 		return
 	}
-	if want := []string{"notes.body: changing its required needs the table rebuilt", migrations}; !slices.Equal(s.Skipped, want) || len(s.Statements) > 0 {
+	if want := []string{"notes: changing the reference (person_id) needs the table rebuilt", "notes.body: changing its required and default needs the table rebuilt", migrations}; !slices.Equal(s.Skipped, want) || len(s.Statements) > 0 {
 		t.Fatalf("statements %q, skipped %q, want %q", s.Statements, s.Skipped, want)
 	}
 }

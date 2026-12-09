@@ -147,7 +147,9 @@ func names(sql, name string) bool {
 	return false
 }
 
-func word(c byte) bool { return c == '_' || c == '$' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 0x80 }
+func word(c byte) bool {
+	return c == '_' || c == '$' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 0x80
+}
 
 // dropViews drops the views redone that are here, those reading others first.
 func (w *writer) dropViews(redo map[string]bool) {
@@ -176,7 +178,11 @@ func (w *writer) dropKeys(name string, refs bool) {
 		}
 		switch x.Kind {
 		case "reference":
-			if w.d.Change.DropForeignKey == "" {
+			switch {
+			case w.d.Change.DropForeignKey == "" && y != nil:
+				w.skip("%s: changing the reference %s needs the table rebuilt", name, x.Match)
+				return
+			case w.d.Change.DropForeignKey == "":
 				w.skip("%s: removing the reference %s needs the table rebuilt", name, x.Text)
 				return
 			}
@@ -217,6 +223,7 @@ func (w *writer) addTableKeys(name string) {
 			switch {
 			case r == nil:
 				w.skip("%s: the reference %s is into another schema", name, y.Text)
+			case w.inline && x != nil: // named once, as changing it, where it was dropped
 			case w.inline:
 				w.skip("%s: adding the reference %s needs the table rebuilt", name, y.Text)
 			default:
@@ -229,7 +236,7 @@ func (w *writer) addTableKeys(name string) {
 		case "unique":
 			k := slices.IndexFunc(th.UniqueKeys, func(k db.UniqueKey) bool { return slices.Equal(k.Columns, y.Columns) })
 			ix := name + "_" + strings.Join(y.Columns, "_") + "_key"
-			if k >= 0 {
+			if k >= 0 && !th.UniqueKeys[k].Constraint { // a constraint's index name may be the database's own
 				ix = th.UniqueKeys[k].Name
 			}
 			w.addIndex = append(w.addIndex, db.CreateIndexSQL(w.q, *table(w.here, name), ix, y.Columns, true))
@@ -345,9 +352,17 @@ func (w *writer) change(h *db.Table, x, y db.Field) {
 		w.skip("%s.%s: what it computes can't change in place", h.Name, x.Name)
 		return
 	case !w.d.Change.Columns:
-		w.skip("%s.%s: changing its %s needs the table rebuilt", h.Name, x.Name, strings.Join(differs, ", "))
+		w.skip("%s.%s: changing its %s needs the table rebuilt", h.Name, x.Name, and(differs))
 		return
 	}
 	sql := db.MatchColumnSQL(w.q, w.d, *h, x, y, export.ColumnType(w.tm, y), func(f db.Field) string { return export.ColumnSQL(w.tm, f) }, differs)
 	w.add(sql...)
+}
+
+// and lists words as a sentence does: "a", "a and b", "a, b and c".
+func and(words []string) string {
+	if len(words) < 2 {
+		return strings.Join(words, "")
+	}
+	return strings.Join(words[:len(words)-1], ", ") + " and " + words[len(words)-1]
 }

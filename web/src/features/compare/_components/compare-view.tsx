@@ -1,7 +1,7 @@
 "use client";
 
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Check, ChevronDown, Loader2, RefreshCw } from "lucide-react";
+import { AlertTriangle, ChevronDown, Loader2, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 import { api } from "@/shared/api/client";
@@ -12,8 +12,11 @@ import { studioSession } from "@/shared/lib/session-storage";
 import type { ColumnDiff, NamedDiff, Side, TableDiff } from "@/shared/types/compare";
 import { PROVIDERS } from "@/shared/types/provider";
 import { Button, buttonClass } from "@/shared/ui/button";
+import { Segmented } from "@/shared/ui/segmented";
 import { Select } from "@/shared/ui/select";
 import { factParts, summary } from "../lib/compare";
+import { MatchPanel } from "./match-panel";
+import { Middle } from "./middle";
 
 // Read once per choice: Compare again or a schema refresh reads it anew.
 export const compareQueryOptions = (withId: string, schema: string | null) =>
@@ -24,15 +27,21 @@ interface CompareViewProps {
   withId: string | null;
   withSchema: string | null;
   onChange: (withId: string, schema: string | null) => void;
+  /** Whether the SQL to match shows, rather than the differences. */
+  sql: boolean;
+  onSql: (sql: boolean) => void;
+  /** After the SQL ran: the schema and row counts are read again. */
+  onRan: () => void;
 }
 
 /** The open schema against another saved project's: what differs, and what is on one side only. */
-export function CompareView({ withId, withSchema, onChange }: CompareViewProps) {
+export function CompareView({ withId, withSchema, onChange, sql, onSql, onRan }: CompareViewProps) {
   const here = studioSession.projectName() ?? "this project";
   const hereId = studioSession.projectId();
   const projects = useQuery(projectsQueryOptions).data?.projects;
   const others = (projects ?? []).filter((p) => p.id !== hereId);
   const there = others.find((p) => p.id === withId);
+  const hereProvider = projects?.find((p) => p.id === hereId)?.provider;
   const cmp = useQuery({ ...compareQueryOptions(withId ?? "", withSchema), enabled: !!there });
 
   if (projects && others.length === 0) {
@@ -111,35 +120,47 @@ export function CompareView({ withId, withSchema, onChange }: CompareViewProps) 
       )}
       {result && parts.length > 0 && (
         <>
-          <p className="mt-4 mb-4 flex flex-wrap gap-x-5 gap-y-1 text-body text-fg-muted tabular-nums">
+          <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-body text-fg-muted tabular-nums">
             {parts.map((p) => (
               <span key={p}>{p}</span>
             ))}
           </p>
-          {result.diff.tables.map((t) => (
-            <TableGroup key={t.name} table={t} here={here} there={thereName} />
-          ))}
-          <Named title="Views" items={result.diff.views} here={here} there={thereName} code />
-          <Named title="Enums" items={result.diff.enums} here={here} there={thereName} />
+          <Segmented
+            label="Show"
+            className="mt-3.5 mb-1"
+            value={sql ? "sql" : "differences"}
+            onChange={(v) => onSql(v === "sql")}
+            segments={[
+              { value: "differences", label: "Differences" },
+              { value: "sql", label: "SQL to match" },
+            ]}
+          />
+          {sql ? (
+            <MatchPanel
+              key={`${result.there.id}:${result.schema}`}
+              withId={result.there.id}
+              schema={withSchema}
+              here={here}
+              there={thereName}
+              kindsDiffer={hereProvider && hereProvider !== result.there.provider ? `${thereName} is a ${label(result.there.provider)} database and ${here} ${label(hereProvider)}.` : null}
+              onRan={onRan}
+            />
+          ) : (
+            <div className="mt-3">
+              {result.diff.tables.map((t) => (
+                <TableGroup key={t.name} table={t} here={here} there={thereName} />
+              ))}
+              <Named title="Views" items={result.diff.views} here={here} there={thereName} code />
+              <Named title="Enums" items={result.diff.enums} here={here} there={thereName} />
+            </div>
+          )}
         </>
       )}
     </div>
   );
 }
 
-function Middle({ title, icon, children }: { title: string; icon?: boolean; children: ReactNode }) {
-  return (
-    <div className="mx-auto mt-20 flex max-w-md flex-col items-center text-center text-body text-fg-muted">
-      {icon && (
-        <span className="mb-3 grid size-9 place-items-center rounded-full bg-relation-tint text-relation">
-          <Check aria-hidden className="size-4" />
-        </span>
-      )}
-      <h2 className="mb-1.5 text-subheading font-semibold text-fg">{title}</h2>
-      {children}
-    </div>
-  );
-}
+const label = (id: string) => PROVIDERS.find((x) => x.id === id)?.label ?? id;
 
 const HereDot = () => <span aria-hidden className="inline-block size-2 shrink-0 rounded-full bg-accent" />;
 const ThereDot = () => <span aria-hidden className="inline-block size-2 shrink-0 rounded-full border-2 border-fg-subtle" />;
