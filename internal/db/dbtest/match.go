@@ -3,6 +3,7 @@ package dbtest
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -374,5 +375,39 @@ func testMatchKeys(t *testing.T, h Harness) {
 		if _, err := Script(context.Background(), here, bad, 0); err == nil {
 			t.Errorf("%s ran", bad)
 		}
+	}
+}
+
+// testMatchComputed checks a computed column whose formula changes is dropped and added again,
+// its index and the views over it kept; a column turned computed loses its values, so says so.
+func testMatchComputed(t *testing.T, h Harness) {
+	here, there := h.Open(t), h.Open(t)
+	for _, p := range []db.Provider{here, there} {
+		mustExec(t, p, "CREATE TABLE totals (n INTEGER PRIMARY KEY)")
+	}
+	mustExec(t, here, "INSERT INTO totals (n) VALUES (6), (7)")
+	mustExec(t, here, `CREATE TABLE items (id INTEGER PRIMARY KEY, price INTEGER, qty INTEGER,
+		total INTEGER GENERATED ALWAYS AS (price * qty) STORED, note INTEGER, CONSTRAINT total_ok CHECK (total >= 0), FOREIGN KEY (total) REFERENCES totals (n))`)
+	mustExec(t, there, `CREATE TABLE items (id INTEGER PRIMARY KEY, price INTEGER, qty INTEGER,
+		total INTEGER GENERATED ALWAYS AS (price * qty + 1) STORED, note INTEGER GENERATED ALWAYS AS (qty * 2) STORED, CONSTRAINT total_ok CHECK (total >= 0), FOREIGN KEY (total) REFERENCES totals (n))`)
+	for _, p := range []db.Provider{here, there} {
+		mustExec(t, p, "CREATE INDEX items_total ON items (total)")
+		mustExec(t, p, "CREATE VIEW big AS SELECT id, total FROM items WHERE total > 5")
+	}
+	mustExec(t, here, "INSERT INTO items (id, price, qty, note) VALUES (1, 2, 3, 40)")
+	exp, _ := db.ExporterFor(here.Kind())
+	s := migrate.Match(read2(t, here), read2(t, there), here, here.Editing(), exp)
+	if len(s.Skipped) > 0 || !slices.Equal(s.Deletes, []string{"items.note"}) {
+		t.Fatalf("skipped %q, deletes %q\n%s", s.Skipped, s.Deletes, scriptSQL(s))
+	}
+	if _, err := Script(context.Background(), here, scriptSQL(s), 0); err != nil {
+		t.Fatalf("%v\n%s", err, scriptSQL(s))
+	}
+	if d := db.Compare(read2(t, here), read2(t, there)); len(d.Tables)+len(d.Views) > 0 {
+		t.Fatalf("still differs: %+v\n%s", d, scriptSQL(s))
+	}
+	res, err := Script(context.Background(), here, "SELECT big.total, items.note FROM big JOIN items ON items.id = big.id", 10)
+	if err != nil || fmt.Sprint(res.Rows) != "[[7 6]]" {
+		t.Errorf("rows = %v (%v), want the new formulas", res.Rows, err)
 	}
 }

@@ -28,7 +28,6 @@ type writer struct {
 	here     *db.Schema
 	there    *db.Schema
 	hm, tm   *export.Model
-	inline   bool // foreign keys only go in CREATE TABLE
 	out      Script
 	addKeys  []string // foreign keys, once every table exists
 	addIndex []string
@@ -41,13 +40,35 @@ func (w *writer) keyMoves(name string) bool {
 	return !slices.Equal(h.PrimaryKey, th.PrimaryKey)
 }
 
-// redo says whether reference k stays the same yet must be dropped and added, its target's key moving.
-func (w *writer) redo(k *db.Key) bool {
-	return k.Kind == "reference" && w.moved[k.Relation.TargetTable] && k.Relation.TargetSchema == ""
+// redo says whether key k of table name stays the same yet must be dropped and added: a
+// reference whose target's key moves, or a key on a column dropped and added again.
+func (w *writer) redo(name string, k *db.Key) bool {
+	if k.Kind == "reference" && w.moved[k.Relation.TargetTable] && k.Relation.TargetSchema == "" {
+		return true
+	}
+	cols := k.Columns
+	switch {
+	case k.Index != nil:
+		cols = k.Index.Columns
+	case k.Relation != nil:
+		cols = k.Relation.SourceFields
+	case k.Check != nil:
+		return slices.ContainsFunc(table(w.here, name).Fields, func(f db.Field) bool { return w.recomputed(name, f.Name) && names(k.Check.Expr, f.Name) })
+	}
+	return slices.ContainsFunc(cols, func(c string) bool { return w.recomputed(name, c) })
+}
+
+// recomputed says whether column col of table name is dropped and added again: what it
+// computes differs, or whether it computes at all.
+func (w *writer) recomputed(name, col string) bool {
+	h, th := table(w.here, name), table(w.there, name)
+	x, ok := h.Field(col)
+	y, there := th.Field(col)
+	return ok && there && slices.Contains(db.Differs(x, y), "computes")
 }
 
 func newWriter(here, there *db.Schema, q db.Quoter, d db.EditDialect, exp db.Exporter) *writer {
-	w := &writer{q: q, d: d, here: here, there: there, hm: export.Build(here, exp), tm: export.Build(there, exp), inline: exp.SQL().InlineForeignKeys}
+	w := &writer{q: q, d: d, here: here, there: there, hm: export.Build(here, exp), tm: export.Build(there, exp)}
 	w.moved = map[string]bool{}
 	w.out = Script{Before: []string{}, After: []string{}, Statements: []string{}, Skipped: []string{}, Deletes: []string{}}
 	return w
@@ -231,28 +252,16 @@ func (w *writer) createViews(redo map[string]bool) {
 func (w *writer) dropKeys(name string, refs bool) {
 	h := table(w.here, name)
 	db.PairKeys(db.Keys(h, w.here), db.Keys(table(w.there, name), w.there), func(x, y *db.Key) {
-		if x == nil || (y != nil && x.Text == y.Text && !w.redo(x)) || (x.Kind == "reference") != refs {
+		if x == nil || (y != nil && x.Text == y.Text && !w.redo(name, x)) || (x.Kind == "reference") != refs {
 			return
 		}
 		switch x.Kind {
 		case "reference":
-			switch {
-			case w.d.Change.DropForeignKey == "" && y != nil:
-				w.skip("%s: changing the reference %s needs the table rebuilt", name, x.Match)
-				return
-			case w.d.Change.DropForeignKey == "":
-				w.skip("%s: removing the reference %s needs the table rebuilt", name, x.Text)
-				return
-			}
 			w.add(db.DropForeignKeySQL(w.q, w.d, *h, *x.Relation))
 		case "index":
 			w.add(db.DropIndexSQL(w.q, w.d, *h, x.Index.Name))
 		case "unique":
 			k := slices.IndexFunc(h.UniqueKeys, func(k db.UniqueKey) bool { return slices.Equal(k.Columns, x.Columns) })
-			if k < 0 {
-				w.skip("%s: the unique key %s has no name to remove it by", name, x.Text)
-				return
-			}
 			sql, err := db.DropUniqueSQL(w.q, w.d, *h, h.UniqueKeys[k])
 			if err != nil {
 				w.skip("%s: %v", name, err)
@@ -285,7 +294,7 @@ func (w *writer) dropKeys(name string, refs bool) {
 func (w *writer) addTableKeys(name string) {
 	th := table(w.there, name)
 	db.PairKeys(db.Keys(table(w.here, name), w.here), db.Keys(th, w.there), func(x, y *db.Key) {
-		if y == nil || (x != nil && x.Text == y.Text && !w.redo(y)) {
+		if y == nil || (x != nil && x.Text == y.Text && !w.redo(name, y)) {
 			return
 		}
 		h := table(w.here, name)
@@ -295,9 +304,6 @@ func (w *writer) addTableKeys(name string) {
 			switch {
 			case r == nil:
 				w.skip("%s: the reference %s is into another schema", name, y.Text)
-			case w.inline && x != nil: // named once, as changing it, where it was dropped
-			case w.inline:
-				w.skip("%s: adding the reference %s needs the table rebuilt", name, y.Text)
 			default:
 				w.addKeys = append(w.addKeys, export.ForeignKeySQL(w.tm, r))
 			}
@@ -481,13 +487,17 @@ func (w *writer) columns(name string) {
 			drops = append(drops, col)
 		case x == nil:
 			adds = append(adds, col)
+		case w.recomputed(name, col):
+			drops, adds = append(drops, col), append(adds, col)
 		default:
 			w.change(h, *x, *y)
 		}
 	})
 	for _, col := range drops {
 		w.add(db.DropColumnSQL(w.q, *h, col))
-		w.out.Deletes = append(w.out.Deletes, name+"."+col)
+		if f, _ := h.Field(col); f.Generated == nil { // a computed column's values come back from its formula
+			w.out.Deletes = append(w.out.Deletes, name+"."+col)
+		}
 	}
 	for _, f := range th.Fields {
 		if slices.Contains(adds, f.Name) {
@@ -500,14 +510,6 @@ func (w *writer) columns(name string) {
 func (w *writer) change(h *db.Table, x, y db.Field) {
 	differs := db.Differs(x, y)
 	if len(differs) == 0 {
-		return
-	}
-	switch {
-	case slices.Contains(differs, "computes"):
-		w.skip("%s.%s: what it computes can't change in place", h.Name, x.Name)
-		return
-	case !w.d.Change.Columns:
-		w.skip("%s.%s: changing its %s needs the table rebuilt", h.Name, x.Name, and(differs))
 		return
 	}
 	sql := db.MatchColumnSQL(w.q, w.d, *h, x, y, export.ColumnType(w.tm, y), func(f db.Field) string { return export.ColumnSQL(w.tm, f) }, differs)
@@ -563,7 +565,8 @@ func (w *writer) rebuild(name string) {
 		}
 	}
 	for _, f := range h.Fields {
-		if !slices.ContainsFunc(th.Fields, func(o db.Field) bool { return o.Name == f.Name }) {
+		i := slices.IndexFunc(th.Fields, func(o db.Field) bool { return o.Name == f.Name })
+		if i < 0 || f.Generated == nil && th.Fields[i].Generated != nil { // computed there: its values go
 			w.out.Deletes = append(w.out.Deletes, name+"."+f.Name)
 		}
 	}

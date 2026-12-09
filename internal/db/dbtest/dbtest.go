@@ -92,6 +92,7 @@ func Run(t *testing.T, h Harness) {
 	t.Run("RebuildRefused", func(t *testing.T) { testRebuildRefused(t, h) })
 	t.Run("RebuildBrokenKey", func(t *testing.T) { testRebuildBrokenKey(t, h) })
 	t.Run("MatchKeys", func(t *testing.T) { testMatchKeys(t, h) })
+	t.Run("MatchComputed", func(t *testing.T) { testMatchComputed(t, h) })
 }
 
 // setup opens a fresh database with the fixture schema and rows loaded.

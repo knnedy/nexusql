@@ -1918,6 +1918,16 @@ RENAME TO nexusql_old_<e>, CREATE TYPE, each here column of it (arrays too) DROP
 DROP TYPE the old one; views over those tables are redone. A row holding a value there lacks
 fails the run and the transaction leaves everything as it was. Tests: postgres
 match_integration_test.go (TestMatchRemovesAndReordersEnumValues, TestMatchRefuses...).
-ITEMS 1-3 DONE (branches stacked: feat/sqlite-rebuild -> feat/match-keys -> feat/match-enums,
-none merged). NEXT: release v1.2.0 when the user calls it: full-check, merge, notes in
+ITEMS 1-3 DONE.
+
+### SQL to match: computed columns + dead notes (feat/match-computed, 2026-12-10)
+A column whose formula differs, or that turns computed or plain, is dropped and added again;
+keys on it (index, unique, check naming it, reference from it) are redone (redo(name, k)), views
+over it redone. Deletes lists it unless it was computed (values come back from the formula); the
+SQLite rebuild now lists a plain column turning computed too (was silently lost). Removed notes
+no database reaches: reference/inline "needs the table rebuilt", unique "no name", column
+"needs the table rebuilt" (SQLite rebuilds; all three name unique keys). Conformance
+MatchComputed (MySQL: LINES is reserved, fixture uses items).
+Branches stacked, none merged: feat/sqlite-rebuild -> feat/match-keys -> feat/match-enums ->
+feat/match-computed. NEXT: release v1.2.0 when the user calls it: full-check, merge, notes in
 docs/releases/v1.2.0.md, tag after CI green.
