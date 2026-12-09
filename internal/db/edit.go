@@ -442,6 +442,39 @@ func ChangeColumnSQL(q Quoter, d EditDialect, t Table, ch ColumnChange, whole fu
 	return out, nil
 }
 
+// MatchColumnSQL changes column from of t to be as to is in what differs (Differs): typ is to's
+// type as CREATE TABLE writes it, whole restates to where the dialect changes whole columns.
+func MatchColumnSQL(q Quoter, d EditDialect, t Table, from, to Field, typ string, whole func(Field) string, differs []string) []string {
+	alter := "ALTER TABLE " + q.QuoteTable(t)
+	if d.Change.WholeColumn {
+		return []string{alter + " MODIFY COLUMN " + whole(to) + ";"}
+	}
+	alter += " ALTER COLUMN " + q.QuoteIdentifier(from.Name)
+	var out []string
+	def := slices.Contains(differs, "default")
+	if def && from.DefaultValue != nil { // first, as the old default may not convert
+		out = append(out, alter+" DROP DEFAULT;")
+	}
+	if slices.Contains(differs, "type") {
+		stmt := alter + " TYPE " + typ
+		if d.Change.TypeUsing {
+			stmt += " USING " + q.QuoteIdentifier(from.Name) + "::" + typ
+		}
+		out = append(out, stmt+";")
+	}
+	if slices.Contains(differs, "required") {
+		verb := "DROP"
+		if !to.Nullable {
+			verb = "SET"
+		}
+		out = append(out, alter+" "+verb+" NOT NULL;")
+	}
+	if def && to.DefaultValue != nil {
+		out = append(out, alter+" SET DEFAULT "+*to.DefaultValue+";")
+	}
+	return out
+}
+
 // kindOf is the portable kind closest to f's type, which decides how its default is written.
 func kindOf(f Field) ColumnKind {
 	switch f.Type {

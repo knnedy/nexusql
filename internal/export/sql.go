@@ -494,3 +494,25 @@ func indexNote(m *Model, t *Table, comment, format string, keep func(Index) bool
 	}
 	return fmt.Sprintf("%s %s cannot declare these indexes; add them in a migration:\n%s\n", comment, format, strings.Join(lines, "\n"))
 }
+
+// TableStatements are the table's CREATE TABLE, then apart its indexes and the foreign keys
+// the dialect adds after, so those can wait for every new table.
+func TableStatements(m *Model, t *Table) (create string, indexes, keys []string) {
+	w := sqlWriter{m: m, d: m.Dialect.SQL()}
+	return w.create(t), w.indexes(t), w.foreignKeys(t)
+}
+
+// ForeignKeySQL adds r to a table that exists, where the dialect can.
+func ForeignKeySQL(m *Model, r *Relation) string {
+	w := sqlWriter{m: m, d: m.Dialect.SQL()}
+	return fmt.Sprintf("ALTER TABLE %s ADD CONSTRAINT %s %s;", w.q(r.From.Name), w.q(r.ConstraintName), w.fk(r))
+}
+
+// EnumSQL creates e, where the dialect has enum types.
+func EnumSQL(m *Model, e *Enum) string { return sqlWriter{m: m, d: m.Dialect.SQL()}.enum(e) }
+
+// ColumnType is f's type as the dialect writes it in CREATE TABLE.
+func ColumnType(m *Model, f db.Field) string {
+	typ, _ := m.Dialect.SQLColumnType(f)
+	return typ
+}

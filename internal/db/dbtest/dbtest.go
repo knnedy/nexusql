@@ -86,6 +86,8 @@ func Run(t *testing.T, h Harness) {
 	t.Run("Sequences", func(t *testing.T) { testSequences(t, h) })
 	t.Run("Schemas", func(t *testing.T) { testSchemas(t, h) })
 	t.Run("Editing", func(t *testing.T) { testEditing(t, h) })
+	t.Run("Match", func(t *testing.T) { testMatch(t, h) })
+	t.Run("MatchLimits", func(t *testing.T) { testMatchLimits(t, h) })
 }
 
 // setup opens a fresh database with the fixture schema and rows loaded.

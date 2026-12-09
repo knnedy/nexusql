@@ -317,6 +317,16 @@ func (t *Table) hasUnique(set []*Field) bool {
 	return slices.ContainsFunc(t.Unique, func(u []*Field) bool { return sameSet(u, set) })
 }
 
+// Table is the table named name; nil when there is none.
+func (m *Model) Table(name string) *Table {
+	for _, t := range m.Tables {
+		if t.Name == name {
+			return t
+		}
+	}
+	return nil
+}
+
 func (t *Table) field(name string) *Field {
 	for _, f := range t.Fields {
 		if f.Name == name {

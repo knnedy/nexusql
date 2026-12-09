@@ -70,14 +70,14 @@ type NamedDiff struct {
 // are not compared; types match regardless of case.
 func Compare(here, there *Schema) SchemaDiff {
 	out := SchemaDiff{Tables: []TableDiff{}, Views: []NamedDiff{}, Enums: []NamedDiff{}}
-	pair(here.Tables, there.Tables, func(t Table) string { return t.Name }, func(name string, h, th *Table) {
+	Pair(here.Tables, there.Tables, func(t Table) string { return t.Name }, func(name string, h, th *Table) {
 		switch {
 		case th == nil:
 			out.Tables = append(out.Tables, TableDiff{Name: name, Side: Here})
 		case h == nil:
 			out.Tables = append(out.Tables, TableDiff{Name: name, Side: There})
 		default:
-			d := TableDiff{Name: name, Side: Both, Columns: columns(h, th), Keys: keys(keyTexts(h, here), keyTexts(th, there))}
+			d := TableDiff{Name: name, Side: Both, Columns: columns(h, th), Keys: keys(Keys(h, here), Keys(th, there))}
 			if len(d.Columns)+len(d.Keys) > 0 {
 				out.Tables = append(out.Tables, d)
 			}
@@ -88,8 +88,8 @@ func Compare(here, there *Schema) SchemaDiff {
 	return out
 }
 
-// pair calls fn once per name on either side, in name order, with nil for a missing side.
-func pair[T any](a, b []T, name func(T) string, fn func(name string, x, y *T)) {
+// Pair calls fn once per name on either side, in name order, with nil for a missing side.
+func Pair[T any](a, b []T, name func(T) string, fn func(name string, x, y *T)) {
 	var names []string
 	find := func(list []T, n string) *T {
 		if i := slices.IndexFunc(list, func(x T) bool { return name(x) == n }); i >= 0 {
@@ -110,7 +110,7 @@ func pair[T any](a, b []T, name func(T) string, fn func(name string, x, y *T)) {
 
 func named[T any](a, b []T, read func(T) (string, string)) []NamedDiff {
 	out := []NamedDiff{}
-	pair(a, b, func(x T) string { n, _ := read(x); return n }, func(name string, x, y *T) {
+	Pair(a, b, func(x T) string { n, _ := read(x); return n }, func(name string, x, y *T) {
 		switch {
 		case y == nil:
 			_, text := read(*x)
@@ -140,54 +140,67 @@ func facts(f Field) *ColumnFacts {
 	return c
 }
 
+// Differs names what differs between two columns: type, required, default, computes.
+func Differs(x, y Field) []string {
+	a, b := facts(x), facts(y)
+	var differs []string
+	for _, d := range []struct {
+		what string
+		same bool
+	}{
+		{"type", strings.EqualFold(a.Type, b.Type)},
+		{"required", a.Required == b.Required},
+		{"default", a.Default == b.Default},
+		{"computes", a.Computes == b.Computes},
+	} {
+		if !d.same {
+			differs = append(differs, d.what)
+		}
+	}
+	return differs
+}
+
 func columns(h, th *Table) []ColumnDiff {
 	var out []ColumnDiff
-	pair(h.Fields, th.Fields, func(f Field) string { return f.Name }, func(name string, x, y *Field) {
+	Pair(h.Fields, th.Fields, func(f Field) string { return f.Name }, func(name string, x, y *Field) {
 		switch {
 		case y == nil:
 			out = append(out, ColumnDiff{Name: name, Side: Here, Here: facts(*x)})
 		case x == nil:
 			out = append(out, ColumnDiff{Name: name, Side: There, There: facts(*y)})
 		default:
-			a, b := facts(*x), facts(*y)
-			var differs []string
-			for _, d := range []struct {
-				what string
-				same bool
-			}{
-				{"type", strings.EqualFold(a.Type, b.Type)},
-				{"required", a.Required == b.Required},
-				{"default", a.Default == b.Default},
-				{"computes", a.Computes == b.Computes},
-			} {
-				if !d.same {
-					differs = append(differs, d.what)
-				}
-			}
-			if len(differs) > 0 {
-				out = append(out, ColumnDiff{Name: name, Side: Both, Here: a, There: b, Differs: differs})
+			if differs := Differs(*x, *y); len(differs) > 0 {
+				out = append(out, ColumnDiff{Name: name, Side: Both, Here: facts(*x), There: facts(*y), Differs: differs})
 			}
 		}
 	})
 	return out
 }
 
-// keyText is one key: its kind, what it matches by, and how it reads.
-type keyText struct{ kind, match, text string }
+// Key is one of a table's keys: its kind, what it matches by on the other side, how it
+// reads, and the key itself (one of Columns for primary and unique, Index, Relation, Check).
+type Key struct {
+	Kind, Match, Text string
+	Columns           []string
+	Index             *Index
+	Relation          *Relation
+	Check             *Check
+}
 
 var keyKinds = []string{"primary key", "unique", "reference", "index", "check"}
 
 func list(cols []string) string { return "(" + strings.Join(cols, ", ") + ")" }
 
-func keyTexts(t *Table, s *Schema) []keyText {
-	var out []keyText
+// Keys are t's keys in s, as Compare matches them.
+func Keys(t *Table, s *Schema) []Key {
+	var out []Key
 	if len(t.PrimaryKey) > 0 {
-		out = append(out, keyText{"primary key", "", list(t.PrimaryKey)})
+		out = append(out, Key{Kind: "primary key", Text: list(t.PrimaryKey), Columns: t.PrimaryKey})
 	}
 	for _, u := range t.Unique {
-		out = append(out, keyText{"unique", list(u), list(u)})
+		out = append(out, Key{Kind: "unique", Match: list(u), Text: list(u), Columns: u})
 	}
-	for _, r := range slices.Concat(s.Relations, s.Outside) {
+	for i, r := range slices.Concat(s.Relations, s.Outside) {
 		if r.SourceTable != t.Name {
 			continue
 		}
@@ -199,9 +212,9 @@ func keyTexts(t *Table, s *Schema) []keyText {
 		if r.OnDelete != "" && r.OnDelete != "NO ACTION" {
 			text += " on delete " + strings.ToLower(string(r.OnDelete))
 		}
-		out = append(out, keyText{"reference", list(r.SourceFields), text})
+		out = append(out, Key{Kind: "reference", Match: list(r.SourceFields), Text: text, Relation: &slices.Concat(s.Relations, s.Outside)[i]})
 	}
-	for _, ix := range t.Indexes {
+	for i, ix := range t.Indexes {
 		parts := make([]string, len(ix.Parts))
 		for i, p := range ix.Parts {
 			parts[i] = cmp.Or(p.Column, p.Expr)
@@ -216,25 +229,29 @@ func keyTexts(t *Table, s *Schema) []keyText {
 		if ix.Where != "" {
 			text += " where " + ix.Where
 		}
-		out = append(out, keyText{"index", text, text})
+		out = append(out, Key{Kind: "index", Match: text, Text: text, Index: &t.Indexes[i]})
 	}
-	for _, c := range t.Checks {
-		out = append(out, keyText{"check", c.Expr, c.Expr})
+	for i, c := range t.Checks {
+		out = append(out, Key{Kind: "check", Match: c.Expr, Text: c.Expr, Check: &t.Checks[i]})
 	}
 	return out
 }
 
-func keys(here, there []keyText) []KeyDiff {
+// PairKeys calls fn once per key on either side, matched by kind and shape, nil for a missing side.
+func PairKeys(here, there []Key, fn func(x, y *Key)) {
+	Pair(here, there, func(k Key) string { return k.Kind + "\x00" + k.Match }, func(_ string, x, y *Key) { fn(x, y) })
+}
+
+func keys(here, there []Key) []KeyDiff {
 	var out []KeyDiff
-	id := func(k keyText) string { return k.kind + "\x00" + k.match }
-	pair(here, there, id, func(_ string, x, y *keyText) {
+	PairKeys(here, there, func(x, y *Key) {
 		switch {
 		case y == nil:
-			out = append(out, KeyDiff{Kind: x.kind, Side: Here, Here: x.text})
+			out = append(out, KeyDiff{Kind: x.Kind, Side: Here, Here: x.Text})
 		case x == nil:
-			out = append(out, KeyDiff{Kind: y.kind, Side: There, There: y.text})
-		case x.text != y.text:
-			out = append(out, KeyDiff{Kind: x.kind, Side: Both, Here: x.text, There: y.text})
+			out = append(out, KeyDiff{Kind: y.Kind, Side: There, There: y.Text})
+		case x.Text != y.Text:
+			out = append(out, KeyDiff{Kind: x.Kind, Side: Both, Here: x.Text, There: y.Text})
 		}
 	})
 	slices.SortStableFunc(out, func(a, b KeyDiff) int {

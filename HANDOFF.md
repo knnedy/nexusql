@@ -1844,3 +1844,18 @@ whole, view SQL side by side unmarked. States: choose, reading, error + Try agai
 no other project (link /projects). compareQueryOptions under the schema key, staleTime Infinity.
 e2e/compare.spec.ts; shots d18-harness/compare.config.ts → compare/. NEXT: step 4 (SQL to match)
 is later. Merged + pushed with release notes; RELEASED v1.1.0 2026-12-09 (user asked: minor, new features).
+
+### Compare step 4: SQL to match (feat/compare-sql, user chose it 2026-12-09)
+Script makes the OPEN project match the other (open the other project to go the other way); the
+other side is only read. 4a internal/migrate.Match(here, there, quoter, EditDialect, Exporter) →
+Script{Statements, Skipped, Deletes}, built on there's exact definitions (export.TableStatements,
+ForeignKeySQL, EnumSQL, ColumnType/ColumnSQL; db.MatchColumnSQL for in-place changes). Order:
+views redone (differ, one-sided, or reading a table whose columns change/go, transitively) drop;
+references drop, then indexes/unique keys; here-only tables drop (pointing ones first); enums;
+new tables; per table drop/change/add columns; indexes; foreign keys; views; dropped enums.
+Skipped (with why): SQLite column changes + references (table rebuild), checks, primary keys,
+computed-expression changes, enum values not appended, keys into other schemas, migration tools'
+tables. db.Keys/PairKeys/Pair/Differs exported from compare.go for this. Conformance
+dbtest/match.go: create-all, delete-all (Export fixture), a changes case, limits; applies the
+script and expects Compare to be empty on all three. NEXT 4b: studio + API preview/run
+(runChanges: atomic on PG/SQLite), then 4c UI (comp first; deletes listed before Run).
