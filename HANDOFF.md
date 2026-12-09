@@ -1937,3 +1937,6 @@ Full check run 1: three long edit-table form tests timed out at 5s under load (1
 they get 15s. Run 2: export-check failed: Table.PrimaryKeyName (item 2) differs in round trips
 (TypeORM names PKs PK_<hash>); comparable() blanks it like UniqueKeys. Rest of run 2 green;
 export-check re-run alone green.
+Release notes docs/releases/v1.2.0.md (SQL to match, SQLite rebuild). NEXT: merge to main, push,
+tag v1.2.0 after CI green (each on the user's word). After: user picks from schema snapshots
+(recommended), migration files, query plans, data dump, compare data; comp first.
