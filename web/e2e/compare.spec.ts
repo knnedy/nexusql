@@ -1,4 +1,5 @@
 import { mkdtempSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
@@ -60,6 +61,15 @@ test("takes a snapshot, compares with it after a change, and goes back to it", a
 
   await page.getByRole("button", { name: "SQL to go back" }).click();
   await expect(page.getByText(/A snapshot holds no rows/)).toBeVisible();
+
+  await page.getByRole("button", { name: "Download migration" }).click();
+  const pop = page.getByRole("dialog", { name: "Download as a migration" });
+  await pop.getByRole("radio", { name: /dbmate/ }).click();
+  const [file] = await Promise.all([page.waitForEvent("download"), pop.getByRole("button", { name: "Download" }).click()]);
+  expect(file.suggestedFilename()).toMatch(/^\d{14}_back_to_before_reviews\.sql$/);
+  const text = await readFile(await file.path(), "utf8");
+  expect(text).toContain('-- migrate:up transaction:false\nDROP TABLE "reviews";');
+  expect(text).toMatch(/-- migrate:down transaction:false\nCREATE TABLE "reviews"/);
   await expect(page.getByText("Deletes 1 table, with their data")).toBeVisible();
   await page.getByRole("checkbox", { name: "Delete them when this runs" }).check();
   await page.getByRole("button", { name: /^Go back on / }).click();

@@ -1,7 +1,7 @@
 "use client";
 
 import { queryOptions, useMutation, useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Check, Copy, Loader2, Play } from "lucide-react";
+import { AlertTriangle, Check, Copy, Download, Loader2, Play } from "lucide-react";
 import { useState } from "react";
 import { queryKeys } from "@/shared/api/query-keys";
 import { useReadOnly } from "@/shared/hooks/use-read-only";
@@ -13,6 +13,7 @@ import { SqlCode } from "@/shared/ui/sql-code";
 import { useToast } from "@/shared/ui/toast";
 import { deletesTitle, matchTarget, plural, runTarget, targetKey, type Target } from "../lib/compare";
 import { Middle } from "./middle";
+import { MigrationPopover } from "./migration";
 
 export const matchQueryOptions = (target: Target) =>
   queryOptions({ queryKey: queryKeys.match(targetKey(target), target.kind === "project" ? target.schema : null), queryFn: () => matchTarget(target), staleTime: Infinity, retry: false });
@@ -23,13 +24,15 @@ interface MatchPanelProps {
   there: string;
   /** When the snapshot compared with was taken; absent for a project. */
   takenAt?: string;
+  /** The kind of database, as people call it. */
+  provider: string;
   /** Why no SQL can be written between the two kinds of database; null when they are one kind. */
   kindsDiffer: string | null;
   onRan: () => void;
 }
 
 /** The SQL that makes the open project match the other, what it deletes, and Run. */
-export function MatchPanel({ target, here, there, takenAt, kindsDiffer, onRan }: MatchPanelProps) {
+export function MatchPanel({ target, here, there, takenAt, provider, kindsDiffer, onRan }: MatchPanelProps) {
   const back = target.kind === "snapshot";
   const match = useQuery({ ...matchQueryOptions(target), enabled: !kindsDiffer });
   const counts = useQuery(rowCountsQueryOptions()).data?.counts;
@@ -37,6 +40,7 @@ export function MatchPanel({ target, here, there, takenAt, kindsDiffer, onRan }:
   const toast = useToast();
   const [confirmed, setConfirmed] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [exporting, setExporting] = useState<HTMLElement | null>(null);
   const [stale, setStale] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [ran, setRan] = useState<{ statements: number; skipped: number } | null>(null);
@@ -172,7 +176,12 @@ export function MatchPanel({ target, here, there, takenAt, kindsDiffer, onRan }:
       <div className="mt-3 overflow-hidden rounded-panel border border-line bg-sunk">
         <div className="flex items-center gap-2 border-b border-line py-1 pr-1.5 pl-3.5 text-label font-medium text-fg-muted">
           <span className="tabular-nums">SQL · {plural(m.statements, "statement")}</span>
-          <Button size="sm" variant="ghost" onClick={copy} className={cx("ml-auto", copied && "text-relation hover:text-relation")}>
+          <Button size="sm" variant="ghost" onClick={(e) => setExporting(e.currentTarget)} className="ml-auto" aria-label="Download migration">
+            <Download aria-hidden />
+            <span className="max-sm:hidden">Download migration</span>
+            <span className="sm:hidden">Migration</span>
+          </Button>
+          <Button size="sm" variant="ghost" onClick={copy} className={cx(copied && "text-relation hover:text-relation")}>
             {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
             {copied ? "Copied" : "Copy"}
           </Button>
@@ -180,6 +189,7 @@ export function MatchPanel({ target, here, there, takenAt, kindsDiffer, onRan }:
             {copied ? "Copied to the clipboard" : ""}
           </span>
         </div>
+        {exporting && <MigrationPopover anchor={exporting} target={target} here={here} there={there} provider={provider} onClose={() => setExporting(null)} />}
         <SqlCode sql={m.sql} className="max-h-[50vh] overflow-y-auto max-sm:[&_pre]:whitespace-pre-wrap max-sm:[&_pre]:[overflow-wrap:anywhere]" />
       </div>
       {failure && (

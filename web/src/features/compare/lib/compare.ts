@@ -1,5 +1,5 @@
 import { api } from "@/shared/api/client";
-import type { ColumnDiff, ColumnFacts, Comparison, Matching, SchemaDiff } from "@/shared/types/compare";
+import type { ColumnDiff, ColumnFacts, Comparison, Matching, Migration, SchemaDiff } from "@/shared/types/compare";
 
 /** What the open schema is compared with: another saved project, or a snapshot of this one. */
 export type Target = { kind: "project"; id: string; schema: string | null } | { kind: "snapshot"; project: string; id: string };
@@ -9,6 +9,7 @@ export const targetKey = (t: Target) => (t.kind === "project" ? t.id : `snapshot
 
 export const compareTarget = (t: Target): Promise<Comparison> => (t.kind === "project" ? api.compare(t.id, t.schema ?? undefined) : api.snapshots.compare(t.project, t.id));
 export const matchTarget = (t: Target): Promise<Matching> => (t.kind === "project" ? api.match(t.id, t.schema ?? undefined) : api.snapshots.match(t.project, t.id));
+export const migrationTarget = (t: Target): Promise<Migration> => (t.kind === "project" ? api.migration(t.id, t.schema ?? undefined) : api.snapshots.migration(t.project, t.id));
 export const runTarget = (t: Target, sql: string): Promise<Matching> =>
   t.kind === "project" ? api.runMatch(t.id, t.schema ?? undefined, sql) : api.snapshots.runMatch(t.project, t.id, sql);
 

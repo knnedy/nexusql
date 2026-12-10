@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { api } from "@/shared/api/client";
@@ -23,7 +23,7 @@ function open(props: Partial<Parameters<typeof MatchPanel>[0]> = {}) {
     <Wrapper>
       <ToastProvider>
         <TooltipProvider>
-          <MatchPanel target={{ kind: "project", id: "stg", schema: null }} here="shop" there="staging" kindsDiffer={null} onRan={onRan} {...props} />
+          <MatchPanel target={{ kind: "project", id: "stg", schema: null }} here="shop" there="staging" provider="PostgreSQL" kindsDiffer={null} onRan={onRan} {...props} />
         </TooltipProvider>
       </ToastProvider>
     </Wrapper>,
@@ -122,4 +122,52 @@ it("words the SQL to go back to a snapshot, and runs it there", async () => {
   expect(run).toHaveBeenCalledWith("shop", "s2", matching.sql);
   expect(await screen.findByRole("heading", { name: "shop is back as it was in before reviews" })).toBeInTheDocument();
   expect(onRan).toHaveBeenCalled();
+});
+
+it("downloads the SQL as a migration for the tool chosen, and remembers the tool", async () => {
+  vi.spyOn(api, "match").mockResolvedValue(matching);
+  const migration = vi.spyOn(api, "migration").mockResolvedValue({ up: matching, down: { sql: 'CREATE TABLE "loans" ("id" integer);', statements: 1, skipped: ["x can't be undone here"], deletes: [] } });
+  const blobs: Blob[] = [];
+  URL.createObjectURL = vi.fn((b: Blob) => (blobs.push(b), "blob:x"));
+  URL.revokeObjectURL = vi.fn();
+  const names: string[] = [];
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+    names.push(this.download);
+  });
+  localStorage.removeItem("nexusql.migration-tool");
+  open();
+  await userEvent.click(await screen.findByRole("button", { name: "Download migration" }));
+  const pop = await screen.findByRole("dialog", { name: "Download as a migration" });
+  expect(migration).toHaveBeenCalledWith("stg", undefined);
+  expect(within(pop).getByRole("radio", { name: /goose/ })).toBeChecked();
+  expect(within(pop).getByRole("textbox", { name: "Name" })).toHaveValue("match_staging");
+  await within(pop).findByRole("list", { name: "Files" });
+  expect(pop).toHaveTextContent("Up is the SQL shown. Down undoes it: 1 statement. What up deletes comes back empty.");
+  expect(pop).toHaveTextContent("Down can't change 1 thing in place; it's noted at the top of the down section.");
+
+  await userEvent.click(within(pop).getByRole("radio", { name: /golang-migrate/ }));
+  const name = within(pop).getByRole("textbox", { name: "Name" });
+  await userEvent.clear(name);
+  await userEvent.type(name, "Drop Loans");
+  const files = within(pop).getByRole("list", { name: "Files" });
+  expect(within(files).getAllByRole("listitem").map((f) => f.textContent)).toEqual([expect.stringMatching(/^\d{14}_drop_loans\.up\.sql$/), expect.stringMatching(/^\d{14}_drop_loans\.down\.sql$/)]);
+  await userEvent.click(within(pop).getByRole("button", { name: "Download" }));
+  expect(names).toEqual(within(files).getAllByRole("listitem").map((f) => f.textContent));
+  expect(await blobs[0].text()).toContain('DROP TABLE "loans";');
+  expect(await blobs[1].text()).toContain("-- Not done here: x can't be undone here\nCREATE TABLE");
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Download as a migration" })).not.toBeInTheDocument());
+  expect(localStorage.getItem("nexusql.migration-tool")).toBe("golang-migrate");
+  await userEvent.click(screen.getByRole("button", { name: "Download migration" }));
+  expect(within(await screen.findByRole("dialog", { name: "Download as a migration" })).getByRole("radio", { name: /golang-migrate/ })).toBeChecked();
+});
+
+it("writes the migration back to a snapshot from the snapshot", async () => {
+  vi.spyOn(api.snapshots, "match").mockResolvedValue(matching);
+  const migration = vi.spyOn(api.snapshots, "migration").mockResolvedValue({ up: matching, down: matching });
+  open({ target: { kind: "snapshot", project: "shop", id: "s2" }, there: "Before reviews" });
+  await userEvent.click(await screen.findByRole("button", { name: "Download migration" }));
+  const pop = await screen.findByRole("dialog", { name: "Download as a migration" });
+  expect(within(pop).getByRole("textbox", { name: "Name" })).toHaveValue("back_to_before_reviews");
+  await within(pop).findByRole("list", { name: "Files" });
+  expect(migration).toHaveBeenCalledWith("shop", "s2");
 });

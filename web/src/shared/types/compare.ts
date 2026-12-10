@@ -77,3 +77,9 @@ export interface Snapshot {
   views: number;
   takenAt: string;
 }
+
+/** The SQL to match as a migration: down undoes up. */
+export interface Migration {
+  up: Matching;
+  down: Matching;
+}

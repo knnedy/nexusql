@@ -24,6 +24,7 @@ export const queryKeys = {
   // Under schema, so a refresh compares again; the target names the other project or a snapshot.
   compare: (target: string, schema: string | null) => [...scope(), "schema", "compare", target, schema] as const,
   match: (target: string, schema: string | null) => [...scope(), "schema", "match", target, schema] as const,
+  migration: (target: string, schema: string | null) => [...scope(), "schema", "migration", target, schema] as const,
   seedPlan: () => [...scope(), "schema", "seed-plan"] as const,
   seedSample: (table: string, rows: number, nullChance: number, round: number) => [...scope(), "schema", "seed-sample", table, rows, nullChance, round] as const,
   rows: () => [...scope(), "rows"] as const,

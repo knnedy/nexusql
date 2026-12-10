@@ -27,7 +27,7 @@ import {
   UpdateRowResponse,
 } from "@/shared/types/rows";
 import { SchemaResponse, RowCounts, type SchemaList } from "@/shared/types/schema";
-import type { Comparison, Matching, Snapshot } from "@/shared/types/compare";
+import type { Comparison, Matching, Migration, Snapshot } from "@/shared/types/compare";
 import type { SeedRequest, SeedResponse, SeedSample } from "@/shared/types/seed";
 import type { SavedQuery } from "@/shared/types/queries";
 import type { ChangeSpec, EditingInfo, TableEditing, TableSpec } from "@/shared/types/editing";
@@ -312,6 +312,12 @@ export const api = {
     return request<Matching>(`/api/projects/${encodeURIComponent(projectId)}/match${q}`);
   },
 
+  /** The SQL to match another project's schema, and the SQL that undoes it. */
+  migration(projectId: string, schema?: string): Promise<Migration> {
+    const q = schema ? `?schema=${encodeURIComponent(schema)}` : "";
+    return request<Migration>(`/api/projects/${encodeURIComponent(projectId)}/migration${q}`);
+  },
+
   /** Runs sql, refused unless it is still the SQL match writes. */
   runMatch(projectId: string, schema: string | undefined, sql: string): Promise<Matching> {
     return request<Matching>(`/api/projects/${encodeURIComponent(projectId)}/match`, { method: "POST", body: JSON.stringify({ schema: schema ?? "", sql }) });
@@ -336,6 +342,10 @@ export const api = {
     /** The SQL that puts the open schema back as the snapshot has it. */
     match(projectId: string, id: string): Promise<Matching> {
       return request(`/api/projects/${encodeURIComponent(projectId)}/snapshots/${encodeURIComponent(id)}/match`);
+    },
+    /** The SQL that goes back to the snapshot, and the SQL that undoes it. */
+    migration(projectId: string, id: string): Promise<Migration> {
+      return request(`/api/projects/${encodeURIComponent(projectId)}/snapshots/${encodeURIComponent(id)}/migration`);
     },
     runMatch(projectId: string, id: string, sql: string): Promise<Matching> {
       return request(`/api/projects/${encodeURIComponent(projectId)}/snapshots/${encodeURIComponent(id)}/match`, { method: "POST", body: JSON.stringify({ sql }) });

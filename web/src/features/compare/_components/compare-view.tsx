@@ -214,6 +214,7 @@ export function CompareView({ with: withId, withSchema, snapshot: snapshotId, on
               here={here}
               there={thereName}
               takenAt={snap && takenAt(snap.takenAt)}
+              provider={label(result.there.provider)}
               kindsDiffer={hereProvider && hereProvider !== result.there.provider ? `${thereName} is a ${label(result.there.provider)} database and ${here} ${label(hereProvider)}.` : null}
               onRan={onRan}
             />

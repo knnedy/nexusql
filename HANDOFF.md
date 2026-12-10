@@ -1974,4 +1974,10 @@ match() split into matchable() + script(). Round trips tested: SQLite (studio) a
 the partial-run message ("1 of 2 changes ran") gained its first test (MySQL; an empty MySQL
 database opens on another with tables, so the test pins each with SetSchema).
 API: GET /projects/{id}/migration?schema=, GET /projects/{id}/snapshots/{snapID}/migration.
-NEXT step 2: UI per the comp (files built in the browser).
+Step 2 UI: Download migration (ghost, beside Copy; "Migration" on phones) opens a popover:
+Base UI radio group goose/dbmate/golang-migrate/Plain SQL (remembered in localStorage
+nexusql.migration-tool), name (fileSlug), file names, "Down undoes it: N statements", warn when
+down skips something. Files built in lib/migration.ts: header comment, skipped as "-- Not done
+here:" lines, goose NO TRANSACTION / dbmate transaction:false since the SQL has its own BEGIN.
+e2e downloads a dbmate file from a snapshot. README Compare row updated.
+NEXT: merge when the user asks (make full-check first).
