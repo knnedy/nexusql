@@ -28,11 +28,15 @@ type ComparedProject struct {
 // CompareWith reads project id's schema (its opening one when schema is "") on a connection of
 // its own, which only introspects and closes after, and diffs the open schema against it.
 func (s *Service) CompareWith(ctx context.Context, id, schema string) (Comparison, error) {
-	here, err := s.Schema(ctx, "")
+	th, err := s.readThere(ctx, id, schema)
 	if err != nil {
 		return Comparison{}, err
 	}
-	th, err := s.readThere(ctx, id, schema)
+	return s.compare(ctx, th)
+}
+
+func (s *Service) compare(ctx context.Context, th thereSide) (Comparison, error) {
+	here, err := s.Schema(ctx, "")
 	if err != nil {
 		return Comparison{}, err
 	}
@@ -87,15 +91,19 @@ type Matching struct {
 // MatchWith writes the SQL that makes the open schema match project id's; run runs it, if it is
 // still expect, the SQL shown, so nothing runs unseen when either schema changed since.
 func (s *Service) MatchWith(ctx context.Context, id, schema string, run bool, expect string) (Matching, error) {
+	th, err := s.readThere(ctx, id, schema)
+	if err != nil {
+		return Matching{}, err
+	}
+	return s.match(ctx, th, run, expect)
+}
+
+func (s *Service) match(ctx context.Context, th thereSide, run bool, expect string) (Matching, error) {
 	conn, err := s.conn()
 	if err != nil {
 		return Matching{}, err
 	}
 	here, err := s.Schema(ctx, "")
-	if err != nil {
-		return Matching{}, err
-	}
-	th, err := s.readThere(ctx, id, schema)
 	if err != nil {
 		return Matching{}, err
 	}

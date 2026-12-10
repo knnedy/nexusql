@@ -44,6 +44,8 @@ type Config struct {
 	SampleDir      string     // where the sample bookshop is built; "" turns it off
 	// Queries keeps saved queries; nil opens ~/.nexusql/queries.json.
 	Queries projects.Queries
+	// Snapshots keeps schema snapshots; nil opens ~/.nexusql/snapshots.
+	Snapshots projects.Snapshots
 }
 
 const (
@@ -75,6 +77,9 @@ func New(sess *session.Store, proj projects.Store, cfg Config) *Service {
 	if cfg.Queries == nil {
 		// fails only without a home folder, where projects fail first
 		cfg.Queries, _ = projects.NewQueries()
+	}
+	if cfg.Snapshots == nil {
+		cfg.Snapshots, _ = projects.NewSnapshots()
 	}
 	return &Service{session: sess, projects: proj, cfg: cfg}
 }

@@ -229,3 +229,29 @@ func TestMatchWithPostgres(t *testing.T) {
 		t.Fatalf("across kinds: %v", err)
 	}
 }
+
+func TestSnapshotOfOneSchemaPostgres(t *testing.T) {
+	s := newService(t)
+	ctx := context.Background()
+	p, err := s.Connect(ctx, dbtest.PostgresDB(t), "here")
+	if err != nil {
+		t.Fatal(err)
+	}
+	run(t, s, `CREATE TABLE books (id integer PRIMARY KEY)`, `CREATE SCHEMA app`, `CREATE TABLE app.invoices (id integer PRIMARY KEY)`)
+	snap, err := s.TakeSnapshot(ctx, p.ProjectID, "public only")
+	if err != nil || snap.Schema != "public" || snap.Tables != 1 {
+		t.Fatalf("snapshot = %+v, %v", snap, err)
+	}
+	if err := s.SetSchema(ctx, "app"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CompareSnapshot(ctx, p.ProjectID, snap.ID); !errors.Is(err, studio.ErrInvalid) || !strings.Contains(err.Error(), "switch to public") {
+		t.Fatalf("compare from app = %v, want it to name the schema", err)
+	}
+	if err := s.SetSchema(ctx, "public"); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.CompareSnapshot(ctx, p.ProjectID, snap.ID); err != nil || len(got.Diff.Tables) > 0 {
+		t.Fatalf("compare on public = %+v, %v", got.Diff, err)
+	}
+}

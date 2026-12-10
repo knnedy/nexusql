@@ -85,7 +85,10 @@ func (s *Service) DeleteProject(id string) error {
 	if err := s.projects.Delete(id); err != nil {
 		return classifyProjectErr(err)
 	}
-	return classifyQueryErr(s.cfg.Queries.DeleteProject(id))
+	if err := classifyQueryErr(s.cfg.Queries.DeleteProject(id)); err != nil {
+		return err
+	}
+	return s.cfg.Snapshots.DeleteProject(id)
 }
 
 // TouchProject marks a project as opened now.

@@ -100,6 +100,12 @@ func Router(svc *studio.Service, cfg Config) *chi.Mux {
 	r.Post("/projects/{id}/queries", h.handleSaveQuery)
 	r.Put("/projects/{id}/queries/{queryID}", h.handleSaveQuery)
 	r.Delete("/projects/{id}/queries/{queryID}", h.handleDeleteQuery)
+	r.Get("/projects/{id}/snapshots", h.handleListSnapshots)
+	r.Post("/projects/{id}/snapshots", h.handleTakeSnapshot)
+	r.Delete("/projects/{id}/snapshots/{snapID}", h.handleDeleteSnapshot)
+	r.Get("/projects/{id}/snapshots/{snapID}/compare", h.handleCompareSnapshot)
+	r.Get("/projects/{id}/snapshots/{snapID}/match", h.handleMatchSnapshot)
+	r.Post("/projects/{id}/snapshots/{snapID}/match", h.handleMatchSnapshot)
 
 	return r
 }

@@ -785,3 +785,60 @@ func TestCompare(t *testing.T) {
 		t.Errorf("after matching: %s", w.Body)
 	}
 }
+
+func TestSnapshots(t *testing.T) {
+	h := newAPI(t)
+	uri := dbtest.SQLiteFile(t, "a.db")
+	w := call(h, "POST", "/connect", `{"uri":"`+uri+`","name":"shop"}`)
+	var conn struct{ ProjectID string }
+	if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &conn) != nil || conn.ProjectID == "" {
+		t.Fatalf("connect: %d %s", w.Code, w.Body)
+	}
+	if w := call(h, "POST", "/query", `{"sql":"CREATE TABLE books (id INTEGER PRIMARY KEY)","confirmed":true}`); w.Code != http.StatusOK {
+		t.Fatalf("create: %d %s", w.Code, w.Body)
+	}
+	base := "/projects/" + conn.ProjectID + "/snapshots"
+	if w := call(h, "GET", base, ""); strings.TrimSpace(w.Body.String()) != `{"snapshots":[]}` {
+		t.Fatalf("none yet: %d %s", w.Code, w.Body)
+	}
+	w = call(h, "POST", base, `{"name":"before"}`)
+	var snap struct {
+		ID     string
+		Tables int
+	}
+	if w.Code != http.StatusCreated || json.Unmarshal(w.Body.Bytes(), &snap) != nil || snap.ID == "" || snap.Tables != 1 {
+		t.Fatalf("take: %d %s", w.Code, w.Body)
+	}
+	if w := call(h, "POST", "/query", `{"sql":"CREATE TABLE reviews (id INTEGER PRIMARY KEY)","confirmed":true}`); w.Code != http.StatusOK {
+		t.Fatalf("create: %d %s", w.Code, w.Body)
+	}
+	one := base + "/" + snap.ID
+	if w := call(h, "GET", one+"/compare", ""); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"name":"reviews"`) || !strings.Contains(w.Body.String(), `"schemas":[]`) {
+		t.Fatalf("compare: %d %s", w.Code, w.Body)
+	}
+	w = call(h, "GET", one+"/match", "")
+	var m struct{ SQL string }
+	if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &m) != nil || !strings.Contains(m.SQL, `DROP TABLE "reviews";`) {
+		t.Fatalf("match: %d %s", w.Code, w.Body)
+	}
+	sql, _ := json.Marshal(m.SQL)
+	if w := call(h, "POST", one+"/match", `{"sql":`+string(sql)+`}`); w.Code != http.StatusCreated {
+		t.Fatalf("go back: %d %s", w.Code, w.Body)
+	}
+	for _, c := range []struct {
+		method, path, body string
+		want               int
+	}{
+		{"POST", base, `{"name":"BEFORE"}`, http.StatusConflict},
+		{"POST", base, `{"name":" "}`, http.StatusBadRequest},
+		{"POST", "/projects/ghost/snapshots", `{"name":"a"}`, http.StatusNotFound},
+		{"GET", base + "/nope/compare", "", http.StatusNotFound},
+		{"GET", base + "/..%2F..%2Fprojects/compare", "", http.StatusNotFound},
+		{"DELETE", one, "", http.StatusNoContent},
+		{"DELETE", one, "", http.StatusNotFound},
+	} {
+		if w := call(h, c.method, c.path, c.body); w.Code != c.want {
+			t.Errorf("%s %s %s: %d %s, want %d", c.method, c.path, c.body, w.Code, w.Body, c.want)
+		}
+	}
+}

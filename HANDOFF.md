@@ -1940,3 +1940,16 @@ export-check re-run alone green.
 Release notes docs/releases/v1.2.0.md (SQL to match, SQLite rebuild). NEXT: merge to main, push,
 tag v1.2.0 after CI green (each on the user's word). After: user picks from schema snapshots
 (recommended), migration files, query plans, data dump, compare data; comp first.
+RELEASED v1.2.0 2026-12-10 (tag on e079b54, CI green incl. MariaDB, 6 assets). main = e079b54.
+
+### SCHEMA SNAPSHOTS (feat/schema-snapshots, 2026-12-11; user approved comp
+.impeccable/mocks/compare-snapshots.html, "polish the UI a bit")
+Step 1 backend: projects.Snapshots: ~/.nexusql/snapshots/<project>/<id>.json ({version, snapshot
+meta, schema as raw JSON}; folders 0700, files 0600; ids must match [A-Za-z0-9_-]{1,64} so none
+names a path outside; names unique per project, case aside; newest first; a newer version's file
+is left out of List and refused by Get). Made only by the first snapshot. Studio: Snapshots,
+TakeSnapshot (open project only: its URI must be the connection's; records the shown schema),
+DeleteSnapshot, CompareSnapshot/MatchSnapshot (compare/match split from CompareWith/MatchWith;
+refused when the open schema isn't the one it was taken of). DeleteProject removes its folder.
+API: GET/POST /projects/{id}/snapshots, DELETE .../{snapID}, GET .../{snapID}/compare,
+GET+POST .../{snapID}/match. NEXT step 2: UI per the comp.
