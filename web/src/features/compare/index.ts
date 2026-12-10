@@ -1,1 +1,1 @@
-export { CompareView } from "./_components/compare-view";
+export { CompareView, type TakeAnchor } from "./_components/compare-view";

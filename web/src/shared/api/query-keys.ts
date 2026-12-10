@@ -14,15 +14,16 @@ export const queryKeys = {
   projects: ["projects"] as const,
   // Kept by the server per project, whatever the connection.
   savedQueries: (projectId: string | null) => ["projects", projectId, "queries"] as const,
+  snapshots: (projectId: string | null) => ["projects", projectId, "snapshots"] as const,
   // The format list belongs to the server, not to a connection.
   exportFormats: ["export-formats"] as const,
   connection: () => scope(),
   schema: () => [...scope(), "schema"] as const,
   // Under schema, so whatever refreshes the schema refreshes the DDL too.
   tableDdl: (table: string) => [...scope(), "schema", "ddl", table] as const,
-  // Under schema, so a refresh compares again; with names the other project.
-  compare: (withId: string, schema: string | null) => [...scope(), "schema", "compare", withId, schema] as const,
-  match: (withId: string, schema: string | null) => [...scope(), "schema", "match", withId, schema] as const,
+  // Under schema, so a refresh compares again; the target names the other project or a snapshot.
+  compare: (target: string, schema: string | null) => [...scope(), "schema", "compare", target, schema] as const,
+  match: (target: string, schema: string | null) => [...scope(), "schema", "match", target, schema] as const,
   seedPlan: () => [...scope(), "schema", "seed-plan"] as const,
   seedSample: (table: string, rows: number, nullChance: number, round: number) => [...scope(), "schema", "seed-sample", table, rows, nullChance, round] as const,
   rows: () => [...scope(), "rows"] as const,

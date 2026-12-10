@@ -14,7 +14,7 @@ test("compares the open schema with another saved project", async ({ page }) => 
   await connectSqlite(page, "CREATE TABLE books (id INTEGER PRIMARY KEY, title TEXT NOT NULL); CREATE TABLE drafts (id INTEGER PRIMARY KEY)");
 
   await page.getByRole("tab", { name: "Compare" }).click();
-  await page.getByRole("combobox", { name: "Project to compare with" }).click();
+  await page.getByRole("combobox", { name: "Snapshot or project to compare with" }).click();
   await page.getByRole("option", { name: /^staging/ }).click();
   await expect(page.getByText("1 table differs")).toBeVisible();
   await expect(page.getByText("1 only in staging")).toBeVisible();
@@ -37,4 +37,37 @@ test("compares the open schema with another saved project", async ({ page }) => 
   await run.click();
   await expect(page.getByRole("heading", { name: "Same schema" })).toBeVisible(); // nothing left, so the panel compares again
   await expect(page.getByRole("button", { name: "loans" })).toBeVisible(); // the sidebar read the new schema
+});
+
+test("takes a snapshot, compares with it after a change, and goes back to it", async ({ page }) => {
+  await connectSqlite(page, "CREATE TABLE books (id INTEGER PRIMARY KEY, title TEXT NOT NULL)");
+  await page.getByRole("tab", { name: "Compare" }).click();
+  await expect(page.getByRole("region", { name: /Snapshots of/ })).toBeHidden();
+
+  await page.keyboard.press("Control+k");
+  await page.getByRole("option", { name: /Take snapshot/ }).click();
+  const take = page.getByRole("dialog", { name: /Take a snapshot of/ });
+  await take.getByRole("textbox", { name: "Name" }).fill("before reviews");
+  await take.getByRole("button", { name: "Save snapshot" }).click();
+  await expect(take).toBeHidden();
+  const list = page.getByRole("region", { name: /Snapshots of/ });
+  await expect(list.getByRole("cell", { name: "before reviews", exact: true })).toBeVisible();
+
+  expect((await page.request.post("/api/query", { data: { sql: "CREATE TABLE reviews (id INTEGER PRIMARY KEY, stars INTEGER)", confirmed: true } })).ok()).toBeTruthy();
+  await list.getByRole("button", { name: "Compare with before reviews" }).click();
+  await expect(page.getByText("1 added since")).toBeVisible();
+  await expect(page).toHaveURL(/snapshot=/);
+
+  await page.getByRole("button", { name: "SQL to go back" }).click();
+  await expect(page.getByText(/A snapshot holds no rows/)).toBeVisible();
+  await expect(page.getByText("Deletes 1 table, with their data")).toBeVisible();
+  await page.getByRole("checkbox", { name: "Delete them when this runs" }).check();
+  await page.getByRole("button", { name: /^Go back on / }).click();
+  await expect(page.getByRole("heading", { name: "No changes since before reviews" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "reviews" })).toBeHidden(); // the sidebar read the schema again
+
+  await page.getByRole("button", { name: "Delete snapshot" }).click();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page).not.toHaveURL(/snapshot=/);
+  await expect(page.getByRole("region", { name: /Snapshots of/ })).toBeHidden();
 });

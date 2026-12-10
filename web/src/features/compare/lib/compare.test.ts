@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SchemaDiff } from "@/shared/types/compare";
-import { factParts, summary } from "./compare";
+import { factParts, summary, words } from "./compare";
 
 describe("compare", () => {
   it("counts what differs, by kind", () => {
@@ -15,12 +15,13 @@ describe("compare", () => {
       views: [{ name: "v", side: "both" }],
       enums: [],
     };
-    expect(summary(diff, "shop", "staging")).toEqual(["2 tables differ", "1 only in shop", "2 only in staging", "1 view differs"]);
-    expect(summary({ tables: [{ name: "a", side: "both" }], views: [], enums: [{ name: "m", side: "here" }, { name: "n", side: "both" }] }, "x", "y")).toEqual([
+    expect(summary(diff, words("shop", "staging", false))).toEqual(["2 tables differ", "1 only in shop", "2 only in staging", "1 view differs"]);
+    expect(summary({ tables: [{ name: "a", side: "both" }], views: [], enums: [{ name: "m", side: "here" }, { name: "n", side: "both" }] }, words("x", "y", false))).toEqual([
       "1 table differs",
       "2 enums differ",
     ]);
-    expect(summary({ tables: [], views: [], enums: [] }, "x", "y")).toEqual([]);
+    expect(summary(diff, words("shop", "before reviews", true))).toEqual(["2 tables differ", "1 added since", "2 gone since", "1 view differs"]);
+    expect(summary({ tables: [], views: [], enums: [] }, words("x", "y", false))).toEqual([]);
   });
 
   it("reads a column's facts, marking the ones that differ", () => {

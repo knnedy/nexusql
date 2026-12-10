@@ -27,7 +27,7 @@ import {
   UpdateRowResponse,
 } from "@/shared/types/rows";
 import { SchemaResponse, RowCounts, type SchemaList } from "@/shared/types/schema";
-import type { Comparison, Matching } from "@/shared/types/compare";
+import type { Comparison, Matching, Snapshot } from "@/shared/types/compare";
 import type { SeedRequest, SeedResponse, SeedSample } from "@/shared/types/seed";
 import type { SavedQuery } from "@/shared/types/queries";
 import type { ChangeSpec, EditingInfo, TableEditing, TableSpec } from "@/shared/types/editing";
@@ -315,6 +315,31 @@ export const api = {
   /** Runs sql, refused unless it is still the SQL match writes. */
   runMatch(projectId: string, schema: string | undefined, sql: string): Promise<Matching> {
     return request<Matching>(`/api/projects/${encodeURIComponent(projectId)}/match`, { method: "POST", body: JSON.stringify({ schema: schema ?? "", sql }) });
+  },
+
+  snapshots: {
+    list(projectId: string): Promise<{ snapshots: Snapshot[] }> {
+      return request(`/api/projects/${encodeURIComponent(projectId)}/snapshots`);
+    },
+    /** Saves the open project's schema now under name. */
+    take(projectId: string, name: string): Promise<Snapshot> {
+      return request(`/api/projects/${encodeURIComponent(projectId)}/snapshots`, { method: "POST", body: JSON.stringify({ name }) });
+    },
+    async delete(projectId: string, id: string): Promise<void> {
+      const res = await fetch(`${BASE_URL}/api/projects/${encodeURIComponent(projectId)}/snapshots/${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (!res.ok) throw new ApiError(errorMessage(await res.text()) || `Request failed with status ${res.status}`);
+    },
+    /** The open schema now against the snapshot. */
+    compare(projectId: string, id: string): Promise<Comparison> {
+      return request(`/api/projects/${encodeURIComponent(projectId)}/snapshots/${encodeURIComponent(id)}/compare`);
+    },
+    /** The SQL that puts the open schema back as the snapshot has it. */
+    match(projectId: string, id: string): Promise<Matching> {
+      return request(`/api/projects/${encodeURIComponent(projectId)}/snapshots/${encodeURIComponent(id)}/match`);
+    },
+    runMatch(projectId: string, id: string, sql: string): Promise<Matching> {
+      return request(`/api/projects/${encodeURIComponent(projectId)}/snapshots/${encodeURIComponent(id)}/match`, { method: "POST", body: JSON.stringify({ sql }) });
+    },
   },
 
   projects: {

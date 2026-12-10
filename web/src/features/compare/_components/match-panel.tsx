@@ -3,7 +3,6 @@
 import { queryOptions, useMutation, useQuery } from "@tanstack/react-query";
 import { AlertTriangle, Check, Copy, Loader2, Play } from "lucide-react";
 import { useState } from "react";
-import { api } from "@/shared/api/client";
 import { queryKeys } from "@/shared/api/query-keys";
 import { useReadOnly } from "@/shared/hooks/use-read-only";
 import { rowCountsQueryOptions } from "@/shared/hooks/use-row-counts";
@@ -12,25 +11,27 @@ import type { RowCount } from "@/shared/types/schema";
 import { Button } from "@/shared/ui/button";
 import { SqlCode } from "@/shared/ui/sql-code";
 import { useToast } from "@/shared/ui/toast";
-import { deletesTitle, plural } from "../lib/compare";
+import { deletesTitle, matchTarget, plural, runTarget, targetKey, type Target } from "../lib/compare";
 import { Middle } from "./middle";
 
-export const matchQueryOptions = (withId: string, schema: string | null) =>
-  queryOptions({ queryKey: queryKeys.match(withId, schema), queryFn: () => api.match(withId, schema ?? undefined), staleTime: Infinity, retry: false });
+export const matchQueryOptions = (target: Target) =>
+  queryOptions({ queryKey: queryKeys.match(targetKey(target), target.kind === "project" ? target.schema : null), queryFn: () => matchTarget(target), staleTime: Infinity, retry: false });
 
 interface MatchPanelProps {
-  withId: string;
-  schema: string | null;
+  target: Target;
   here: string;
   there: string;
+  /** When the snapshot compared with was taken; absent for a project. */
+  takenAt?: string;
   /** Why no SQL can be written between the two kinds of database; null when they are one kind. */
   kindsDiffer: string | null;
   onRan: () => void;
 }
 
 /** The SQL that makes the open project match the other, what it deletes, and Run. */
-export function MatchPanel({ withId, schema, here, there, kindsDiffer, onRan }: MatchPanelProps) {
-  const match = useQuery({ ...matchQueryOptions(withId, schema), enabled: !kindsDiffer });
+export function MatchPanel({ target, here, there, takenAt, kindsDiffer, onRan }: MatchPanelProps) {
+  const back = target.kind === "snapshot";
+  const match = useQuery({ ...matchQueryOptions(target), enabled: !kindsDiffer });
   const counts = useQuery(rowCountsQueryOptions()).data?.counts;
   const { readOnly } = useReadOnly();
   const toast = useToast();
@@ -40,7 +41,7 @@ export function MatchPanel({ withId, schema, here, there, kindsDiffer, onRan }: 
   const [failure, setFailure] = useState<string | null>(null);
   const [ran, setRan] = useState<{ statements: number; skipped: number } | null>(null);
   const run = useMutation({
-    mutationFn: (sql: string) => api.runMatch(withId, schema ?? undefined, sql),
+    mutationFn: (sql: string) => runTarget(target, sql),
     onMutate: () => {
       setStale(false);
       setFailure(null);
@@ -67,7 +68,7 @@ export function MatchPanel({ withId, schema, here, there, kindsDiffer, onRan }: 
   }
   if (ran) {
     return ran.skipped === 0 ? (
-      <Middle title={`${here} matches ${there}`} icon>
+      <Middle title={back ? `${here} is back as it was in ${there}` : `${here} matches ${there}`} icon>
         <p>Ran {plural(ran.statements, "statement")}.</p>
       </Middle>
     ) : (
@@ -130,9 +131,16 @@ export function MatchPanel({ withId, schema, here, there, kindsDiffer, onRan }: 
 
   return (
     <div className="max-w-4xl">
-      <p className="mt-4 text-body text-pretty text-fg-muted">
-        Runs on <b className="font-semibold text-fg">{here}</b> to make it match <b className="font-semibold text-fg">{there}</b>, which is only read. To change {there} instead, open it and compare with {here}.
-      </p>
+      {back ? (
+        <p className="mt-4 text-body text-pretty text-fg-muted">
+          Runs on <b className="font-semibold text-fg">{here}</b> to put its schema back as it was in <b className="font-semibold text-fg">{there}</b>
+          {takenAt && <span className="tabular-nums"> ({takenAt})</span>}. A snapshot holds no rows: anything it brings back comes back empty.
+        </p>
+      ) : (
+        <p className="mt-4 text-body text-pretty text-fg-muted">
+          Runs on <b className="font-semibold text-fg">{here}</b> to make it match <b className="font-semibold text-fg">{there}</b>, which is only read. To change {there} instead, open it and compare with {here}.
+        </p>
+      )}
       {stale && (
         <p role="alert" className="mt-3 flex items-start gap-2 rounded-control bg-danger-tint px-3 py-2 text-label text-danger">
           <AlertTriangle aria-hidden className="mt-0.5 size-3.5 shrink-0" />A schema changed since this SQL was written, so it didn&apos;t run. Here is the SQL for the schemas as they are now: review it, then run again.
@@ -183,7 +191,7 @@ export function MatchPanel({ withId, schema, here, there, kindsDiffer, onRan }: 
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 pb-6">
         <Button variant="primary" disabled={!canRun} onClick={() => run.mutate(m.sql)} className="max-sm:w-full">
           {run.isPending ? <Loader2 aria-hidden className="motion-safe:animate-spin" /> : <Play aria-hidden />}
-          Run on {here}
+          {back ? "Go back" : "Run"} on {here}
         </Button>
         <span className="text-label text-fg-subtle">
           {readOnly

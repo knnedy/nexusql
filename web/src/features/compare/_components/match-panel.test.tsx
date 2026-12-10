@@ -23,7 +23,7 @@ function open(props: Partial<Parameters<typeof MatchPanel>[0]> = {}) {
     <Wrapper>
       <ToastProvider>
         <TooltipProvider>
-          <MatchPanel withId="stg" schema={null} here="shop" there="staging" kindsDiffer={null} onRan={onRan} {...props} />
+          <MatchPanel target={{ kind: "project", id: "stg", schema: null }} here="shop" there="staging" kindsDiffer={null} onRan={onRan} {...props} />
         </TooltipProvider>
       </ToastProvider>
     </Wrapper>,
@@ -109,4 +109,17 @@ it("says when nothing can run here", async () => {
   expect(await screen.findByRole("heading", { name: "Nothing to run here" })).toBeInTheDocument();
   expect(screen.getByText("notes.shout: what it computes can't change in place")).toBeInTheDocument();
   await waitFor(() => expect(screen.queryByRole("button", { name: "Run on shop" })).not.toBeInTheDocument());
+});
+
+it("words the SQL to go back to a snapshot, and runs it there", async () => {
+  vi.spyOn(api.snapshots, "match").mockResolvedValue({ ...matching, deletes: [] });
+  const run = vi.spyOn(api.snapshots, "runMatch").mockResolvedValue({ ...matching, skipped: [] });
+  const onRan = open({ target: { kind: "snapshot", project: "shop", id: "s2" }, there: "before reviews", takenAt: "Dec 9, 14:02" });
+  expect(await screen.findByText(/to put its schema back as it was in/)).toHaveTextContent(
+    "Runs on shop to put its schema back as it was in before reviews (Dec 9, 14:02). A snapshot holds no rows: anything it brings back comes back empty.",
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Go back on shop" }));
+  expect(run).toHaveBeenCalledWith("shop", "s2", matching.sql);
+  expect(await screen.findByRole("heading", { name: "shop is back as it was in before reviews" })).toBeInTheDocument();
+  expect(onRan).toHaveBeenCalled();
 });

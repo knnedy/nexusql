@@ -1,10 +1,9 @@
 "use client";
 
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ChevronDown, Loader2, RefreshCw } from "lucide-react";
+import { AlertTriangle, Camera, ChevronDown, Database, Loader2, RefreshCw } from "lucide-react";
 import Link from "next/link";
-import { Fragment, type ReactNode } from "react";
-import { api } from "@/shared/api/client";
+import { Fragment, useRef, useState, type ReactNode } from "react";
 import { queryKeys } from "@/shared/api/query-keys";
 import { useMounted } from "@/shared/hooks/use-mounted";
 import { projectsQueryOptions } from "@/shared/hooks/use-projects";
@@ -15,52 +14,73 @@ import { PROVIDERS } from "@/shared/types/provider";
 import { Button, buttonClass } from "@/shared/ui/button";
 import { Segmented } from "@/shared/ui/segmented";
 import { Select } from "@/shared/ui/select";
-import { factParts, summary } from "../lib/compare";
+import { compareTarget, factParts, summary, takenAt, targetKey, words, type Target, type Words } from "../lib/compare";
 import { MatchPanel } from "./match-panel";
 import { Middle } from "./middle";
+import { ConfirmDelete, refocus, SnapshotIcon, SnapshotList, snapshotsQueryOptions, TakeSnapshot, TakeSnapshotButton, useDeleteSnapshot } from "./snapshots";
 
 // Read once per choice: Compare again or a schema refresh reads it anew.
-export const compareQueryOptions = (withId: string, schema: string | null) =>
-  queryOptions({ queryKey: queryKeys.compare(withId, schema), queryFn: () => api.compare(withId, schema ?? undefined), staleTime: Infinity, retry: false });
+export const compareQueryOptions = (target: Target) =>
+  queryOptions({ queryKey: queryKeys.compare(targetKey(target), target.kind === "project" ? target.schema : null), queryFn: () => compareTarget(target), staleTime: Infinity, retry: false });
 
-interface CompareViewProps {
-  /** The saved project to compare with; null until one is chosen. */
-  withId: string | null;
+/** What Compare shows, as the address keeps it; all null until something is chosen. */
+export interface CompareChoice {
+  with: string | null;
   withSchema: string | null;
-  onChange: (withId: string, schema: string | null) => void;
+  snapshot: string | null;
+}
+
+interface CompareViewProps extends CompareChoice {
+  onChange: (choice: CompareChoice) => void;
   /** Whether the SQL to match shows, rather than the differences. */
   sql: boolean;
   onSql: (sql: boolean) => void;
   /** After the SQL ran: the schema and row counts are read again. */
   onRan: () => void;
+  /** Where Take snapshot opens: its header button, the button pressed; null when closed. */
+  taking: TakeAnchor | null;
+  onTaking: (at: TakeAnchor | null) => void;
 }
 
-/** The open schema against another saved project's: what differs, and what is on one side only. */
-export function CompareView({ withId, withSchema, onChange, sql, onSql, onRan }: CompareViewProps) {
+export type TakeAnchor = "header" | HTMLElement;
+
+const NONE: CompareChoice = { with: null, withSchema: null, snapshot: null };
+
+/** The open schema against another saved project's or a snapshot of it: what differs, and the SQL. */
+export function CompareView({ with: withId, withSchema, snapshot: snapshotId, onChange, sql, onSql, onRan, taking, onTaking }: CompareViewProps) {
   // sessionStorage is the browser's: read after hydration, so the first render is the server's.
   const mounted = useMounted();
   const here = (mounted && studioSession.projectName()) || "this project";
   const hereId = mounted ? studioSession.projectId() : null;
   const projects = useQuery(projectsQueryOptions).data?.projects;
+  const snapshots = useQuery(snapshotsQueryOptions(hereId)).data?.snapshots;
   const others = (projects ?? []).filter((p) => p.id !== hereId);
-  const there = others.find((p) => p.id === withId);
+  const project = withId ? others.find((p) => p.id === withId) : undefined;
+  const snap = snapshotId ? snapshots?.find((s) => s.id === snapshotId) : undefined;
   const hereProvider = projects?.find((p) => p.id === hereId)?.provider;
-  const cmp = useQuery({ ...compareQueryOptions(withId ?? "", withSchema), enabled: !!there });
+  const target: Target | null = snap && hereId ? { kind: "snapshot", project: hereId, id: snap.id } : project ? { kind: "project", id: project.id, schema: withSchema } : null;
+  const cmp = useQuery({ ...compareQueryOptions(target ?? { kind: "project", id: "", schema: null }), enabled: !!target });
 
-  if (projects && others.length === 0) {
-    return (
-      <Middle title="Nothing to compare with">
-        <p>Compare reads another saved project, such as staging or production, beside this one. Save one from Projects, then come back.</p>
-        <Link href="/projects" className={cx(buttonClass(), "mt-4")}>
-          Open Projects
-        </Link>
-      </Middle>
-    );
-  }
+  const takeRef = useRef<HTMLSpanElement>(null);
+  const [askingDelete, setAskingDelete] = useState(false);
+  const del = useDeleteSnapshot(hereId ?? "", (id) => {
+    setAskingDelete(false);
+    if (id === snapshotId) onChange(NONE);
+  });
 
-  const thereName = there?.name ?? "the other project";
+  const thereName = snap?.name ?? project?.name ?? "the other project";
+  const w = words(here, thereName, !!snap);
   const result = cmp.data;
-  const parts = result ? summary(result.diff, here, thereName) : [];
+  const parts = result ? summary(result.diff, w) : [];
+  const loaded = !!projects && !!snapshots;
+  const nothing = loaded && others.length === 0 && snapshots.length === 0;
+  const items = [
+    ...(snapshots ?? []).map((s) => ({ value: `s:${s.id}`, label: s.name, note: takenAt(s.takenAt), icon: <SnapshotIcon />, group: `Snapshots of ${here}` })),
+    ...others.map((p) => ({ value: `p:${p.id}`, label: p.name, note: label(p.provider), icon: <Database aria-hidden />, group: "Other projects" })),
+  ];
+  const pick = (v: string) => (v.startsWith("s:") ? onChange({ ...NONE, snapshot: v.slice(2) }) : onChange({ ...NONE, with: v.slice(2) }));
+  const take = <TakeSnapshotButton onOpen={onTaking} />;
+
   return (
     <div className="h-full overflow-y-auto overscroll-contain px-6 py-5 max-sm:px-3.5">
       <div className="flex flex-wrap items-center gap-2 text-body text-fg-muted">
@@ -69,40 +89,89 @@ export function CompareView({ withId, withSchema, onChange, sql, onSql, onRan }:
           {here}
         </span>
         <span className="mx-1">compared with</span>
-        <ThereDot />
         <Select
-          aria-label="Project to compare with"
-          placeholder="Choose a project"
-          items={others.map((p) => ({ value: p.id, label: p.name, detail: PROVIDERS.find((x) => x.id === p.provider)?.label }))}
-          value={withId ?? ""}
-          onValueChange={(id) => onChange(id, null)}
-          className="max-w-64"
+          aria-label="Snapshot or project to compare with"
+          placeholder={snapshots?.length ? "Choose a snapshot or project" : "Choose a project"}
+          items={items}
+          value={snap ? `s:${snap.id}` : project ? `p:${project.id}` : ""}
+          onValueChange={pick}
+          disabled={items.length === 0}
+          className="max-w-72"
         />
         {result && result.schemas.length > 1 && (
           <Select
             aria-label={`Schema in ${thereName}`}
             items={result.schemas.map((s) => ({ value: s.name, label: s.name }))}
             value={result.schema}
-            onValueChange={(s) => onChange(result.there.id, s)}
+            onValueChange={(s) => onChange({ ...NONE, with: result.there.id, withSchema: s })}
             className="max-w-48"
           />
         )}
-        {there && (
-          <Button variant="ghost" size="sm" className="ml-auto" disabled={cmp.isFetching} onClick={() => cmp.refetch()}>
-            <RefreshCw aria-hidden className={cx(cmp.isFetching && "motion-safe:animate-spin")} />
-            Compare again
-          </Button>
-        )}
+        <span className="ml-auto flex flex-wrap items-center gap-1">
+          {askingDelete && snap ? (
+            <ConfirmDelete
+              busy={del.isPending}
+              onKeep={() => {
+                setAskingDelete(false);
+                refocus("delete-snapshot");
+              }}
+              onDelete={() => del.mutate(snap.id)}
+            />
+          ) : (
+            <>
+              {target && (
+                <Button variant="ghost" size="sm" disabled={cmp.isFetching} onClick={() => cmp.refetch()}>
+                  <RefreshCw aria-hidden className={cx(cmp.isFetching && "motion-safe:animate-spin")} />
+                  Compare again
+                </Button>
+              )}
+              {snap && (
+                <Button id="delete-snapshot" variant="ghost-danger" size="sm" onClick={() => setAskingDelete(true)}>
+                  Delete snapshot
+                </Button>
+              )}
+            </>
+          )}
+          <span ref={takeRef} className={cx((!hereId || (askingDelete && snap)) && "hidden")}>
+            {take}
+          </span>
+        </span>
       </div>
+      {taking && hereId && <TakeSnapshot anchor={taking === "header" ? takeRef : taking} projectId={hereId} here={here} onClose={() => onTaking(null)} />}
 
-      {!there && <p className="mt-6 max-w-xl text-body text-fg-muted">Pick a saved project to compare this schema with. NexusQL opens it only to read its schema, then closes it.</p>}
-      {there && cmp.isPending && (
+      {nothing && (
+        <Middle title="Nothing to compare with yet">
+          <p>Take a snapshot of {here} now, then change the schema and compare with it. Or save another project, such as staging, from Projects.</p>
+          <p className="mt-4 flex flex-wrap justify-center gap-2">
+            <Button variant="primary" onClick={(e) => onTaking(e.currentTarget)}>
+              <Camera aria-hidden />
+              Take snapshot
+            </Button>
+            <Link href="/projects" className={buttonClass()}>
+              Open Projects
+            </Link>
+          </p>
+        </Middle>
+      )}
+      {loaded && !nothing && !target && (
+        <>
+          <p className="mt-6 max-w-xl text-body text-pretty text-fg-muted">
+            {snapshots.length === 0
+              ? `Pick a saved project to compare this schema with, or take a snapshot of ${here} to compare with after changing it. NexusQL opens the other project only to read its schema, then closes it.`
+              : others.length === 0
+                ? `Pick a snapshot of ${here} to see what changed since. To compare with another database, such as staging, save it from Projects.`
+                : `Pick a snapshot of ${here} to see what changed since, or another saved project such as staging. NexusQL only reads the other side.`}
+          </p>
+          {hereId && snapshots.length > 0 && <SnapshotList projectId={hereId} here={here} snapshots={snapshots} onCompare={(id) => onChange({ ...NONE, snapshot: id })} />}
+        </>
+      )}
+      {target && cmp.isPending && (
         <p role="status" className="mt-6 flex items-center gap-2 text-body text-fg-muted">
           <Loader2 aria-hidden className="size-4 motion-safe:animate-spin" />
           Reading {thereName}&apos;s schema…
         </p>
       )}
-      {there && cmp.isError && (
+      {target && cmp.isError && (
         <div className="mt-6 max-w-2xl">
           <p role="alert" className="flex items-start gap-2 rounded-control bg-danger-tint px-3 py-2 text-label text-danger">
             <AlertTriangle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
@@ -114,14 +183,14 @@ export function CompareView({ withId, withSchema, onChange, sql, onSql, onRan }:
         </div>
       )}
 
-      {result && parts.length === 0 && (
-        <Middle title="Same schema" icon>
+      {target && result && parts.length === 0 && (
+        <Middle title={snap ? `No changes since ${thereName}` : "Same schema"} icon>
           <p>
-            {here} and {thereName} have the same tables, columns, keys, views and enums. Column order, comments and the names of keys aren&apos;t compared.
+            {snap ? `${here} has the tables, columns, keys, views and enums it had then.` : `${here} and ${thereName} have the same tables, columns, keys, views and enums.`} Column order, comments and the names of keys aren&apos;t compared.
           </p>
         </Middle>
       )}
-      {result && parts.length > 0 && (
+      {target && result && parts.length > 0 && (
         <>
           <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-body text-fg-muted tabular-nums">
             {parts.map((p) => (
@@ -135,26 +204,26 @@ export function CompareView({ withId, withSchema, onChange, sql, onSql, onRan }:
             onChange={(v) => onSql(v === "sql")}
             segments={[
               { value: "differences", label: "Differences" },
-              { value: "sql", label: "SQL to match" },
+              { value: "sql", label: w.sqlTab },
             ]}
           />
           {sql ? (
             <MatchPanel
-              key={`${result.there.id}:${result.schema}`}
-              withId={result.there.id}
-              schema={withSchema}
+              key={`${targetKey(target)}:${result.schema}`}
+              target={target}
               here={here}
               there={thereName}
+              takenAt={snap && takenAt(snap.takenAt)}
               kindsDiffer={hereProvider && hereProvider !== result.there.provider ? `${thereName} is a ${label(result.there.provider)} database and ${here} ${label(hereProvider)}.` : null}
               onRan={onRan}
             />
           ) : (
             <div className="mt-3">
               {result.diff.tables.map((t) => (
-                <TableGroup key={t.name} table={t} here={here} there={thereName} />
+                <TableGroup key={t.name} table={t} w={w} snapshot={!!snap} />
               ))}
-              <Named title="Views" items={result.diff.views} here={here} there={thereName} code />
-              <Named title="Enums" items={result.diff.enums} here={here} there={thereName} />
+              <Named title="Views" items={result.diff.views} w={w} snapshot={!!snap} code />
+              <Named title="Enums" items={result.diff.enums} w={w} snapshot={!!snap} />
             </div>
           )}
         </>
@@ -167,13 +236,14 @@ const label = (id: string) => PROVIDERS.find((x) => x.id === id)?.label ?? id;
 
 const HereDot = () => <span aria-hidden className="inline-block size-2 shrink-0 rounded-full bg-accent" />;
 const ThereDot = () => <span aria-hidden className="inline-block size-2 shrink-0 rounded-full border-2 border-fg-subtle" />;
+const ThereMark = ({ snapshot }: { snapshot: boolean }) => (snapshot ? <SnapshotIcon /> : <ThereDot />);
 
-const onlyIn = (side: Side, here: string, there: string) => (side === "here" ? `only in ${here}` : side === "there" ? `only in ${there}` : "differs");
+const onlyIn = (side: Side, w: Words) => (side === "here" ? w.onlyHere : side === "there" ? w.onlyThere : "differs");
 
-function Badge({ side, here, there }: { side: Side; here: string; there: string }) {
+function Badge({ side, w }: { side: Side; w: Words }) {
   return (
     <span translate="no" className={cx("rounded-md border px-1.5 py-px text-caption font-medium", side === "here" ? "border-transparent bg-accent-tint text-accent" : "border-line text-fg-muted")}>
-      {onlyIn(side, here, there)}
+      {onlyIn(side, w)}
     </span>
   );
 }
@@ -182,26 +252,26 @@ function Badge({ side, here, there }: { side: Side; here: string; there: string 
 const ROW = "grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)_minmax(0,1fr)] border-t border-line text-label max-sm:grid-cols-1";
 const CELL = "min-w-0 px-3.5 py-1.75 [overflow-wrap:anywhere] max-sm:py-0.5";
 
-function SidesHead({ label, here, there }: { label: string; here: string; there: string }) {
+function SidesHead({ label, w, snapshot }: { label: string; w: Words; snapshot: boolean }) {
   return (
     <div className={cx(ROW, "bg-sunk font-medium text-fg-muted")}>
       <span className={cx(CELL, "max-sm:py-1.5")}>{label}</span>
       <span translate="no" className={cx(CELL, "flex items-center gap-1.5 max-sm:hidden")}>
-        <HereDot /> {here}
+        <HereDot /> {w.here}
       </span>
       <span translate="no" className={cx(CELL, "flex items-center gap-1.5 max-sm:hidden")}>
-        <ThereDot /> {there}
+        <ThereMark snapshot={snapshot} /> {w.there}
       </span>
     </div>
   );
 }
 
-const Missing = ({ where }: { where: string }) => <span className="text-fg-subtle italic">{where}</span>;
+const Missing = ({ where }: { where: string }) => <span className="font-sans text-fg-subtle italic">{where}</span>;
 
-function Value({ side, children, missing }: { side: "here" | "there"; children: ReactNode; missing: string }) {
+function Value({ side, children, missing, snapshot }: { side: "here" | "there"; children: ReactNode; missing: string; snapshot: boolean }) {
   return (
     <span className={cx(CELL, "flex items-baseline gap-1.5 font-mono text-fg-muted max-sm:pb-1.5")}>
-      <span className="sm:hidden">{side === "here" ? <HereDot /> : <ThereDot />}</span>
+      <span className="sm:hidden">{side === "here" ? <HereDot /> : <ThereMark snapshot={snapshot} />}</span>
       <span className="min-w-0">{children ?? <Missing where={missing} />}</span>
     </span>
   );
@@ -220,7 +290,7 @@ function Facts({ col, side }: { col: ColumnDiff; side: "here" | "there" }) {
 
 const Mark = ({ children }: { children: ReactNode }) => <mark className="rounded-sm bg-warn-tint px-0.5 text-fg">{children}</mark>;
 
-function TableGroup({ table, here, there }: { table: TableDiff; here: string; there: string }) {
+function TableGroup({ table, w, snapshot }: { table: TableDiff; w: Words; snapshot: boolean }) {
   const columns = table.columns ?? [];
   const keys = table.keys ?? [];
   const what = [columns.length && `${columns.length} ${columns.length === 1 ? "column" : "columns"}`, keys.length && `${keys.length} ${keys.length === 1 ? "key" : "keys"}`].filter(Boolean).join(" · ");
@@ -230,7 +300,7 @@ function TableGroup({ table, here, there }: { table: TableDiff; here: string; th
         <h3 translate="no" className="font-mono text-body font-semibold">
           {table.name}
         </h3>
-        <Badge side={table.side} here={here} there={there} />
+        <Badge side={table.side} w={w} />
       </section>
     );
   }
@@ -240,33 +310,33 @@ function TableGroup({ table, here, there }: { table: TableDiff; here: string; th
         <h3 translate="no" className="font-mono text-body font-semibold">
           {table.name}
         </h3>
-        <Badge side="both" here={here} there={there} />
+        <Badge side="both" w={w} />
         <span className="text-label text-fg-subtle">{what}</span>
         <ChevronDown aria-hidden className="ml-auto size-4 text-fg-subtle transition-transform duration-150 group-open:rotate-180" />
       </summary>
       <section aria-label={table.name}>
-        {columns.length > 0 && <SidesHead label="Column" here={here} there={there} />}
+        {columns.length > 0 && <SidesHead label="Column" w={w} snapshot={snapshot} />}
         {columns.map((c) => (
           <div key={c.name} className={ROW}>
             <span translate="no" className={cx(CELL, "font-mono font-medium text-fg max-sm:pt-2")}>
               {c.name}
             </span>
-            <Value side="here" missing="not here">
+            <Value side="here" missing={w.missingHere} snapshot={snapshot}>
               {c.here && <Facts col={c} side="here" />}
             </Value>
-            <Value side="there" missing="not there">
+            <Value side="there" missing={w.missingThere} snapshot={snapshot}>
               {c.there && <Facts col={c} side="there" />}
             </Value>
           </div>
         ))}
-        {keys.length > 0 && <SidesHead label="Key" here={here} there={there} />}
+        {keys.length > 0 && <SidesHead label="Key" w={w} snapshot={snapshot} />}
         {keys.map((k) => (
           <div key={`${k.kind}${k.here ?? ""}${k.there ?? ""}`} className={ROW}>
             <span className={cx(CELL, "text-fg max-sm:pt-2")}>{k.kind}</span>
-            <Value side="here" missing="not here">
+            <Value side="here" missing={w.missingHere} snapshot={snapshot}>
               {k.here && (k.side === "both" ? <Mark>{k.here}</Mark> : k.here)}
             </Value>
-            <Value side="there" missing="not there">
+            <Value side="there" missing={w.missingThere} snapshot={snapshot}>
               {k.there && (k.side === "both" ? <Mark>{k.there}</Mark> : k.there)}
             </Value>
           </div>
@@ -276,7 +346,7 @@ function TableGroup({ table, here, there }: { table: TableDiff; here: string; th
   );
 }
 
-function Named({ title, items, here, there, code }: { title: string; items: NamedDiff[]; here: string; there: string; code?: boolean }) {
+function Named({ title, items, w, snapshot, code }: { title: string; items: NamedDiff[]; w: Words; snapshot: boolean; code?: boolean }) {
   if (items.length === 0) return null;
   return (
     <>
@@ -289,14 +359,14 @@ function Named({ title, items, here, there, code }: { title: string; items: Name
             <h3 translate="no" className="font-mono text-body font-semibold">
               {n.name}
             </h3>
-            <Badge side={n.side} here={here} there={there} />
+            <Badge side={n.side} w={w} />
           </div>
           {n.side === "both" && (
             <div className="grid grid-cols-2 border-t border-line text-label max-sm:grid-cols-1">
               {(["here", "there"] as const).map((side) => (
                 <div key={side} className="min-w-0 border-line px-3.5 py-2 not-last:border-r max-sm:not-last:border-r-0 max-sm:not-last:border-b">
                   <span translate="no" className="mb-1 flex items-center gap-1.5 font-medium text-fg-muted">
-                    {side === "here" ? <HereDot /> : <ThereDot />} {side === "here" ? here : there}
+                    {side === "here" ? <HereDot /> : <ThereMark snapshot={snapshot} />} {side === "here" ? w.here : w.there}
                   </span>
                   {code ? (
                     <pre className="font-mono text-label whitespace-pre-wrap text-fg [overflow-wrap:anywhere]">{n[side]}</pre>

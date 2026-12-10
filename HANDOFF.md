@@ -1952,4 +1952,13 @@ TakeSnapshot (open project only: its URI must be the connection's; records the s
 DeleteSnapshot, CompareSnapshot/MatchSnapshot (compare/match split from CompareWith/MatchWith;
 refused when the open schema isn't the one it was taken of). DeleteProject removes its folder.
 API: GET/POST /projects/{id}/snapshots, DELETE .../{snapID}, GET .../{snapID}/compare,
-GET+POST .../{snapID}/match. NEXT step 2: UI per the comp.
+GET+POST .../{snapID}/match.
+Step 2 UI: Compare header "compared with" select grouped (Snapshots of <here>, clock icon,
+Intl date; Other projects); Take snapshot button + popover (name prefilled with the date) and
+Ctrl+K "Take snapshot" (switches to Compare; workspace owns the open state, header anchor by
+ref); nothing chosen = intro + snapshot table with Compare/Delete (asked in the row, Keep
+returns focus); no projects and no snapshots = "Nothing to compare with yet". Snapshot chosen:
+"now"/"added since"/"gone since"/"not there yet", "SQL to go back", "Go back on <here>",
+Delete snapshot in the header (asked in place). Address: ?snapshot=<id>. Shared: Select items
+take group/icon/note; Button variant ghost-danger. README Compare row updated.
+NEXT: merge when the user asks (make full-check first).

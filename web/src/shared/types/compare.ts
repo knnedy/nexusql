@@ -64,3 +64,16 @@ export interface Matching {
   /** Tables, and table.column, it removes with their data. */
   deletes: string[];
 }
+
+/** A project's schema saved at one moment: no rows. */
+export interface Snapshot {
+  id: string;
+  projectId: string;
+  name: string;
+  /** The schema (MySQL: database) it was taken of. */
+  schema: string;
+  provider: DatabaseProvider;
+  tables: number;
+  views: number;
+  takenAt: string;
+}

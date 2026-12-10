@@ -4,7 +4,7 @@ import type { ButtonHTMLAttributes, ComponentProps, ReactNode } from "react";
 import { cx } from "@/shared/lib/cx";
 import { Tooltip } from "./tooltip";
 
-export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
+export type ButtonVariant = "primary" | "secondary" | "ghost" | "ghost-danger" | "danger";
 export type ButtonSize = "sm" | "md";
 
 const BASE =
@@ -17,6 +17,7 @@ const VARIANTS: Record<ButtonVariant, string> = {
   primary: "bg-accent-fill text-on-accent hover:bg-accent-fill/90",
   secondary: "border border-line-strong bg-panel text-fg hover:border-fg-subtle",
   ghost: "text-fg-muted hover:bg-hover hover:text-fg",
+  "ghost-danger": "text-danger hover:bg-danger-tint",
   danger: "border border-danger/40 bg-danger-tint text-danger hover:border-danger",
 };
 

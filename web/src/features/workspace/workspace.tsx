@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileCode2, GitCompareArrows, ListTree, Network, PanelLeft, PanelRight, Sprout, Table2 } from "lucide-react";
 import { CanvasStudio } from "@/features/canvas";
 import { SqlDock, useSavedQueries } from "@/features/console";
-import { CompareView } from "@/features/compare";
+import { CompareView, type TakeAnchor } from "@/features/compare";
 import { ExportView, parseInclude } from "@/features/export";
 import { EditTableDialog, NewTableDialog } from "@/features/schema-edit";
 import { SeedDialog } from "@/features/seed";
@@ -74,6 +74,7 @@ function WorkspaceInner() {
   const toggleTables = useCallback(() => (narrow ? setDrawerOpen((o) => !o) : setCollapsed((c) => !c)), [narrow, setDrawerOpen]);
   const [dockOpen, setDockOpen] = useState(false);
   const [seedOpen, setSeedOpen] = useState(false);
+  const [taking, setTaking] = useState<TakeAnchor | null>(null);
   const [newTableOpen, setNewTableOpen] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const { readOnly } = useReadOnly();
@@ -146,6 +147,7 @@ function WorkspaceInner() {
       { id: "action:sql", kind: "action", label: "Toggle SQL console", detail: "Ctrl J", keywords: "query run" },
       { id: "action:sidebar", kind: "action", label: "Toggle tables sidebar", detail: "Ctrl B", keywords: "hide show" },
       { id: "action:seed", kind: "action", label: "Seed data", keywords: "generate fake rows" },
+      { id: "action:snapshot", kind: "action", label: "Take snapshot", keywords: "save schema compare version backup" },
       ...(readOnly ? [] : [{ id: "action:new-table", kind: "action", label: "New table", keywords: "create table schema" } satisfies SearchItem]),
       { id: "action:theme", kind: "action", label: "Switch theme", keywords: "dark light mode" },
       { id: "action:projects", kind: "action", label: "All projects", keywords: "switch project connection" },
@@ -170,6 +172,10 @@ function WorkspaceInner() {
     else if (rest === "sql") setDockOpen((o) => !o);
     else if (rest === "sidebar") toggleTables();
     else if (rest === "seed") setSeedOpen(true);
+    else if (rest === "snapshot") {
+      go({ view: "compare" });
+      setTaking("header");
+    }
     else if (rest === "new-table") setNewTableOpen(true);
     else if (rest === "theme") setTheme(resolvedTheme === "dark" ? "light" : "dark");
     else if (rest === "projects") router.push("/projects");
@@ -290,9 +296,12 @@ function WorkspaceInner() {
               )}
               {view === "compare" && (
                 <CompareView
-                  withId={params.get("with")}
+                  with={params.get("with")}
                   withSchema={params.get("withSchema")}
-                  onChange={(id, s) => go({ with: id, withSchema: s })}
+                  snapshot={params.get("snapshot")}
+                  onChange={(c) => go({ with: c.with, withSchema: c.withSchema, snapshot: c.snapshot })}
+                  taking={taking}
+                  onTaking={setTaking}
                   sql={params.get("match") === "sql"}
                   onSql={(on) => go({ match: on ? "sql" : null })}
                   onRan={() => void schemaChanged()}
