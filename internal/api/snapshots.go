@@ -73,3 +73,13 @@ func (h *handler) handleMatchSnapshot(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, status, res)
 }
+
+// handleMigrationSnapshot writes the SQL that goes back to a snapshot and the SQL that undoes it.
+func (h *handler) handleMigrationSnapshot(w http.ResponseWriter, r *http.Request) {
+	res, err := h.studio.MigrationSnapshot(r.Context(), chi.URLParam(r, "id"), chi.URLParam(r, "snapID"))
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}

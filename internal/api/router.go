@@ -94,6 +94,7 @@ func Router(svc *studio.Service, cfg Config) *chi.Mux {
 	r.Delete("/projects/{id}", h.handleDeleteProject)
 	r.Patch("/projects/{id}/opened", h.handleTouchProject)
 	r.Get("/projects/{id}/compare", h.handleCompare)
+	r.Get("/projects/{id}/migration", h.handleMigration)
 	r.Get("/projects/{id}/match", h.handleMatch)
 	r.Post("/projects/{id}/match", h.handleMatch)
 	r.Get("/projects/{id}/queries", h.handleListQueries)
@@ -105,6 +106,7 @@ func Router(svc *studio.Service, cfg Config) *chi.Mux {
 	r.Delete("/projects/{id}/snapshots/{snapID}", h.handleDeleteSnapshot)
 	r.Get("/projects/{id}/snapshots/{snapID}/compare", h.handleCompareSnapshot)
 	r.Get("/projects/{id}/snapshots/{snapID}/match", h.handleMatchSnapshot)
+	r.Get("/projects/{id}/snapshots/{snapID}/migration", h.handleMigrationSnapshot)
 	r.Post("/projects/{id}/snapshots/{snapID}/match", h.handleMatchSnapshot)
 
 	return r

@@ -47,3 +47,13 @@ func (h *handler) handleMatch(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, status, res)
 }
+
+// handleMigration writes the SQL to match another project's schema and the SQL that undoes it.
+func (h *handler) handleMigration(w http.ResponseWriter, r *http.Request) {
+	res, err := h.studio.MigrationWith(r.Context(), chi.URLParam(r, "id"), r.URL.Query().Get("schema"))
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}

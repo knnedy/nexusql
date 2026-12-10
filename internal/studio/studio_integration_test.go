@@ -255,3 +255,68 @@ func TestSnapshotOfOneSchemaPostgres(t *testing.T) {
 		t.Fatalf("compare on public = %+v, %v", got.Diff, err)
 	}
 }
+
+func TestMigrationRoundTripPostgres(t *testing.T) {
+	s := newService(t)
+	ctx := context.Background()
+	p, err := s.Connect(ctx, dbtest.PostgresDB(t), "here")
+	if err != nil {
+		t.Fatal(err)
+	}
+	run(t, s, `CREATE TYPE mood AS ENUM ('sad', 'ok', 'happy')`,
+		`CREATE TABLE books (id integer PRIMARY KEY, title text NOT NULL, price numeric, mood mood, pages integer GENERATED ALWAYS AS (1) STORED)`,
+		`CREATE TABLE loans (id integer PRIMARY KEY, book_id integer REFERENCES books (id))`)
+	before, err := s.TakeSnapshot(ctx, p.ProjectID, "before")
+	if err != nil {
+		t.Fatal(err)
+	}
+	run(t, s, `ALTER TABLE loans DROP CONSTRAINT loans_book_id_fkey`, `ALTER TABLE books DROP COLUMN mood`, `DROP TYPE mood`,
+		`CREATE TYPE mood AS ENUM ('ok', 'great')`, `ALTER TABLE books ADD COLUMN mood mood`,
+		`ALTER TABLE books ALTER COLUMN title TYPE varchar(200)`, `ALTER TABLE books DROP COLUMN pages`,
+		`ALTER TABLE books ADD COLUMN pages integer GENERATED ALWAYS AS (2) STORED`, `CREATE TABLE reviews (id integer PRIMARY KEY)`)
+	after, err := s.TakeSnapshot(ctx, p.ProjectID, "after")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mig, err := s.MigrationSnapshot(ctx, p.ProjectID, before.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run(t, s, mig.Up.SQL)
+	if got, err := s.CompareSnapshot(ctx, p.ProjectID, before.ID); err != nil || len(got.Diff.Tables)+len(got.Diff.Enums) > 0 {
+		t.Fatalf("after up: %+v, %v\n%s", got.Diff, err, mig.Up.SQL)
+	}
+	run(t, s, mig.Down.SQL)
+	if got, err := s.CompareSnapshot(ctx, p.ProjectID, after.ID); err != nil || len(got.Diff.Tables)+len(got.Diff.Enums) > 0 {
+		t.Fatalf("after down: %+v, %v\n%s", got.Diff, err, mig.Down.SQL)
+	}
+}
+
+func TestMatchPartlyRunMySQL(t *testing.T) {
+	s := newService(t)
+	ctx := context.Background()
+	// an empty MySQL database opens on another one that has tables: pin each to its own
+	open := func(uri, name string) string {
+		p, err := s.Connect(ctx, uri, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := s.SetSchema(ctx, uri[strings.LastIndex(uri, "/")+1:]); err != nil {
+			t.Fatal(err)
+		}
+		return p.ProjectID
+	}
+	otherURI, hereURI := dbtest.MySQLDB(t), dbtest.MySQLDB(t)
+	other := struct{ ProjectID string }{open(otherURI, "other")}
+	run(t, s, `CREATE TABLE books (id int PRIMARY KEY, title int)`, `CREATE TABLE authors (id int PRIMARY KEY)`)
+	open(hereURI, "here")
+	run(t, s, `CREATE TABLE books (id int PRIMARY KEY, title varchar(20))`, `INSERT INTO books VALUES (1, 'not a number')`)
+	m, err := s.MatchWith(ctx, other.ProjectID, "", false, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// MySQL commits each statement: authors is made, then title can't turn int
+	if _, err := s.MatchWith(ctx, other.ProjectID, "", true, m.SQL); err == nil || !strings.Contains(err.Error(), "1 of 2 changes ran, then:") {
+		t.Fatalf("partly run = %v\n%s", err, m.SQL)
+	}
+}

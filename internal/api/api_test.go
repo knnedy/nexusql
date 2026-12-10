@@ -765,6 +765,15 @@ func TestCompare(t *testing.T) {
 		t.Errorf("unknown project: %d %s", w.Code, w.Body)
 	}
 
+	w = call(h, "GET", "/projects/"+other+"/migration", "")
+	var mig struct{ Up, Down struct{ SQL string } }
+	if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &mig) != nil || mig.Up.SQL == "" || mig.Down.SQL == "" || mig.Up.SQL == mig.Down.SQL {
+		t.Fatalf("migration: %d %s", w.Code, w.Body)
+	}
+	if w := call(h, "GET", "/projects/ghost/migration", ""); w.Code != http.StatusNotFound {
+		t.Errorf("migration of an unknown project: %d %s", w.Code, w.Body)
+	}
+
 	w = call(h, "GET", "/projects/"+other+"/match", "")
 	var m struct {
 		SQL              string
@@ -815,6 +824,10 @@ func TestSnapshots(t *testing.T) {
 	one := base + "/" + snap.ID
 	if w := call(h, "GET", one+"/compare", ""); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"name":"reviews"`) || !strings.Contains(w.Body.String(), `"schemas":[]`) {
 		t.Fatalf("compare: %d %s", w.Code, w.Body)
+	}
+	w = call(h, "GET", one+"/migration", "")
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"up":{"sql":"DROP TABLE \"reviews\";"`) || !strings.Contains(w.Body.String(), `"down":{"sql":"CREATE TABLE \"reviews\"`) {
+		t.Fatalf("migration: %d %s", w.Code, w.Body)
 	}
 	w = call(h, "GET", one+"/match", "")
 	var m struct{ SQL string }

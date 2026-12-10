@@ -8,6 +8,7 @@ import (
 
 	"github.com/knnedy/nexusql/internal/db"
 	"github.com/knnedy/nexusql/internal/migrate"
+	"github.com/knnedy/nexusql/internal/sqlscan"
 )
 
 // Comparison is the open schema against one of another project's.
@@ -98,31 +99,78 @@ func (s *Service) MatchWith(ctx context.Context, id, schema string, run bool, ex
 	return s.match(ctx, th, run, expect)
 }
 
-func (s *Service) match(ctx context.Context, th thereSide, run bool, expect string) (Matching, error) {
+// Migration is the SQL to match as a migration: Up as MatchWith writes it, Down the same
+// written the other way, so that running Up then Down leaves the schema as it was.
+type Migration struct {
+	Up   Matching `json:"up"`
+	Down Matching `json:"down"`
+}
+
+// MigrationWith writes the SQL to match project id's schema, and the SQL that undoes it.
+func (s *Service) MigrationWith(ctx context.Context, id, schema string) (Migration, error) {
+	th, err := s.readThere(ctx, id, schema)
+	if err != nil {
+		return Migration{}, err
+	}
+	return s.migration(ctx, th)
+}
+
+func (s *Service) migration(ctx context.Context, th thereSide) (Migration, error) {
+	conn, here, err := s.matchable(ctx, th)
+	if err != nil {
+		return Migration{}, err
+	}
+	up, _, err := script(conn, here, th.schema)
+	if err != nil {
+		return Migration{}, err
+	}
+	down, _, err := script(conn, th.schema, here)
+	return Migration{Up: up, Down: down}, err
+}
+
+// matchable is the open connection and schema, when th is of the same kind of database.
+func (s *Service) matchable(ctx context.Context, th thereSide) (*db.Connection, *db.Schema, error) {
 	conn, err := s.conn()
 	if err != nil {
-		return Matching{}, err
+		return nil, nil, err
 	}
 	here, err := s.Schema(ctx, "")
 	if err != nil {
-		return Matching{}, err
+		return nil, nil, err
 	}
 	if th.project.Provider != conn.Kind {
-		return Matching{}, invalid(fmt.Errorf("%s is a %s database and this one %s: SQL to match needs both the same kind", th.project.Name, th.project.Provider, conn.Kind))
+		return nil, nil, invalid(fmt.Errorf("%s is a %s database and this one %s: SQL to match needs both the same kind", th.project.Name, th.project.Provider, conn.Kind))
 	}
+	return conn, here, nil
+}
+
+// script is the SQL that turns from into to on conn's kind of database; atomic when it runs
+// in one transaction.
+func script(conn *db.Connection, from, to *db.Schema) (m Matching, atomic bool, err error) {
 	exp, err := db.ExporterFor(conn.Kind)
 	if err != nil {
-		return Matching{}, invalid(err)
+		return Matching{}, false, invalid(err)
 	}
 	d := conn.Impl.Editing()
-	sc := migrate.Match(here, th.schema, conn.Impl, d, exp)
+	sc := migrate.Match(from, to, conn.Impl, d, exp)
 	stmts := sc.Statements
-	atomic := d.TransactionalDDL && len(stmts) > 1
+	atomic = d.TransactionalDDL && len(stmts) > 1
 	if atomic {
 		stmts = slices.Concat([]string{"BEGIN;"}, stmts, []string{"COMMIT;"})
 	}
 	stmts = slices.Concat(sc.Before, stmts, sc.After) // outside the transaction: they set up the session
-	m := Matching{SQL: strings.Join(stmts, "\n"), Statements: len(sc.Statements), Skipped: sc.Skipped, Deletes: sc.Deletes}
+	return Matching{SQL: strings.Join(stmts, "\n"), Statements: len(sc.Statements), Skipped: sc.Skipped, Deletes: sc.Deletes}, atomic, nil
+}
+
+func (s *Service) match(ctx context.Context, th thereSide, run bool, expect string) (Matching, error) {
+	conn, here, err := s.matchable(ctx, th)
+	if err != nil {
+		return Matching{}, err
+	}
+	m, atomic, err := script(conn, here, th.schema)
+	if err != nil {
+		return Matching{}, err
+	}
 	switch {
 	case !run:
 		return m, nil
@@ -131,5 +179,5 @@ func (s *Service) match(ctx context.Context, th thereSide, run bool, expect stri
 	case m.SQL != expect:
 		return Matching{}, classed{ErrConflict, fmt.Errorf("a schema changed since this SQL was written; review it again")}
 	}
-	return m, s.runChanges(ctx, conn, m.SQL, true, len(stmts), atomic)
+	return m, s.runChanges(ctx, conn, m.SQL, true, len(sqlscan.Split(m.SQL, conn.Impl.Syntax())), atomic)
 }

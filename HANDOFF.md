@@ -1962,3 +1962,16 @@ returns focus); no projects and no snapshots = "Nothing to compare with yet". Sn
 Delete snapshot in the header (asked in place). Address: ?snapshot=<id>. Shared: Select items
 take group/icon/note; Button variant ghost-danger. README Compare row updated.
 NEXT: merge when the user asks (make full-check first).
+MERGED feat/schema-snapshots into main 2026-12-11 (ff to 741dccc, full-check green); pushed, CI green incl. MariaDB, macOS, Windows.
+
+### MIGRATION FILES (feat/migration-files, 2026-12-11; user approved comp
+.impeccable/mocks/migration-files.html: Download migration beside Copy, popover with tool
+goose/dbmate/golang-migrate/Plain SQL, name, file names, down count)
+Step 1 backend: studio.Migration{Up, Down Matching}; MigrationWith/MigrationSnapshot; Down is
+migrate.Match with the sides swapped (Schema carries no schema name, so swapping is safe);
+match() split into matchable() + script(). Round trips tested: SQLite (studio) and Postgres
+(enum remade, computed column, reference). runChanges' statement count now from sqlscan.Split;
+the partial-run message ("1 of 2 changes ran") gained its first test (MySQL; an empty MySQL
+database opens on another with tables, so the test pins each with SetSchema).
+API: GET /projects/{id}/migration?schema=, GET /projects/{id}/snapshots/{snapID}/migration.
+NEXT step 2: UI per the comp (files built in the browser).

@@ -54,6 +54,15 @@ func (s *Service) CompareSnapshot(ctx context.Context, projectID, id string) (Co
 	return s.compare(ctx, th)
 }
 
+// MigrationSnapshot writes the SQL that goes back to snapshot id, and the SQL that undoes it.
+func (s *Service) MigrationSnapshot(ctx context.Context, projectID, id string) (Migration, error) {
+	th, err := s.readSnapshot(ctx, projectID, id)
+	if err != nil {
+		return Migration{}, err
+	}
+	return s.migration(ctx, th)
+}
+
 // MatchSnapshot writes, or runs as MatchWith does, the SQL that puts the open schema back as
 // snapshot id has it.
 func (s *Service) MatchSnapshot(ctx context.Context, projectID, id string, run bool, expect string) (Matching, error) {
