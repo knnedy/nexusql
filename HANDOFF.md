@@ -2025,3 +2025,11 @@ re-explain, SQLite steps only, Raw. Plan: (1) plans from each database, (2) stud
 (3) dock UI.
 fix(console): sqlscan now reads MariaDB's ANALYZE SELECT/INSERT/... as returning rows (the
 console showed nothing for it); ANALYZE TABLE and Postgres ANALYZE unchanged.
+Step 1 DONE: db.Plan/PlanStep (op, table/alias, index, filter, detail, fullScan, rows, cost,
+actual, loops, time = every run) and Provider.Explain(ctx, stmt, {Measure, Schema}), built on each
+ExecuteScript, always read-only (measuring a write is refused by the database). Postgres EXPLAIN
+(FORMAT JSON[, ANALYZE]) (raw: text form, or the JSON when measured: it ran once); MySQL FORMAT=TREE
+/ EXPLAIN ANALYZE (a Filter's condition goes to the table scan under it; prints aliases only);
+MariaDB tabular EXPLAIN / ANALYZE (no costs, r_rows); SQLite EXPLAIN QUERY PLAN (steps only,
+ErrCannotMeasure, raw drawn like the sqlite3 shell). Conformance Plans + parser unit tests from
+recorded output; MariaDB 11.4 run locally once (new MariaDB-only parser). Mutants all killed.

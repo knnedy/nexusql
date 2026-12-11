@@ -93,6 +93,7 @@ func TestConformance(t *testing.T) {
 				`INSERT INTO moods (mood) VALUES ('happy'), ('sad'), ('happy')`,
 			},
 		},
+		Plans: dbtest.Plans{Costs: !dbtest.MariaDB(), Measure: true},
 		Values: dbtest.Values{
 			Console: maria(map[string]string{"js": `"{\"a\": 1}"`}), // MariaDB JSON is text to the driver
 			Setup: []string{

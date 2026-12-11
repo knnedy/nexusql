@@ -172,6 +172,8 @@ type Provider interface {
 	ExecuteScript(ctx context.Context, stmts []sqlscan.Statement, opts ScriptOptions) (QueryResult, error)
 
 	BeginSeedTx(ctx context.Context) (SeedTx, error)
+	// Explain asks how the database runs st; measuring runs it read-only.
+	Explain(ctx context.Context, st sqlscan.Statement, opts ExplainOptions) (Plan, error)
 
 	// Editing is how the dialect writes the schema editor's CREATE TABLE and ADD COLUMN.
 	Editing() EditDialect
