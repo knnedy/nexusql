@@ -43,10 +43,11 @@ const SNAPSHOTS = [snapshot("s2", "before reviews", "2026-12-09T14:02:00"), snap
 function Harness({ start }: { start: Partial<CompareChoice> }) {
   const [choice, setChoice] = useState<CompareChoice>({ with: null, withSchema: null, snapshot: null, ...start });
   const [sql, setSql] = useState(false);
+  const [rows, setRows] = useState(false);
   const [taking, setTaking] = useState<TakeAnchor | null>(null);
   return (
     <>
-      <CompareView {...choice} onChange={setChoice} sql={sql} onSql={setSql} onRan={() => {}} taking={taking} onTaking={setTaking} />
+      <CompareView {...choice} onChange={setChoice} rows={rows} onRows={setRows} sql={sql} onSql={setSql} onRan={() => {}} taking={taking} onTaking={setTaking} />
       <output aria-label="Address">{JSON.stringify(choice)}</output>
     </>
   );

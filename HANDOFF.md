@@ -2077,3 +2077,11 @@ more than one statement, runs only the SQL shown (409 otherwise), read-only refu
 GET /api/projects/{id}/compare/rows, GET|POST /api/projects/{id}/match/rows (write deadline
 lifted; lists never null). Integration: typed rows on PG + MySQL rewritten by the SQL compare
 equal; PG identity insert keeps ids and moves the counter. Mutants all killed.
+Step 3 DONE: Compare shows Schema | Rows beside the picker (projects only; snapshots hold no
+rows), kept in the address as by=rows. web/src/features/compare/_components/rows-view.tsx:
+summary line, one card per table that differs (rows changed alike fold into one line with
+their keys; one-sided rows show the row; NULL and empty text read as words), left-out tables
+named with the reason, 50 lines then Show more. SQL to match rows: deletes need the tick, runs
+only what was shown (409 -> fresh SQL + untick), then rows() is invalidated so it compares
+again ("Same rows"). Here/there dots + Mark moved to marks.tsx. Query keys under rows() with
+null so data edits compare again. e2e compare.spec.ts covers it. Guidelines review done.

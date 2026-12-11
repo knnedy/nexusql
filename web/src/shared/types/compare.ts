@@ -83,3 +83,47 @@ export interface Migration {
   up: Matching;
   down: Matching;
 }
+
+/** How many rows differ in a table: changed, or on one side only. */
+export interface RowCounts {
+  changed: number;
+  onlyHere: number;
+  onlyThere: number;
+}
+
+/** One table's rows on both sides, paired by key; rows are in columns' order. */
+export interface RowTable {
+  name: string;
+  key: string[];
+  columns: string[];
+  /** Columns on one side only, or computed: not compared. */
+  notCompared: string[];
+  hereRows: number;
+  thereRows: number;
+  /** Why the table was not compared; absent when it was. */
+  leftOut?: string;
+  counts: RowCounts;
+  /** More differences than Compare lists: counted, not listed. */
+  tooMany?: boolean;
+  changed: { here: unknown[]; there: unknown[]; differs: string[] }[];
+  onlyHere: unknown[][];
+  onlyThere: unknown[][];
+}
+
+/** The open project's rows against another saved project's, table by table. */
+export interface RowComparison {
+  there: { id: string; name: string; provider: DatabaseProvider };
+  schema: string;
+  tables: RowTable[];
+}
+
+/** The SQL that gives the open project the other's rows. */
+export interface RowMatching {
+  sql: string;
+  /** In sql, BEGIN and COMMIT aside. */
+  statements: number;
+  /** Rows it deletes per table, with the first few keys. */
+  deletes: { table: string; rows: number; keys: string[] }[];
+  /** Tables it leaves alone, and why. */
+  skipped: string[];
+}

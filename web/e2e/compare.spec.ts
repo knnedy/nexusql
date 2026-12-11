@@ -81,3 +81,31 @@ test("takes a snapshot, compares with it after a change, and goes back to it", a
   await expect(page).not.toHaveURL(/snapshot=/);
   await expect(page.getByRole("region", { name: /Snapshots of/ })).toBeHidden();
 });
+
+test("compares rows with another saved project and gives this one its rows", async ({ page }) => {
+  const file = join(mkdtempSync(join(tmpdir(), "nexusql-db-")), "prod.db");
+  const res = await page.request.post("/api/connect", { data: { uri: `sqlite://${file}`, provider: "sqlite", name: "prod", create: true } });
+  expect(res.ok(), await res.text()).toBeTruthy();
+  for (const sql of ["CREATE TABLE pets (id INTEGER PRIMARY KEY, name TEXT, kind TEXT)", "INSERT INTO pets VALUES (1, 'Rex', 'dog'), (2, 'Tom', 'cat'), (3, 'Kit', 'cat')"]) {
+    expect((await page.request.post("/api/query", { data: { sql, confirmed: true } })).ok()).toBeTruthy();
+  }
+  await connectSqlite(page, "CREATE TABLE pets (id INTEGER PRIMARY KEY, name TEXT, kind TEXT); INSERT INTO pets VALUES (1, 'Rex', 'wolf'), (2, 'Tom', 'cat'), (4, 'Ivy', 'fish');");
+
+  await page.getByRole("tab", { name: "Compare" }).click();
+  await page.getByRole("combobox", { name: "Snapshot or project to compare with" }).click();
+  await page.getByRole("option", { name: /^prod/ }).click();
+  await page.getByRole("group", { name: "Compare by" }).getByRole("button", { name: "Rows" }).click();
+  await expect(page.getByText("1 row changed")).toBeVisible();
+  const pets = page.getByRole("region", { name: "pets" });
+  await expect(pets.locator("mark", { hasText: "wolf" })).toBeVisible();
+  await expect(pets.getByText("not in prod")).toBeVisible();
+  await expect(page).toHaveURL(/by=rows/);
+
+  await page.getByRole("button", { name: "SQL to match rows" }).click();
+  await expect(page.getByText("Deletes 1 row")).toBeVisible();
+  const run = page.getByRole("button", { name: /^Run on / });
+  await expect(run).toBeDisabled();
+  await page.getByRole("checkbox", { name: "Delete them when this runs" }).check();
+  await run.click();
+  await expect(page.getByRole("heading", { name: "Same rows" })).toBeVisible();
+});

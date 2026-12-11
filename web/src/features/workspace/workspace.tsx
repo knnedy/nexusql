@@ -302,6 +302,8 @@ function WorkspaceInner() {
                   onChange={(c) => go({ with: c.with, withSchema: c.withSchema, snapshot: c.snapshot })}
                   taking={taking}
                   onTaking={setTaking}
+                  rows={params.get("by") === "rows"}
+                  onRows={(on) => go({ by: on ? "rows" : null })}
                   sql={params.get("match") === "sql"}
                   onSql={(on) => go({ match: on ? "sql" : null })}
                   onRan={() => void schemaChanged()}

@@ -15,7 +15,9 @@ import { Button, buttonClass } from "@/shared/ui/button";
 import { Segmented } from "@/shared/ui/segmented";
 import { Select } from "@/shared/ui/select";
 import { compareTarget, factParts, summary, takenAt, targetKey, words, type Target, type Words } from "../lib/compare";
+import { HereDot, Mark, ThereDot } from "./marks";
 import { MatchPanel } from "./match-panel";
+import { compareRowsQueryOptions, RowsView } from "./rows-view";
 import { Middle } from "./middle";
 import { ConfirmDelete, refocus, SnapshotIcon, SnapshotList, snapshotsQueryOptions, TakeSnapshot, TakeSnapshotButton, useDeleteSnapshot } from "./snapshots";
 
@@ -32,6 +34,9 @@ export interface CompareChoice {
 
 interface CompareViewProps extends CompareChoice {
   onChange: (choice: CompareChoice) => void;
+  /** Whether the rows are compared rather than the schema; only with another project. */
+  rows: boolean;
+  onRows: (rows: boolean) => void;
   /** Whether the SQL to match shows, rather than the differences. */
   sql: boolean;
   onSql: (sql: boolean) => void;
@@ -47,7 +52,7 @@ export type TakeAnchor = "header" | HTMLElement;
 const NONE: CompareChoice = { with: null, withSchema: null, snapshot: null };
 
 /** The open schema against another saved project's or a snapshot of it: what differs, and the SQL. */
-export function CompareView({ with: withId, withSchema, snapshot: snapshotId, onChange, sql, onSql, onRan, taking, onTaking }: CompareViewProps) {
+export function CompareView({ with: withId, withSchema, snapshot: snapshotId, onChange, rows, onRows, sql, onSql, onRan, taking, onTaking }: CompareViewProps) {
   // sessionStorage is the browser's: read after hydration, so the first render is the server's.
   const mounted = useMounted();
   const here = (mounted && studioSession.projectName()) || "this project";
@@ -60,6 +65,10 @@ export function CompareView({ with: withId, withSchema, snapshot: snapshotId, on
   const hereProvider = projects?.find((p) => p.id === hereId)?.provider;
   const target: Target | null = snap && hereId ? { kind: "snapshot", project: hereId, id: snap.id } : project ? { kind: "project", id: project.id, schema: withSchema } : null;
   const cmp = useQuery({ ...compareQueryOptions(target ?? { kind: "project", id: "", schema: null }), enabled: !!target });
+  // A snapshot holds no rows, so only another project compares by them.
+  const byRows = rows && target?.kind === "project";
+  const rowsCmp = useQuery({ ...compareRowsQueryOptions(project?.id ?? "", withSchema), enabled: byRows });
+  const shown = byRows ? rowsCmp : cmp;
 
   const takeRef = useRef<HTMLSpanElement>(null);
   const [askingDelete, setAskingDelete] = useState(false);
@@ -107,6 +116,18 @@ export function CompareView({ with: withId, withSchema, snapshot: snapshotId, on
             className="max-w-48"
           />
         )}
+        {target?.kind === "project" && (
+          <Segmented
+            label="Compare by"
+            className="ml-1"
+            value={byRows ? "rows" : "schema"}
+            onChange={(v) => onRows(v === "rows")}
+            segments={[
+              { value: "schema", label: "Schema" },
+              { value: "rows", label: "Rows" },
+            ]}
+          />
+        )}
         <span className="ml-auto flex flex-wrap items-center gap-1">
           {askingDelete && snap ? (
             <ConfirmDelete
@@ -120,8 +141,8 @@ export function CompareView({ with: withId, withSchema, snapshot: snapshotId, on
           ) : (
             <>
               {target && (
-                <Button variant="ghost" size="sm" disabled={cmp.isFetching} onClick={() => cmp.refetch()}>
-                  <RefreshCw aria-hidden className={cx(cmp.isFetching && "motion-safe:animate-spin")} />
+                <Button variant="ghost" size="sm" disabled={shown.isFetching} onClick={() => shown.refetch()}>
+                  <RefreshCw aria-hidden className={cx(shown.isFetching && "motion-safe:animate-spin")} />
                   Compare again
                 </Button>
               )}
@@ -165,13 +186,25 @@ export function CompareView({ with: withId, withSchema, snapshot: snapshotId, on
           {hereId && snapshots.length > 0 && <SnapshotList projectId={hereId} here={here} snapshots={snapshots} onCompare={(id) => onChange({ ...NONE, snapshot: id })} />}
         </>
       )}
-      {target && cmp.isPending && (
+      {byRows && project && (
+        <RowsView
+          query={rowsCmp}
+          id={project.id}
+          schema={withSchema}
+          here={here}
+          there={thereName}
+          sql={sql}
+          onSql={onSql}
+          kindsDiffer={hereProvider && hereProvider !== project.provider ? `${thereName} is a ${label(project.provider)} database and ${here} ${label(hereProvider)}.` : null}
+        />
+      )}
+      {!byRows && target && cmp.isPending && (
         <p role="status" className="mt-6 flex items-center gap-2 text-body text-fg-muted">
           <Loader2 aria-hidden className="size-4 motion-safe:animate-spin" />
           Reading {thereName}&apos;s schema…
         </p>
       )}
-      {target && cmp.isError && (
+      {!byRows && target && cmp.isError && (
         <div className="mt-6 max-w-2xl">
           <p role="alert" className="flex items-start gap-2 rounded-control bg-danger-tint px-3 py-2 text-label text-danger">
             <AlertTriangle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
@@ -183,14 +216,14 @@ export function CompareView({ with: withId, withSchema, snapshot: snapshotId, on
         </div>
       )}
 
-      {target && result && parts.length === 0 && (
+      {!byRows && target && result && parts.length === 0 && (
         <Middle title={snap ? `No changes since ${thereName}` : "Same schema"} icon>
           <p>
             {snap ? `${here} has the tables, columns, keys, views and enums it had then.` : `${here} and ${thereName} have the same tables, columns, keys, views and enums.`} Column order, comments and the names of keys aren&apos;t compared.
           </p>
         </Middle>
       )}
-      {target && result && parts.length > 0 && (
+      {!byRows && target && result && parts.length > 0 && (
         <>
           <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-body text-fg-muted tabular-nums">
             {parts.map((p) => (
@@ -235,8 +268,6 @@ export function CompareView({ with: withId, withSchema, snapshot: snapshotId, on
 
 const label = (id: string) => PROVIDERS.find((x) => x.id === id)?.label ?? id;
 
-const HereDot = () => <span aria-hidden className="inline-block size-2 shrink-0 rounded-full bg-accent" />;
-const ThereDot = () => <span aria-hidden className="inline-block size-2 shrink-0 rounded-full border-2 border-fg-subtle" />;
 const ThereMark = ({ snapshot }: { snapshot: boolean }) => (snapshot ? <SnapshotIcon /> : <ThereDot />);
 
 const onlyIn = (side: Side, w: Words) => (side === "here" ? w.onlyHere : side === "there" ? w.onlyThere : "differs");
@@ -289,7 +320,6 @@ function Facts({ col, side }: { col: ColumnDiff; side: "here" | "there" }) {
   ));
 }
 
-const Mark = ({ children }: { children: ReactNode }) => <mark className="rounded-sm bg-warn-tint px-0.5 text-fg">{children}</mark>;
 
 function TableGroup({ table, w, snapshot }: { table: TableDiff; w: Words; snapshot: boolean }) {
   const columns = table.columns ?? [];

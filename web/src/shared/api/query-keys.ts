@@ -30,6 +30,9 @@ export const queryKeys = {
   rows: () => [...scope(), "rows"] as const,
   // Under rows, so a seed refreshes the counts; null cannot clash with a table name.
   rowCounts: () => [...scope(), "rows", null, "counts"] as const,
+  // Under rows (null keeps them apart from table names), so a data edit compares again.
+  compareRows: (project: string, schema: string | null) => [...scope(), "rows", null, "compare", project, schema] as const,
+  matchRows: (project: string, schema: string | null) => [...scope(), "rows", null, "match", project, schema] as const,
   tableRows: (table: string) => [...scope(), "rows", table] as const,
   export: (target: string | null, tables: readonly string[] = []) => [...scope(), "export", target, ...tables] as const,
   dump: (schema: boolean, tables: readonly string[] = []) => [...scope(), "dump", schema, ...tables] as const,
