@@ -77,6 +77,7 @@ func Router(svc *studio.Service, cfg Config) *chi.Mux {
 
 	// SQL console
 	r.Post("/query", h.handleQuery)
+	r.Post("/explain", h.handleExplain)
 
 	// Seed data
 	r.Post("/seed", h.handleSeed)

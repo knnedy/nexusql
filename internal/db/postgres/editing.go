@@ -12,6 +12,7 @@ var editing = db.EditDialect{
 	Add:              db.AddRules{Unique: true, SeparateForeignKey: true, ReferenceDefault: true, TimeDefault: true},
 	Change:           db.ChangeRules{Columns: true, TypeUsing: true, DropForeignKey: "CONSTRAINT", DropUniqueConstraint: "CONSTRAINT", DropCheck: "CONSTRAINT"},
 	TransactionalDDL: true,
+	Plans:            db.PlanRules{Measure: true, Statistics: "ANALYZE %s"},
 	Dump: db.DumpRules{
 		Begin: []string{"BEGIN"}, End: []string{"COMMIT"}, Overriding: "OVERRIDING SYSTEM VALUE", KeysOn: true,
 		Bytes:   `'\x%s'`,

@@ -15,7 +15,8 @@ var editing = db.EditDialect{
 	Change: db.ChangeRules{Columns: true, WholeColumn: true, DropForeignKey: "FOREIGN KEY", DropIndexOn: true, DropUniqueConstraint: "INDEX",
 		DropPrimaryKey: true, SwapPrimaryKey: true, DropCheck: "CONSTRAINT"},
 	// DDL commits on its own, so a script of changes stops part way.
-	Drop: db.DropRules{OwnReference: true, Checked: true},
+	Drop:  db.DropRules{OwnReference: true, Checked: true},
+	Plans: db.PlanRules{Measure: true, Statistics: "ANALYZE TABLE %s"},
 	// Keys and time zone go back to what they were, as mysqldump does.
 	Dump: db.DumpRules{
 		Begin: []string{"SET @nexusql_keys = @@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS = 0", "SET @nexusql_zone = @@time_zone, time_zone = '+00:00'"},

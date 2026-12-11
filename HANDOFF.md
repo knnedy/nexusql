@@ -2033,3 +2033,13 @@ ExecuteScript, always read-only (measuring a write is refused by the database). 
 MariaDB tabular EXPLAIN / ANALYZE (no costs, r_rows); SQLite EXPLAIN QUERY PLAN (steps only,
 ErrCannotMeasure, raw drawn like the sqlite3 shell). Conformance Plans + parser unit tests from
 recorded output; MariaDB 11.4 run locally once (new MariaDB-only parser). Mutants all killed.
+Step 2 DONE: internal/plans: Resolve (aliases -> tables of the schema, from FROM/JOIN/comma) and
+Advise -> one Advice {kind index|stale|small, step path, table, column, SQL for the editor, own
+share (cost, or time when measured, less inputs), tableRows, rows kept, guess/got}. Order: index
+(full scan of a table >= 10,000 rows, a filter column from the step's filter else the WHERE, no
+index/unique/PK already leading with it; name avoids clashes), then stale (measured, 10x off over
+>= 100 rows; dialect Plans.Statistics), then small (largest table < 10,000 read whole).
+EditDialect.Plans {Measure, Statistics} (json "-"). studio.Explain(ExplainQuery{SQL, Measure}):
+one statement, not an EXPLAIN/ANALYZE, reads only when measuring (clear messages); console
+schema; row counts of the tables read. POST /api/explain {sql, measure} -> plan + advice +
+canMeasure. Mutants all killed (comma joins found by a test).

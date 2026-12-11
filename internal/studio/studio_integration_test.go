@@ -352,3 +352,28 @@ func TestMySQLOpensOnItsOwnDatabase(t *testing.T) {
 	}
 	_ = shop
 }
+
+// Measuring runs the statement, so the studio takes reads only; the plan names the shown
+// schema's tables.
+func TestExplainMeasuredPostgres(t *testing.T) {
+	s := newService(t)
+	ctx := context.Background()
+	if _, err := s.Connect(ctx, dbtest.PostgresDB(t), "here"); err != nil {
+		t.Fatal(err)
+	}
+	run(t, s, `CREATE TABLE books (id integer PRIMARY KEY, title text)`, `INSERT INTO books VALUES (1, 'a'), (2, 'b')`)
+	res, err := s.Explain(ctx, studio.ExplainQuery{SQL: `SELECT title FROM books WHERE title = 'a'`, Measure: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.Measured || !res.CanMeasure || res.Steps[0].Table != "books" || res.Steps[0].Actual == nil || *res.Steps[0].Actual != 1 {
+		t.Errorf("plan %+v", res)
+	}
+	if _, err := s.Explain(ctx, studio.ExplainQuery{SQL: `UPDATE books SET title = 'x'`, Measure: true}); !errors.Is(err, studio.ErrInvalid) ||
+		!strings.Contains(err.Error(), "only statements that read") {
+		t.Errorf("measured an update: %v", err)
+	}
+	if res, err := s.Explain(ctx, studio.ExplainQuery{SQL: `UPDATE books SET title = 'x'`}); err != nil || res.Measured {
+		t.Errorf("explaining an update: %+v %v", res, err)
+	}
+}

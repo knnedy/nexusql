@@ -50,6 +50,14 @@ type EditDialect struct {
 	// table; nil where none is needed.
 	Rebuild *RebuildRules `json:"rebuild,omitempty"`
 	Dump    DumpRules     `json:"-"`
+	Plans   PlanRules     `json:"-"`
+}
+
+// PlanRules are what Explain can do here.
+type PlanRules struct {
+	Measure bool // run the statement for real rows and times
+	// Statistics refreshes what the planner knows of a table, %s the quoted table.
+	Statistics string
 }
 
 // DumpRules are what a file of rows needs to load on this dialect.
