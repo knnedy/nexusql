@@ -16,6 +16,12 @@ var editing = db.EditDialect{
 		DropPrimaryKey: true, SwapPrimaryKey: true, DropCheck: "CONSTRAINT"},
 	// DDL commits on its own, so a script of changes stops part way.
 	Drop: db.DropRules{OwnReference: true, Checked: true},
+	// Keys and time zone go back to what they were, as mysqldump does.
+	Dump: db.DumpRules{
+		Begin: []string{"SET @nexusql_keys = @@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS = 0", "SET @nexusql_zone = @@time_zone, time_zone = '+00:00'"},
+		End:   []string{"SET FOREIGN_KEY_CHECKS = @nexusql_keys", "SET time_zone = @nexusql_zone"},
+		Bytes: "X'%s'", Instant: "2006-01-02 15:04:05.999999",
+	},
 }
 
 func (p *provider) Editing() db.EditDialect { return editing }

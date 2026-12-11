@@ -1989,3 +1989,18 @@ database, which a MySQL URI must name; Postgres/SQLite ""); openingSchema(list, 
 opens on it, else default-with-tables, else first with tables (Postgres unchanged). Compare's
 readThere uses the same rule. Interface comments corrected. TestMatchPartlyRunMySQL's
 SetSchema workaround removed. Not merged.
+MERGED fix/mysql-opening-database into main 2026-12-11 (ff to c73416c, full-check green); pushed, CI green (MariaDB 11.4 needed one rerun: proxy.golang.org download error).
+
+DATA DUMP (feat/data-dump, 2026-12-11). Comp .impeccable/mocks/sql-data.html approved: "SQL data"
+format in Export (Data only / Schema and data, existing table scope, preview 20 rows a table,
+Download streams every row, Copy preview). Plan: (1) dump writer, (2) streaming download route,
+(3) Export UI.
+Step 1 DONE: internal/dump Write(ctx, w, provider, schema, exporter, Options{Schema, Limit, Batch}):
+tables in seed.Order, generated columns left out, multi-row INSERTs paged by key (offset when no
+key), "-- N more rows in the download" when limited, Literal(d, field, value) from FetchRows values.
+Per dialect EditDialect.Dump (DumpRules): PG BEGIN/COMMIT, OVERRIDING SYSTEM VALUE for ALWAYS
+identities, setval catch-up after a full table, KeysOn (seed.Later keys written NULL then UPDATEd);
+MySQL keys off + UTC zone, restored after (mysqldump style), X'' bytes; SQLite pragma off, BEGIN.
+db.StringLiteral shared with defaultLiteral. Conformance Dump: round trip into an empty db on all
+three (vals, identities, self-reference across batches, keyless table, PG arrays/interval,
+SQLite storage classes). Mutants: equivalent survivors only (loop guard, offset-vs-keyset).

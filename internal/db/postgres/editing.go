@@ -12,6 +12,11 @@ var editing = db.EditDialect{
 	Add:              db.AddRules{Unique: true, SeparateForeignKey: true, ReferenceDefault: true, TimeDefault: true},
 	Change:           db.ChangeRules{Columns: true, TypeUsing: true, DropForeignKey: "CONSTRAINT", DropUniqueConstraint: "CONSTRAINT", DropCheck: "CONSTRAINT"},
 	TransactionalDDL: true,
+	Dump: db.DumpRules{
+		Begin: []string{"BEGIN"}, End: []string{"COMMIT"}, Overriding: "OVERRIDING SYSTEM VALUE", KeysOn: true,
+		Bytes:   `'\x%s'`,
+		CatchUp: "SELECT setval(pg_get_serial_sequence(%[1]s, %[2]s), MAX(%[3]s)) FROM %[4]s HAVING MAX(%[3]s) IS NOT NULL",
+	},
 }
 
 func (p *provider) Editing() db.EditDialect { return editing }

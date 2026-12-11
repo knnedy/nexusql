@@ -58,3 +58,18 @@ func Order(schema *db.Schema) ([]string, error) {
 	order, _, err := plan(schema)
 	return order, err
 }
+
+// Later is, per table, the key columns Run inserts as NULL and fills in once every table is in:
+// nullable self-references and one nullable key on each cycle.
+func Later(schema *db.Schema) (map[string][]string, error) {
+	_, links, err := plan(schema)
+	out := map[string][]string{}
+	for table, ls := range links {
+		for _, l := range ls {
+			if l.deferred {
+				out[table] = append(out[table], l.SourceFields...)
+			}
+		}
+	}
+	return out, err
+}

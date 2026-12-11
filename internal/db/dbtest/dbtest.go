@@ -48,6 +48,7 @@ type Harness struct {
 	Triggers  Triggers
 	Sequences Sequences
 	Schemas   Schemas
+	Dump      Dump
 	// URI names a fresh, empty database for outside tools; Connect opens one.
 	URI     func(t *testing.T) string
 	Connect func(t *testing.T, uri string) db.Provider
@@ -93,6 +94,7 @@ func Run(t *testing.T, h Harness) {
 	t.Run("RebuildBrokenKey", func(t *testing.T) { testRebuildBrokenKey(t, h) })
 	t.Run("MatchKeys", func(t *testing.T) { testMatchKeys(t, h) })
 	t.Run("MatchComputed", func(t *testing.T) { testMatchComputed(t, h) })
+	t.Run("Dump", func(t *testing.T) { testDump(t, h) })
 }
 
 // setup opens a fresh database with the fixture schema and rows loaded.

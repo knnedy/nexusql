@@ -99,6 +99,11 @@ func TestConformance(t *testing.T) {
 				`INSERT INTO moods (mood) VALUES ('happy'), ('sad'), ('happy')`,
 			},
 		},
+		Dump: dbtest.Dump{Setup: []string{
+			`INSERT INTO identity_key (v) VALUES ('a'), ('b')`,
+			`CREATE TABLE listed (id SERIAL PRIMARY KEY, tags TEXT[], grid INT[][], took INTERVAL, at TIME)`,
+			`INSERT INTO listed (tags, grid, took, at) VALUES (ARRAY['a b', 'say "hi"', NULL, 'back\slash'], '{{1,2},{3,4}}', '1 day 02:03:04', '10:11:12')`,
+		}},
 		Values: dbtest.Values{
 			Setup: []string{
 				`CREATE TABLE vals (id INT PRIMARY KEY, big BIGINT, small INT, amount NUMERIC(30,6),

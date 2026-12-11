@@ -49,6 +49,33 @@ type EditDialect struct {
 	// Rebuild is how a change that can't be made in place goes through a new copy of the
 	// table; nil where none is needed.
 	Rebuild *RebuildRules `json:"rebuild,omitempty"`
+	Dump    DumpRules     `json:"-"`
+}
+
+// DumpRules are what a file of rows needs to load on this dialect.
+type DumpRules struct {
+	// Begin and End open and close the file: a transaction, foreign key checks off and on.
+	Begin, End []string
+	// Overriding follows the column list when a value is written into an identity that
+	// refuses explicit values (IdentityAlways); "" where there is none.
+	Overriding string
+	// CatchUp moves numbering past the values written: %[1]s and %[2]s are table and column as
+	// string literals, %[3]s and %[4]s quoted; "" where the database moves on by itself.
+	CatchUp string
+	// KeysOn: foreign keys stay checked while rows load, so a key on a cycle or pointing into
+	// its own table is written NULL and set once every row is in.
+	KeysOn bool
+	Bytes  string // a binary literal, %s the hex digits
+	// Instant is the layout a time-zone-aware value is written in, in UTC; "" keeps RFC 3339.
+	Instant string
+}
+
+// StringLiteral quotes s as a string literal of d.
+func StringLiteral(d EditDialect, s string) string {
+	if d.BackslashEscapes {
+		s = strings.ReplaceAll(s, `\`, `\\`)
+	}
+	return "'" + strings.ReplaceAll(s, "'", "''") + "'"
 }
 
 // RebuildRules are a rebuild's dialect parts: foreign keys go off around the transaction (a
@@ -312,11 +339,7 @@ func defaultLiteral(d EditDialect, c NewColumn, v string) (string, error) {
 			return "", fmt.Errorf("%s: the default is not valid JSON", c.Name)
 		}
 	}
-	s := strings.ReplaceAll(v, "'", "''")
-	if d.BackslashEscapes {
-		s = strings.ReplaceAll(strings.ReplaceAll(v, `\`, `\\`), "'", "''")
-	}
-	s = "'" + s + "'"
+	s := StringLiteral(d, v)
 	if d.ParenDefaults[kind] {
 		s = "(" + s + ")"
 	}

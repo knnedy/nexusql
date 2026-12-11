@@ -22,6 +22,8 @@ var editing = db.EditDialect{
 			"INSERT INTO rows_pointing_nowhere SELECT count(*) FROM pragma_foreign_key_check(%s);",
 		},
 	},
+	// The pragma is ignored inside a transaction, so it comes first.
+	Dump: db.DumpRules{Begin: []string{"PRAGMA foreign_keys = OFF", "BEGIN"}, End: []string{"COMMIT", "PRAGMA foreign_keys = ON"}, Bytes: "X'%s'"},
 }
 
 func (p *provider) Editing() db.EditDialect { return editing }

@@ -72,6 +72,7 @@ func TestConformance(t *testing.T) {
 				`INSERT INTO moods (mood) VALUES ('happy'), ('sad'), ('happy')`,
 			},
 		},
+		Dump: dbtest.Dump{Stored: []string{"ts || ''", "d || ''", "typeof(big)", "typeof(amount)", "typeof(fl)", "typeof(bin)", "typeof(flag)", "typeof(js)", "js"}},
 		Values: dbtest.Values{
 			Setup: []string{
 				`CREATE TABLE vals (id INTEGER PRIMARY KEY, big INTEGER, small INTEGER, amount NUMERIC,
