@@ -2,7 +2,7 @@ import type { ExportFormat } from "@/shared/types/health";
 
 const GROUPS: { label: string; ids: string[] }[] = [
   { label: "Diagrams", ids: ["png", "dbml", "mermaid"] },
-  { label: "SQL", ids: ["sql"] },
+  { label: "SQL", ids: ["sql", "data"] },
   { label: "ORMs and types", ids: ["prisma", "drizzle", "kysely", "sqlalchemy", "gorm", "typeorm", "sequelize"] },
 ];
 

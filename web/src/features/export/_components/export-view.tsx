@@ -8,7 +8,9 @@ import { AlertTriangle, Check, Copy, Download, Loader2, WrapText } from "lucide-
 import { useDiagramImage, type ImageOptions } from "@/features/canvas";
 import { imageName } from "@/shared/lib/image-name";
 import type { ExportFormat } from "@/shared/types/health";
-import { exportFormatsQueryOptions, exportQueryOptions } from "@/shared/hooks/use-export";
+import { DUMP_PREVIEW_ROWS, dumpPreviewQueryOptions, exportFormatsQueryOptions, exportQueryOptions } from "@/shared/hooks/use-export";
+import { rowCountsQueryOptions } from "@/shared/hooks/use-row-counts";
+import { api } from "@/shared/api/client";
 import { studioSession } from "@/shared/lib/session-storage";
 import { cx } from "@/shared/lib/cx";
 import { Button } from "@/shared/ui/button";
@@ -77,11 +79,16 @@ function save(url: string, filename: string) {
   const link = document.createElement("a");
   link.href = url;
   link.download = filename;
+  document.body.appendChild(link);
   link.click();
+  link.remove();
 }
 
 // The diagram as a picture sits with the text diagrams, drawn here rather than by the server.
 const IMAGE: ExportFormat = { id: "png", label: "Diagram image", description: "PNG of the diagram", language: "", filename: "" };
+
+// The rows as SQL, streamed by the server; listed after the DDL.
+const DATA: ExportFormat = { id: "data", label: "SQL data", description: "The rows as INSERT statements", language: "sql", filename: "data.sql" };
 
 const plural = (n: number, one: string) => `${n.toLocaleString("en")} ${one}${n === 1 ? "" : "s"}`;
 
@@ -100,24 +107,30 @@ export function ExportView({ format, onFormatChange, schema, table, include, onI
   const toast = useToast();
   const provider = studioSession.provider() ?? "postgres";
   const { data: formats = [] } = useQuery(exportFormatsQueryOptions());
-  const listed = useMemo(() => (formats.length ? [IMAGE, ...formats] : []), [formats]);
+  const listed = useMemo(() => (formats.length ? [IMAGE, ...formats.flatMap((f) => (f.id === "sql" ? [f, DATA] : [f]))] : []), [formats]);
   const chosen = listed.find((f) => f.id === format) ?? formats[0];
   const isImage = chosen?.id === IMAGE.id;
+  const isData = chosen?.id === DATA.id;
+  const [withSchema, setWithSchema] = useState(false);
   const relations = useMemo(() => schema?.relations ?? [], [schema]);
   const known = !!table && !!schema?.tables.some((t) => t.name === table);
   const scope = known ? include : "all";
   const tables = useMemo(() => exportTables(scope, table, relations), [scope, table, relations]);
-  const { data, isLoading, isError, refetch } = useQuery(exportQueryOptions(chosen?.id ?? null, !!chosen && !isImage, tables));
+  const rendered = useQuery(exportQueryOptions(chosen?.id ?? null, !!chosen && !isImage && !isData, tables));
+  const dumped = useQuery(dumpPreviewQueryOptions(tables, withSchema, isData));
+  const { isLoading, isError, refetch } = isData ? dumped : rendered;
+  const counts = useQuery({ ...rowCountsQueryOptions(), enabled: isData }).data?.counts;
   const [imageOptions, setImageOptions] = useState<ImageOptions>({ regions: true, transparent: false });
   const drawn = useMemo(() => schema && pickTables(schema, tables), [schema, tables]);
   const image = useDiagramImage(drawn, provider, imageOptions, isImage);
   const filename = isImage ? imageName(studioSession.projectName(), scope, table) : (chosen?.filename ?? "");
   const [copied, setCopied] = useState(false);
   const [wrap, setWrap] = useState(false);
-  const text = data?.schema ?? "";
+  const text = (isData ? dumped.data : rendered.data?.schema) ?? "";
   const lines = text ? text.replace(/\n$/, "").split("\n").length : 0;
   const tableCount = tables.length || (schema?.tables.length ?? 0);
   const linked = table ? linkedTables(table, relations).length : 0;
+  const rowTotal = isData && counts ? rowsIn(counts, tables.length ? tables : (schema?.tables.map((t) => t.name) ?? [])) : null;
   const options: [Include, string][] = [
     ["all", `All ${plural(schema?.tables.length ?? 0, "table")}`],
     ["table", `${table} only`],
@@ -189,7 +202,9 @@ export function ExportView({ format, onFormatChange, schema, table, include, onI
                 {plural(tableCount, "table")}
                 {isImage
                   ? image.png && ` · ${image.png.width.toLocaleString("en")} × ${image.png.height.toLocaleString("en")} px`
-                  : text && ` · ${plural(lines, "line")}`}
+                  : isData
+                    ? rowTotal && ` · ${rowTotal.about ? "about " : ""}${plural(rowTotal.rows, "row")}`
+                    : text && ` · ${plural(lines, "line")}`}
               </p>
             </div>
             {!isImage && (
@@ -200,7 +215,7 @@ export function ExportView({ format, onFormatChange, schema, table, include, onI
             )}
             <Button size="sm" variant="ghost" onClick={copy} disabled={!canSave} className={cx(copied && "text-relation hover:text-relation")}>
               {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
-              <span className="max-sm:sr-only">{copied ? "Copied" : isImage ? "Copy image" : "Copy"}</span>
+              <span className="max-sm:sr-only">{copied ? "Copied" : isImage ? "Copy image" : isData ? "Copy preview" : "Copy"}</span>
             </Button>
             <span className="sr-only" aria-live="polite">
               {copied ? "Copied to the clipboard" : ""}
@@ -212,8 +227,10 @@ export function ExportView({ format, onFormatChange, schema, table, include, onI
               disabled={!canSave}
               onClick={() => {
                 if (isImage && image.png) save(image.png.url, filename);
+                else if (isData) save(api.dump.url({ tables, schema: withSchema, download: true }), filename);
                 else download(text, filename);
-                toast({ title: `Saved ${filename}`, tone: "success" });
+                // The rows stream in after the click; the browser shows when the file is whole.
+                toast(isData ? { title: `Downloading ${filename}`, description: "Every row, read from the database now." } : { title: `Saved ${filename}`, tone: "success" });
               }}>
               <Download aria-hidden />
               <span className="max-sm:sr-only">Download</span>
@@ -221,10 +238,27 @@ export function ExportView({ format, onFormatChange, schema, table, include, onI
           </header>
         )}
 
-        {(known || isImage) && (
+        {(known || isImage || isData) && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-4 py-2 text-label text-fg-muted">
+            {isData && (
+              <Segmented
+                label="What the file holds"
+                value={withSchema ? "schema" : "rows"}
+                onChange={(v) => setWithSchema(v === "schema")}
+                segments={[
+                  { value: "rows", label: "Data only" },
+                  { value: "schema", label: "Schema and data" },
+                ]}
+              />
+            )}
             {known && <IncludeSwitch options={options} scope={scope} onChange={onIncludeChange} />}
-            {!isImage && scope !== "all" && <span className="ml-auto text-caption text-fg-subtle">Keys to tables left out become plain columns</span>}
+            {isData ? (
+              <span className="ml-auto text-caption text-fg-subtle">
+                Preview: the first {DUMP_PREVIEW_ROWS} rows of each table. Download writes them all.
+              </span>
+            ) : (
+              !isImage && scope !== "all" && <span className="ml-auto text-caption text-fg-subtle">Keys to tables left out become plain columns</span>
+            )}
             {isImage && (
               <span className="ml-auto flex items-center gap-4">
                 <Toggle checked={imageOptions.regions} onChange={(regions) => setImageOptions((o) => ({ ...o, regions }))}>
@@ -252,7 +286,7 @@ export function ExportView({ format, onFormatChange, schema, table, include, onI
           <Skeleton className="m-4 flex-1" />
         ) : isError ? (
           <div role="alert" className="flex flex-wrap items-center gap-3 p-4 text-body text-danger">
-            The server could not render this format.
+            {isData ? "The rows could not be read." : "The server could not render this format."}
             <Button size="sm" onClick={() => refetch()}>
               Try again
             </Button>
@@ -264,6 +298,19 @@ export function ExportView({ format, onFormatChange, schema, table, include, onI
       </section>
     </div>
   );
+}
+
+/** The rows in these tables; about when any count is an estimate. */
+function rowsIn(counts: Record<string, { rows: number; kind: string }>, names: string[]): { rows: number; about: boolean } {
+  let rows = 0;
+  let about = false;
+  for (const n of names) {
+    const c = counts[n];
+    if (!c) return { rows, about: true };
+    rows += c.rows;
+    about ||= c.kind !== "exact";
+  }
+  return { rows, about };
 }
 
 function IncludeSwitch({ options, scope, onChange }: { options: [Include, string][]; scope: Include; onChange: (include: Include) => void }) {

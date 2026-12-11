@@ -3,6 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { exportFormatsQueryOptions, exportQueryOptions } from "@/shared/hooks/use-export";
+import { rowCountsQueryOptions } from "@/shared/hooks/use-row-counts";
 import { withClient } from "@/test/connection-cache";
 import { ToastProvider } from "@/shared/ui/toast";
 import type { SchemaResponse } from "@/shared/types/schema";
@@ -169,4 +170,53 @@ it("announces that the code was copied", async () => {
   renderExport("sql", "CREATE TABLE pets ();");
   await user.click(screen.getByRole("button", { name: "Copy" }));
   expect(await screen.findByText("Copied to the clipboard")).toHaveAttribute("aria-live", "polite");
+});
+
+describe("SQL data", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function renderData(opts: Opts = {}) {
+    const fetch = vi.fn(async (url: string) => new Response(url.includes("schema=true") ? "CREATE TABLE pets ();\nINSERT INTO pets VALUES (1);" : "INSERT INTO pets VALUES (1);"));
+    vi.stubGlobal("fetch", fetch);
+    const client = new QueryClient();
+    client.setQueryData(exportFormatsQueryOptions().queryKey, FORMATS);
+    client.setQueryData(rowCountsQueryOptions().queryKey, { counts: { owners: { rows: 2, kind: "exact" }, pets: { rows: 40, kind: "estimate" }, vets: { rows: 1, kind: "exact" } } });
+    const Wrapper = withClient(client);
+    render(
+      <Wrapper>
+        <ToastProvider>
+          <ExportView format="data" onFormatChange={() => {}} schema={SCHEMA} table={opts.table ?? null} include={opts.include ?? "all"} onIncludeChange={() => {}} />
+        </ToastProvider>
+      </Wrapper>,
+    );
+    return fetch;
+  }
+
+  it("sits with the SQL and previews the first rows of each table", async () => {
+    const fetch = renderData();
+    expect(screen.getByRole("group", { name: "SQL" })).toHaveTextContent(/SQL DDL.*SQL data/);
+    expect(await screen.findByRole("region", { name: "Code" })).toHaveTextContent("INSERT INTO pets VALUES (1);");
+    expect(fetch.mock.calls[0][0]).toBe("/api/dump?limit=20");
+    expect(screen.getByText(/3 tables · about 43 rows/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Copy preview/ })).toBeInTheDocument();
+  });
+
+  it("puts the schema first when asked", async () => {
+    const fetch = renderData();
+    await userEvent.click(screen.getByRole("button", { name: "Schema and data" }));
+    expect(await screen.findByRole("region", { name: "Code" })).toHaveTextContent("CREATE TABLE pets");
+    expect(fetch.mock.calls.at(-1)?.[0]).toBe("/api/dump?schema=true&limit=20");
+  });
+
+  it("downloads every row of the chosen tables from the server", async () => {
+    renderData({ table: "pets", include: "linked" });
+    await screen.findByRole("region", { name: "Code" });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      expect(this.href).toMatch(/\/api\/dump\?tables=owners&tables=pets&download=1$/);
+      expect(this.download).toBe("data.sql");
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Download data.sql" }));
+    expect(click).toHaveBeenCalledOnce();
+    click.mockRestore();
+  });
 });

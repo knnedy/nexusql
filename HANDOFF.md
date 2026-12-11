@@ -2008,3 +2008,10 @@ Step 2 DONE: studio.Dump(ctx, DumpQuery{Tables, Schema, Limit}) validates (conne
 Subset -> ErrInvalid) and returns the writer; GET /api/dump?tables=&schema=&limit=&download=1
 streams application/sql (download=1: attachment data.sql), lifts the server write deadline for the
 response, and ends a failed stream with a one-line "-- NexusQL stopped here" comment.
+Step 3 DONE: Export lists "SQL data" (client-side format id "data", after SQL DDL; Rows3 icon,
+amber tile). Data only / Schema and data switch, the include scope, preview of the first 20 rows
+a table (GET /api/dump?limit=20, refetched on view), header "N tables · (about) M rows" from row
+counts, Copy preview, Download = link to /api/dump?download=1 (the token cookie carries it; e2e
+adds that cookie since its Authorization header doesn't ride browser downloads). Toast says
+"Downloading" for the stream. e2e: preview stops at 20, download holds all 25 rows + CREATE.
+FEATURE COMPLETE on feat/data-dump, not merged.

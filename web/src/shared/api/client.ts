@@ -99,6 +99,13 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+export interface DumpOptions {
+  tables: string[];
+  schema: boolean;
+  limit?: number;
+  download?: boolean;
+}
+
 export const api = {
   health(): Promise<HealthResponse> {
     return request<HealthResponse>("/api/health");
@@ -399,6 +406,23 @@ export const api = {
     render(format: string, tables: string[] = []): Promise<ExportResponse> {
       const query = tables.length ? `?${new URLSearchParams(tables.map((t) => ["tables", t]))}` : "";
       return request<ExportResponse>(`/api/export/${encodeURIComponent(format)}${query}`);
+    },
+  },
+
+  dump: {
+    /** Where the rows stream from as SQL; a limit caps each table, download makes it a file. */
+    url(o: DumpOptions): string {
+      const q = new URLSearchParams(o.tables.map((t) => ["tables", t]));
+      if (o.schema) q.set("schema", "true");
+      if (o.limit) q.set("limit", String(o.limit));
+      if (o.download) q.set("download", "1");
+      return `${BASE_URL}/api/dump?${q}`;
+    },
+
+    async preview(o: DumpOptions): Promise<string> {
+      const res = await fetch(api.dump.url(o));
+      if (!res.ok) throw new ApiError(errorMessage(await res.text()) || `Request failed with status ${res.status}`);
+      return res.text();
     },
   },
 } as const;

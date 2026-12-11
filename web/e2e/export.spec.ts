@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { connectSqlite } from "./helpers";
 
@@ -33,6 +34,31 @@ test("exports just the chosen table, or it and its linked tables", async ({ page
   await expect(code.getByText(/CREATE TABLE "owners"/)).toHaveCount(0);
   await page.reload();
   await expect(include.getByRole("button", { name: "pets only" })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("previews the rows as INSERT statements and downloads every one", async ({ page }) => {
+  await connectSqlite(
+    page,
+    "CREATE TABLE pets (id INTEGER PRIMARY KEY, name TEXT NOT NULL); WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 25) INSERT INTO pets (name) SELECT 'pet ' || i FROM n",
+  );
+  await page.goto("/studio/?view=export&format=data");
+  const data = page.getByRole("region", { name: "SQL data" });
+  await expect(data.getByText("'pet 20'")).toBeVisible();
+  await expect(data.getByText("'pet 21'")).toHaveCount(0);
+  await expect(data.getByText("-- 5 more rows in the download")).toBeVisible();
+
+  await page.getByRole("button", { name: "Schema and data" }).click();
+  await expect(data.getByText(/CREATE TABLE "pets"/)).toBeVisible();
+
+  // A download is the browser's own request: it carries the cookie a person has, not the test's header.
+  await page.context().addCookies([{ name: "nexusql_token", value: "e2e0".repeat(16), url: new URL(page.url()).origin }]);
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download data.sql" }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe("data.sql");
+  const text = readFileSync((await file.path())!, "utf8");
+  expect(text).toContain('CREATE TABLE "pets"');
+  expect(text).toContain("(25, 'pet 25')");
 });
 
 test("draws the diagram as a PNG named after the project", async ({ page }) => {

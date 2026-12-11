@@ -1,5 +1,5 @@
 import type { ReactNode, SVGProps } from "react";
-import { FileCode, Image as ImageIcon } from "lucide-react";
+import { FileCode, Image as ImageIcon, Rows3 } from "lucide-react";
 import {
   SiDrizzle,
   SiGo,
@@ -87,6 +87,10 @@ const MARKS: Record<string, Mark> = {
   dbml: {
     icon: (s) => <DbmlMark size={s} aria-hidden />,
     tint: "bg-blue-600/10 text-blue-700 dark:bg-blue-400/10 dark:text-blue-400",
+  },
+  data: {
+    icon: (s) => <Rows3 size={s} aria-hidden />,
+    tint: "bg-amber-500/10 text-amber-700 dark:bg-amber-400/10 dark:text-amber-400",
   },
   png: {
     icon: (s) => <ImageIcon size={s} aria-hidden />,

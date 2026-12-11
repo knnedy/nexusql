@@ -32,6 +32,7 @@ export const queryKeys = {
   rowCounts: () => [...scope(), "rows", null, "counts"] as const,
   tableRows: (table: string) => [...scope(), "rows", table] as const,
   export: (target: string | null, tables: readonly string[] = []) => [...scope(), "export", target, ...tables] as const,
+  dump: (schema: boolean, tables: readonly string[] = []) => [...scope(), "dump", schema, ...tables] as const,
   readOnly: () => [...scope(), "read-only"] as const,
   schemas: () => [...scope(), "schemas"] as const,
   editing: () => [...scope(), "editing"] as const,
