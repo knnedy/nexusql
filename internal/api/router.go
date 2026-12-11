@@ -86,6 +86,7 @@ func Router(svc *studio.Service, cfg Config) *chi.Mux {
 	// Schema export
 	r.Get("/export", h.handleExportFormats)
 	r.Get("/export/{format}", h.handleExport)
+	r.Get("/dump", h.handleDump)
 
 	// Projects
 	r.Get("/projects", h.handleListProjects)

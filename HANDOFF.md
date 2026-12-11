@@ -2004,3 +2004,7 @@ MySQL keys off + UTC zone, restored after (mysqldump style), X'' bytes; SQLite p
 db.StringLiteral shared with defaultLiteral. Conformance Dump: round trip into an empty db on all
 three (vals, identities, self-reference across batches, keyless table, PG arrays/interval,
 SQLite storage classes). Mutants: equivalent survivors only (loop guard, offset-vs-keyset).
+Step 2 DONE: studio.Dump(ctx, DumpQuery{Tables, Schema, Limit}) validates (connection, tables via
+Subset -> ErrInvalid) and returns the writer; GET /api/dump?tables=&schema=&limit=&download=1
+streams application/sql (download=1: attachment data.sql), lifts the server write deadline for the
+response, and ends a failed stream with a one-line "-- NexusQL stopped here" comment.
