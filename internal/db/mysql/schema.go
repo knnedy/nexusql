@@ -348,6 +348,10 @@ func (p *provider) DefaultSchema() string {
 	return p.database
 }
 
+// ChosenSchema is the database the URI names (it must name one), empty or not: another
+// database on the server is not the one asked for.
+func (p *provider) ChosenSchema() string { return p.database }
+
 // enumTypeName names the synthesized type of an inline MySQL ENUM column.
 func enumTypeName(table, column string) string {
 	return table + "_" + column

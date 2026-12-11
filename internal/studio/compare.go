@@ -69,7 +69,7 @@ func (s *Service) readThere(ctx context.Context, id, schema string) (thereSide, 
 	}
 	switch {
 	case schema == "":
-		schema = openingSchema(list, conn.Impl.DefaultSchema())
+		schema = openingSchema(list, conn.Impl)
 	case !slices.ContainsFunc(list, func(sn db.SchemaName) bool { return sn.Name == schema }):
 		return thereSide{}, invalid(fmt.Errorf("%s has no schema %q", p.Name, schema))
 	}

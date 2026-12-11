@@ -299,6 +299,9 @@ func (p *provider) DefaultSchema() string {
 	return "public"
 }
 
+// ChosenSchema is "": public is only the default, so an empty one gives way to a schema with tables.
+func (p *provider) ChosenSchema() string { return "" }
+
 // refAction maps pg_constraint's one-letter action codes.
 func refAction(code string) db.RefAction {
 	return map[string]db.RefAction{

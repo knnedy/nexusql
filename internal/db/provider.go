@@ -145,7 +145,7 @@ type Provider interface {
 
 	IntrospectSchema(ctx context.Context, schema string) (*Schema, error)
 	// Schemas lists the schemas holding tables or views, and the default one; nil where a
-	// connection has a single schema (MySQL, SQLite).
+	// connection has a single schema (SQLite). MySQL lists the server's databases.
 	Schemas(ctx context.Context) ([]SchemaName, error)
 
 	// Row methods take introspected tables and fields only; callers resolve
@@ -186,12 +186,12 @@ type Provider interface {
 	// (MySQL, SQLite) ignore Table.Schema and behave like QuoteIdentifier.
 	QuoteTable(t Table) string
 
-	// DefaultSchema returns the schema name to introspect when the caller
-	// doesn't specify one. Postgres returns "public"; MySQL and SQLite have
-	// no equivalent default-schema literal (MySQL resolves the connection's
-	// current database dynamically, SQLite ignores schema entirely) and
-	// return "" so callers fall through to each provider's own resolution.
+	// DefaultSchema is the schema unqualified names resolve in: "public" on Postgres, the
+	// URI's database on MySQL, "" on SQLite, which has one.
 	DefaultSchema() string
+	// ChosenSchema is the schema the connection itself names, which the studio opens on even
+	// when empty: the URI's database on MySQL; "" where none is named.
+	ChosenSchema() string
 
 	Close()
 }

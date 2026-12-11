@@ -295,21 +295,14 @@ func TestMigrationRoundTripPostgres(t *testing.T) {
 func TestMatchPartlyRunMySQL(t *testing.T) {
 	s := newService(t)
 	ctx := context.Background()
-	// an empty MySQL database opens on another one that has tables: pin each to its own
-	open := func(uri, name string) string {
-		p, err := s.Connect(ctx, uri, name)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := s.SetSchema(ctx, uri[strings.LastIndex(uri, "/")+1:]); err != nil {
-			t.Fatal(err)
-		}
-		return p.ProjectID
+	other, err := s.Connect(ctx, dbtest.MySQLDB(t), "other")
+	if err != nil {
+		t.Fatal(err)
 	}
-	otherURI, hereURI := dbtest.MySQLDB(t), dbtest.MySQLDB(t)
-	other := struct{ ProjectID string }{open(otherURI, "other")}
 	run(t, s, `CREATE TABLE books (id int PRIMARY KEY, title int)`, `CREATE TABLE authors (id int PRIMARY KEY)`)
-	open(hereURI, "here")
+	if _, err := s.Connect(ctx, dbtest.MySQLDB(t), "here"); err != nil {
+		t.Fatal(err)
+	}
 	run(t, s, `CREATE TABLE books (id int PRIMARY KEY, title varchar(20))`, `INSERT INTO books VALUES (1, 'not a number')`)
 	m, err := s.MatchWith(ctx, other.ProjectID, "", false, "")
 	if err != nil {
@@ -319,4 +312,43 @@ func TestMatchPartlyRunMySQL(t *testing.T) {
 	if _, err := s.MatchWith(ctx, other.ProjectID, "", true, m.SQL); err == nil || !strings.Contains(err.Error(), "1 of 2 changes ran, then:") {
 		t.Fatalf("partly run = %v\n%s", err, m.SQL)
 	}
+}
+
+func TestMySQLOpensOnItsOwnDatabase(t *testing.T) {
+	s := newService(t)
+	ctx := context.Background()
+	shopURI := dbtest.MySQLDB(t)
+	shop, err := s.Connect(ctx, shopURI, "shop")
+	if err != nil {
+		t.Fatal(err)
+	}
+	run(t, s, `CREATE TABLE orders (id int PRIMARY KEY)`)
+	newURI := dbtest.MySQLDB(t)
+	newName := newURI[strings.LastIndex(newURI, "/")+1:]
+	fresh, err := s.Connect(ctx, newURI, "new")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if list, err := s.Schemas(ctx); err != nil || list.Active != newName {
+		t.Fatalf("an empty database the URI names opens on %q (%v), want %q", list.Active, err, newName)
+	}
+	run(t, s, `CREATE TABLE users (id int PRIMARY KEY)`)
+	r, err := s.Query(ctx, `SELECT TABLE_SCHEMA FROM information_schema.TABLES WHERE TABLE_NAME = 'users' AND TABLE_SCHEMA <> 'performance_schema'`, false)
+	if err != nil || len(r.Rows) != 1 || r.Rows[0][0] != newName {
+		t.Fatalf("console CREATE TABLE landed in %v (%v), want %s", r.Rows, err, newName)
+	}
+	run(t, s, `DROP TABLE users`)
+
+	// compared from shop, the empty project is read as its own database too
+	if _, err := s.Connect(ctx, shopURI, "shop"); err != nil {
+		t.Fatal(err)
+	}
+	cmp, err := s.CompareWith(ctx, fresh.ProjectID, "")
+	if err != nil || cmp.Schema != newName {
+		t.Fatalf("compare reads %q (%v), want %q", cmp.Schema, err, newName)
+	}
+	if list, err := s.Schemas(ctx); err != nil || list.Active == newName {
+		t.Fatalf("shop opens on %q (%v)", list.Active, err)
+	}
+	_ = shop
 }

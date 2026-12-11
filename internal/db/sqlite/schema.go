@@ -312,6 +312,9 @@ func (p *provider) DefaultSchema() string {
 	return ""
 }
 
+// ChosenSchema is "": a SQLite file has one schema.
+func (p *provider) ChosenSchema() string { return "" }
+
 var sqliteLiteral = regexp.MustCompile(`(?i)^([-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?|0x[0-9a-f]+|'(''|[^'])*'|x'[0-9a-f]*'|null|true|false|current_(timestamp|date|time))$`)
 
 // defaultExpr restores the parentheses PRAGMA table_info drops from expression

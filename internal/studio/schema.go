@@ -31,23 +31,26 @@ func (c *schemaCache) forConn(conn *db.Connection) {
 	}
 }
 
-// pick opens on the default schema when it has tables, else on the first that has, so a
-// database kept outside public does not look empty. Callers hold mu.
+// pick opens on the schema the connection names, else as openingSchema says. Callers hold mu.
 func (c *schemaCache) pick(ctx context.Context, conn *db.Connection) error {
 	if c.active != "" {
 		return nil
 	}
-	def := conn.Impl.DefaultSchema()
 	list, err := conn.Impl.Schemas(ctx)
 	if err != nil {
 		return err
 	}
-	c.active = openingSchema(list, def)
+	c.active = openingSchema(list, conn.Impl)
 	return nil
 }
 
-// openingSchema is def when it has tables, else the first schema that has.
-func openingSchema(list []db.SchemaName, def string) string {
+// openingSchema is the schema p's connection names; else its default when that has tables,
+// else the first that has, so a database kept outside public does not look empty.
+func openingSchema(list []db.SchemaName, p db.Provider) string {
+	if chosen := p.ChosenSchema(); chosen != "" {
+		return chosen
+	}
+	def := p.DefaultSchema()
 	if i := slices.IndexFunc(list, func(s db.SchemaName) bool { return s.Name == def && s.Tables > 0 }); i < 0 {
 		if j := slices.IndexFunc(list, func(s db.SchemaName) bool { return s.Tables > 0 }); j >= 0 {
 			return list[j].Name

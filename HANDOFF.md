@@ -1981,3 +1981,11 @@ down skips something. Files built in lib/migration.ts: header comment, skipped a
 here:" lines, goose NO TRANSACTION / dbmate transaction:false since the SQL has its own BEGIN.
 e2e downloads a dbmate file from a snapshot. README Compare row updated.
 NEXT: merge when the user asks (make full-check first).
+MERGED feat/migration-files into main 2026-12-11 (ff to 8b73699, full-check green); pushed, CI green incl. MariaDB, macOS, Windows.
+FIX mysql opening database (fix/mysql-opening-database, 2026-12-11, user approved): an empty
+MySQL database opened on another database on the server with tables, and console CREATE TABLE
+/ New table landed THERE (reproduced). Provider gains ChosenSchema() (MySQL: the URI's
+database, which a MySQL URI must name; Postgres/SQLite ""); openingSchema(list, provider)
+opens on it, else default-with-tables, else first with tables (Postgres unchanged). Compare's
+readThere uses the same rule. Interface comments corrected. TestMatchPartlyRunMySQL's
+SetSchema workaround removed. Not merged.
