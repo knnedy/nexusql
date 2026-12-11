@@ -86,10 +86,17 @@ func openError(file string, err error) string {
 	return msg
 }
 
+// devURL is Next's dev server, which `make dev` starts beside the API.
+const devURL = "http://localhost:3000/"
+
 // startupLinks returns the address to print and the one to open in the browser ("" opens none).
 // Locally the opened browser receives the token, so the printed address can stay plain.
 func startupLinks(cfg config.Config, open string, browser bool) (shown, opened string) {
-	full := studioLink(cfg.URL("/"), cfg.Token, open)
+	base := cfg.URL("/")
+	if cfg.IsDev { // the pages being edited are Next's, which calls this API
+		base = devURL
+	}
+	full := studioLink(base, cfg.Token, open)
 	if !browser || open == "" && (cfg.Expose || cfg.IsDev) {
 		return full, ""
 	}

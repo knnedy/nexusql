@@ -71,8 +71,9 @@ func TestStartupLinks(t *testing.T) {
 		{"no browser", local, "", false, "http://127.0.0.1:7080/?token=tk", ""},
 		{"exposed", exposed, "", true, "http://0.0.0.0:7080/?token=tk", ""},
 		{"exposed file", exposed, "p1", true, "http://0.0.0.0:7080/?token=tk&open=p1", "http://0.0.0.0:7080/?token=tk&open=p1"},
-		{"development", dev, "", true, "http://127.0.0.1:7080/", ""}, // air restarts it on every edit
-		{"development file", dev, "p1", true, "http://127.0.0.1:7080/?open=p1", "http://127.0.0.1:7080/?open=p1"},
+		// Next's dev server serves the edited pages; air restarts the API on every edit.
+		{"development", dev, "", true, "http://localhost:3000/", ""},
+		{"development file", dev, "p1", true, "http://localhost:3000/?open=p1", "http://localhost:3000/?open=p1"},
 	} {
 		shown, opened := startupLinks(c.cfg, c.open, c.browser)
 		if shown != c.shown || opened != c.opened {

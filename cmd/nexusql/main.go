@@ -69,6 +69,9 @@ func printBanner(cfg config.Config, link string, opened bool) {
 	}
 	fmt.Printf("  %s  %s\n", label.Render("running at"), url)
 	fmt.Printf("  %s        %s\n", label.Render("mode"), modeStyled)
+	if cfg.IsDev {
+		fmt.Printf("  %s         %s\n", label.Render("api"), lipgloss.NewStyle().Foreground(textSecondary).Render(cfg.URL("/")))
+	}
 	if cfg.Fingerprint != "" {
 		fmt.Printf("  %s %s\n", label.Render("certificate"), lipgloss.NewStyle().Foreground(textSecondary).
 			Render("SHA-256 "+cfg.Fingerprint))
