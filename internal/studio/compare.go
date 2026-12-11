@@ -53,16 +53,28 @@ type thereSide struct {
 
 // readThere reads project id's schema on a connection of its own, which only introspects.
 func (s *Service) readThere(ctx context.Context, id, schema string) (thereSide, error) {
+	th, conn, err := s.openThere(ctx, id, schema)
+	if conn != nil {
+		conn.Close()
+	}
+	return th, err
+}
+
+// openThere is readThere leaving the connection open for more reads; the caller closes it.
+func (s *Service) openThere(ctx context.Context, id, schema string) (thereSide, *db.Connection, error) {
 	p, err := s.projects.Get(id)
 	if err != nil {
-		return thereSide{}, classifyProjectErr(err)
+		return thereSide{}, nil, classifyProjectErr(err)
 	}
 	conn, err := s.dial(ctx, p.URI, false)
 	if err != nil {
-		return thereSide{}, err
+		return thereSide{}, nil, err
 	}
-	defer conn.Close()
+	th, err := s.introspectThere(ctx, conn, p.ID, p.Name, schema)
+	return th, conn, err
+}
 
+func (s *Service) introspectThere(ctx context.Context, conn *db.Connection, id, name, schema string) (thereSide, error) {
 	list, err := conn.Impl.Schemas(ctx)
 	if err != nil {
 		return thereSide{}, err
@@ -71,13 +83,13 @@ func (s *Service) readThere(ctx context.Context, id, schema string) (thereSide, 
 	case schema == "":
 		schema = openingSchema(list, conn.Impl)
 	case !slices.ContainsFunc(list, func(sn db.SchemaName) bool { return sn.Name == schema }):
-		return thereSide{}, invalid(fmt.Errorf("%s has no schema %q", p.Name, schema))
+		return thereSide{}, invalid(fmt.Errorf("%s has no schema %q", name, schema))
 	}
 	sch, err := introspect(ctx, conn, schema)
 	if err != nil {
 		return thereSide{}, err
 	}
-	return thereSide{ComparedProject{ID: p.ID, Name: p.Name, Provider: conn.Kind}, schema, list, sch}, nil
+	return thereSide{ComparedProject{ID: id, Name: name, Provider: conn.Kind}, schema, list, sch}, nil
 }
 
 // Matching is the SQL that makes the open schema match another project's: what it removes with

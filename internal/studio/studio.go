@@ -46,12 +46,18 @@ type Config struct {
 	Queries projects.Queries
 	// Snapshots keeps schema snapshots; nil opens ~/.nexusql/snapshots.
 	Snapshots projects.Snapshots
+	// Comparing rows leaves out tables over CompareRowsRead rows, and lists no rows of a
+	// table with over CompareRowsListed differences, only counts them.
+	CompareRowsRead   int64
+	CompareRowsListed int
 }
 
 const (
 	DefaultQueryTimeout   = 30 * time.Second
 	DefaultConnectTimeout = 10 * time.Second
 	DefaultMaxRows        = 1000
+	DefaultCompareRead    = 1_000_000
+	DefaultCompareListed  = 10_000
 )
 
 // Service exposes every studio operation the API offers.
@@ -73,6 +79,12 @@ func New(sess *session.Store, proj projects.Store, cfg Config) *Service {
 	}
 	if cfg.MaxRows <= 0 {
 		cfg.MaxRows = DefaultMaxRows
+	}
+	if cfg.CompareRowsRead <= 0 {
+		cfg.CompareRowsRead = DefaultCompareRead
+	}
+	if cfg.CompareRowsListed <= 0 {
+		cfg.CompareRowsListed = DefaultCompareListed
 	}
 	if cfg.Queries == nil {
 		// fails only without a home folder, where projects fail first

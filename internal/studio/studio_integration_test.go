@@ -377,3 +377,49 @@ func TestExplainMeasuredPostgres(t *testing.T) {
 		t.Errorf("explaining an update: %+v %v", res, err)
 	}
 }
+
+// The same rows read from two databases compare equal whatever types the driver hands back;
+// one changed value is the only difference.
+func compareRowsTyped(t *testing.T, uri func(*testing.T) string, create, insert, change string) {
+	ctx := context.Background()
+	s := newService(t)
+	there, err := s.Connect(ctx, uri(t), "there")
+	if err != nil {
+		t.Fatal(err)
+	}
+	run(t, s, create, insert)
+	if _, err := s.Connect(ctx, uri(t), "here"); err != nil {
+		t.Fatal(err)
+	}
+	run(t, s, create, insert, change)
+	got, err := s.CompareRowsWith(ctx, there.ProjectID, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Tables) != 1 {
+		t.Fatalf("%+v", got.Tables)
+	}
+	tb := got.Tables[0]
+	if tb.LeftOut != "" || tb.Counts.Changed != 1 || tb.Counts.OnlyHere+tb.Counts.OnlyThere != 0 {
+		t.Fatalf("%+v", tb)
+	}
+	if d := tb.Changed[0].Differs; len(d) != 1 || d[0] != "note" {
+		t.Errorf("differs %v, want [note]: %+v", d, tb.Changed[0])
+	}
+}
+
+func TestCompareRowsTypedPostgres(t *testing.T) {
+	compareRowsTyped(t, dbtest.PostgresDB,
+		`CREATE TABLE kinds (id uuid PRIMARY KEY, price numeric(10,2), ratio double precision, at timestamptz, day date, doc jsonb, raw bytea, tags text[], ok boolean, note text)`,
+		`INSERT INTO kinds VALUES ('7b0e3c1a-2f4d-4a7e-9a51-3c2b1d0e9f88', 10.50, 0.1, '2026-12-12 10:00:00+03', '2026-12-12', '{"b": 1, "a": [1, 2]}', '\xdeadbeef', '{x,y}', true, 'same'),
+			('0b0e3c1a-2f4d-4a7e-9a51-3c2b1d0e9f88', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'same')`,
+		`UPDATE kinds SET note = 'changed' WHERE price IS NULL`)
+}
+
+func TestCompareRowsTypedMySQL(t *testing.T) {
+	compareRowsTyped(t, dbtest.MySQLDB,
+		`CREATE TABLE kinds (id BINARY(16) PRIMARY KEY, price DECIMAL(10,2), ratio DOUBLE, at DATETIME(3), day DATE, doc JSON, raw BLOB, ok BOOLEAN, note VARCHAR(20))`,
+		`INSERT INTO kinds VALUES (UNHEX('7B0E3C1A2F4D4A7E9A513C2B1D0E9F88'), 10.50, 0.1, '2026-12-12 10:00:00.250', '2026-12-12', '{"b": 1, "a": [1, 2]}', X'DEADBEEF', TRUE, 'same'),
+			(UNHEX('0B0E3C1A2F4D4A7E9A513C2B1D0E9F88'), NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'same')`,
+		`UPDATE kinds SET note = 'changed' WHERE price IS NULL`)
+}

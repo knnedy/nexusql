@@ -2055,3 +2055,16 @@ PG parallel sections time per process (Gather workers + leader); PG filter no lo
 SQLite keeps its own words (no lowercasing) and Raw is drawn from its rows; aliases are read
 apart from names ("b.title, a.name FROM books b" missed books). e2e console.spec explains, writes
 the index, runs only it, explains again.
+MERGED feat/query-plans into main 2026-12-11 (full-check green).
+
+### COMPARE ROWS (feat/compare-rows, 2026-12-12; comp .impeccable/mocks/compare-rows.html approved)
+Step 1 DONE: internal/rowdiff.Compare pairs rows of every table both schemas share by primary
+key (else a required one-column unique key on both sides). Hash join, not merge: there's rows
+as key -> hash, here streamed against it, a second read of there for the rows that differ, so
+sort order (collations) never makes false differences and memory is ~60 MB per million rows.
+Columns on one side only or computed on either are not compared (NotCompared). Left out with a
+reason: no key, keys differ, over Config.CompareRowsRead rows (1M). Over CompareRowsListed
+(10k) differences: counted, not listed (TooMany). text() makes driver values comparable (bytes
+hex, times UTC, decoded JSON sorted). studio.CompareRowsWith(id, schema) keeps the other
+connection open (openThere). db.Cursor moved from dump. Integration: typed rows on PG + MySQL
+compare equal. Mutants all killed but the unique-key read order (equivalent on SQLite).

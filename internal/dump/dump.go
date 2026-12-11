@@ -174,7 +174,7 @@ func table(ctx context.Context, out *writer, p db.Provider, d db.EditDialect, t 
 			break
 		}
 		last := rows[len(rows)-1]
-		after, ok := cursor(req.OrderFields(), last)
+		after, ok := db.Cursor(req.OrderFields(), last)
 		if keyed && ok {
 			req.After = after
 		} else {
@@ -224,25 +224,6 @@ func plural(n int64, word string) string {
 		return "1 " + word
 	}
 	return strconv.FormatInt(n, 10) + " " + word + "s"
-}
-
-// cursor is row's order values as text, for keyset paging; false when one has no plain text form.
-func cursor(fields []db.Field, row map[string]any) ([]string, bool) {
-	out := make([]string, len(fields))
-	for i, f := range fields {
-		switch v := row[f.Name].(type) {
-		case string:
-			if f.Type == db.FieldTypeBytea {
-				return nil, false
-			}
-			out[i] = v
-		case int, int8, int16, int32, int64, uint, uint8, uint16, uint32, uint64, float32, float64, bool:
-			out[i] = fmt.Sprint(v)
-		default:
-			return nil, false
-		}
-	}
-	return out, true
 }
 
 var number = regexp.MustCompile(`^-?[0-9]+(\.[0-9]+)?([eE][-+]?[0-9]+)?$`)

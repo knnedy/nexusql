@@ -107,6 +107,25 @@ func (r RowsRequest) OrderFields() []Field {
 	return out
 }
 
+// Cursor is row's order values as text, for keyset paging; false when one has no plain text form.
+func Cursor(fields []Field, row map[string]any) ([]string, bool) {
+	out := make([]string, len(fields))
+	for i, f := range fields {
+		switch v := row[f.Name].(type) {
+		case string:
+			if f.Type == FieldTypeBytea {
+				return nil, false
+			}
+			out[i] = v
+		case int, int8, int16, int32, int64, uint, uint8, uint16, uint32, uint64, float32, float64, bool:
+			out[i] = fmt.Sprint(v)
+		default:
+			return nil, false
+		}
+	}
+	return out, true
+}
+
 // Order renders req's ORDER BY; every column takes the sort direction.
 func (w Where) Order(req RowsRequest) string {
 	fields := req.OrderFields()
