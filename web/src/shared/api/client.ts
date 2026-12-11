@@ -15,6 +15,7 @@ import {
   QueryResponse,
   ReadOnlyState,
 } from "@/shared/types/query";
+import type { ExplainRequest, PlanResult } from "@/shared/types/plan";
 import {
   CsvImportOptions,
   CsvImportResponse,
@@ -269,6 +270,14 @@ export const api = {
         body: JSON.stringify(body),
       },
     );
+  },
+
+  /** How the database runs one statement; measuring runs it, for reads only. */
+  explain(body: ExplainRequest): Promise<PlanResult> {
+    return request<PlanResult>("/api/explain", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
   },
 
   query(body: QueryRequest): Promise<QueryResponse> {

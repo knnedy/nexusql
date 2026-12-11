@@ -33,7 +33,7 @@ type PlanStep struct {
 	Detail   []string   `json:"detail,omitempty"` // conditions, keys and notes as printed
 	FullScan bool       `json:"fullScan,omitempty"`
 	Rows     *float64   `json:"rows,omitempty"`   // expected rows out, per run of the step
-	Cost     *float64   `json:"cost,omitempty"`   // this step and its inputs, in the database's units
+	Cost     *float64   `json:"cost,omitempty"`   // this step and its inputs over every run expected, in the database's units
 	Actual   *float64   `json:"actual,omitempty"` // real rows out, per run
 	Loops    float64    `json:"loops,omitempty"`  // how often the step ran
 	Time     *float64   `json:"time,omitempty"`   // ms, this step and its inputs, every run

@@ -226,3 +226,5 @@
 /* Native scrollbars and form controls follow the theme. */
 :root { color-scheme: light; }
 .dark { color-scheme: dark; }
+/* The part of the statement the chosen plan step comes from; a shadow, so the text keeps its place. */
+.sql-code mark.sql-here { background: var(--nx-accent-tint); color: inherit; border-radius: 3px; box-shadow: 0 0 0 2px var(--nx-accent-tint); }

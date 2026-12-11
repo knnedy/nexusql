@@ -90,10 +90,15 @@ type node struct {
 	GroupKey     []string `json:"Group Key"`
 	SortMethod   string   `json:"Sort Method"`
 	RemovedByFil *float64 `json:"Rows Removed by Filter"`
+	Workers      float64  `json:"Workers Launched"`
 	Plans        []node   `json:"Plans"`
 }
 
-func (n node) step() db.PlanStep {
+func (n node) step() db.PlanStep { return n.stepIn(1, 1) }
+
+// stepIn reads n where procs processes run it side by side, each a loop of its own, and
+// the planner expects it to run runs times (the inner side of a nested loop).
+func (n node) stepIn(procs, runs float64) db.PlanStep {
 	s := db.PlanStep{
 		Op: sentence(n.NodeType), Table: n.Relation, Alias: n.Alias, Index: n.Index, Filter: n.Filter,
 		FullScan: n.NodeType == "Seq Scan",
@@ -101,12 +106,12 @@ func (n node) step() db.PlanStep {
 	if n.Alias == n.Relation {
 		s.Alias = ""
 	}
-	rows, cost := n.PlanRows, n.TotalCost
+	rows, cost := n.PlanRows, n.TotalCost*runs // Postgres prices one run
 	s.Rows, s.Cost = &rows, &cost
 	if n.JoinType != "" && n.JoinType != "Inner" {
 		s.Detail = append(s.Detail, strings.ToLower(n.JoinType)+" join")
 	}
-	for _, c := range []string{n.IndexCond, n.HashCond, n.MergeCond, n.JoinFilter, n.RecheckCond, n.Filter} {
+	for _, c := range []string{n.IndexCond, n.HashCond, n.MergeCond, n.JoinFilter, n.RecheckCond} {
 		if c != "" {
 			s.Detail = append(s.Detail, c)
 		}
@@ -121,17 +126,30 @@ func (n node) step() db.PlanStep {
 		s.Detail = append(s.Detail, n.SortMethod)
 	}
 	if n.ActualRows != nil {
-		s.Actual, s.Loops = n.ActualRows, n.ActualLoops
-		if n.ActualTime != nil { // Postgres times one run; the step's share is every run
-			t := *n.ActualTime * max(n.ActualLoops, 1)
+		// Postgres times one loop on average; a process's loops run one after another.
+		s.Actual, s.Loops = n.ActualRows, max(n.ActualLoops, 1)/procs
+		if n.ActualTime != nil {
+			t := *n.ActualTime * s.Loops
 			s.Time = &t
+		}
+		if procs > 1 && s.Loops <= 1 {
+			s.Loops = 1
+			s.Detail = append(s.Detail, fmt.Sprintf("%.0f processes; rows are per process", procs))
 		}
 		if n.RemovedByFil != nil && *n.RemovedByFil > 0 {
 			s.Detail = append(s.Detail, fmt.Sprintf("%.0f rows dropped by the filter", *n.RemovedByFil))
 		}
 	}
-	for _, c := range n.Plans {
-		s.Children = append(s.Children, c.step())
+	inner := procs
+	if n.Workers > 0 { // a Gather: its workers and the leader share what is under it
+		inner = n.Workers + 1
+	}
+	for i, c := range n.Plans {
+		r := runs
+		if n.NodeType == "Nested Loop" && i == 1 { // once for each row of the outer side
+			r *= max(n.Plans[0].PlanRows, 1)
+		}
+		s.Children = append(s.Children, c.stepIn(inner, r))
 	}
 	return s
 }

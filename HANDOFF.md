@@ -2043,3 +2043,15 @@ EditDialect.Plans {Measure, Statistics} (json "-"). studio.Explain(ExplainQuery{
 one statement, not an EXPLAIN/ANALYZE, reads only when measuring (clear messages); console
 schema; row counts of the tables read. POST /api/explain {sql, measure} -> plan + advice +
 canMeasure. Mutants all killed (comma joins found by a test).
+Step 3 DONE: the plan in the SQL dock. Explain beside Run (Ctrl+Shift+Enter; honours the
+selection); the right pane shows the last thing asked for (rows or plan). PlanPane: verdict
+sentence (lib/plan.ts verdict from the advice) with a fix that is written under the statement,
+selected, never run; "Cost a -> b since the last Explain" per statement; ribbon of own shares
+(cost, or time when measured; hot step amber, chosen coral); steps listbox (arrow keys) whose
+chosen step lights its table, conditions, ORDER BY or GROUP BY in the editor (mark.sql-here);
+Run and measure / Estimate only when the database can; Raw with Copy. Fixes found on the real
+render: costs now cover every expected run (inner side of a nested loop x outer rows, PG + MySQL);
+PG parallel sections time per process (Gather workers + leader); PG filter no longer doubled;
+SQLite keeps its own words (no lowercasing) and Raw is drawn from its rows; aliases are read
+apart from names ("b.title, a.name FROM books b" missed books). e2e console.spec explains, writes
+the index, runs only it, explains again.

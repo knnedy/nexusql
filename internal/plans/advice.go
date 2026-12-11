@@ -41,7 +41,8 @@ type Input struct {
 var (
 	ident = "(?:\"[^\"]+\"|`[^`]+`|\\[[^\\]]+\\]|[A-Za-z_][\\w$]*)"
 	// FROM, JOIN and the comma of FROM a, b; names that are no table of the schema are dropped.
-	fromJoin  = regexp.MustCompile(`(?i)(?:\bFROM|\bJOIN|,)\s*(` + ident + `(?:\.` + ident + `)?)(?:\s+(?:AS\s+)?(` + ident + `))?`)
+	fromJoin  = regexp.MustCompile(`(?i)(?:\bFROM|\bJOIN|,)\s*(` + ident + `(?:\.` + ident + `)?)`)
+	aliasNext = regexp.MustCompile(`^\s+(?:(?i:AS)\s+)?(` + ident + `)`)
 	compared  = regexp.MustCompile(`(?i)(?:(` + ident + `)\.)?(` + ident + `)\s*(?:=|<>|!=|<=|>=|<|>|\bIN\b|\bLIKE\b|\bILIKE\b|\bBETWEEN\b|\bIS\b)`)
 	whereTail = regexp.MustCompile(`(?is)\bWHERE\b(.*?)(?:\bGROUP\s+BY\b|\bORDER\s+BY\b|\bLIMIT\b|\bHAVING\b|\bWINDOW\b|$)`)
 )
@@ -51,15 +52,17 @@ func bare(name string) string { return strings.Trim(name, "\"`[]") }
 // aliases maps each name a table goes by in sql to the table, for tables in schema.
 func aliases(sql string, schema *db.Schema) map[string]string {
 	out := map[string]string{}
-	for _, m := range fromJoin.FindAllStringSubmatch(sql, -1) {
-		parts := strings.Split(m[1], ".")
+	// The alias is read apart, so a keyword after a name ("a.name FROM t") is left to match;
+	// a keyword read as an alias ("FROM t WHERE") names no step.
+	for _, at := range fromJoin.FindAllStringSubmatchIndex(sql, -1) {
+		parts := strings.Split(sql[at[2]:at[3]], ".")
 		table := bare(parts[len(parts)-1])
 		if _, ok := schema.Table(table); !ok {
 			continue
 		}
 		out[table] = table
-		if m[2] != "" { // a keyword taken for an alias (FROM t WHERE) names no step
-			out[bare(m[2])] = table
+		if a := aliasNext.FindStringSubmatch(sql[at[1]:]); a != nil {
+			out[bare(a[1])] = table
 		}
 	}
 	return out

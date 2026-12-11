@@ -23,33 +23,34 @@ func (p *provider) Explain(ctx context.Context, st sqlscan.Statement, opts db.Ex
 	if err != nil {
 		return db.Plan{}, err
 	}
-	type row struct {
-		id, parent int64
-		step       db.PlanStep
-	}
-	var rows []row
+	var rows []planRow
 	for _, r := range res.Rows {
 		if len(r) < 4 {
 			continue
 		}
 		id, _ := r[0].(int64)
 		parent, _ := r[1].(int64)
-		rows = append(rows, row{id, parent, step(fmt.Sprint(r[3]))})
+		rows = append(rows, planRow{id, parent, fmt.Sprint(r[3])})
 	}
 	var build func(parent int64) []db.PlanStep
 	build = func(parent int64) []db.PlanStep {
 		var out []db.PlanStep
 		for _, r := range rows {
 			if r.parent == parent {
-				s := r.step
+				s := step(r.detail)
 				s.Children = build(r.id)
 				out = append(out, s)
 			}
 		}
 		return out
 	}
-	steps := build(0)
-	return db.Plan{Steps: steps, Raw: "QUERY PLAN\n" + rawTree(steps, "")}, nil
+	return db.Plan{Steps: build(0), Raw: "QUERY PLAN\n" + rawTree(rows, 0, "")}, nil
+}
+
+// planRow is one row of EXPLAIN QUERY PLAN.
+type planRow struct {
+	id, parent int64
+	detail     string
 }
 
 var (
@@ -69,7 +70,7 @@ func step(detail string) db.PlanStep {
 		s.Table, s.Alias = m[2], m[3]
 	}
 	if m[4] != "" {
-		s.Detail = []string{strings.ToLower(m[4])}
+		s.Detail = []string{m[4]}
 		if i := usingIdx.FindStringSubmatch(m[4]); i != nil {
 			s.Index = i[1]
 		}
@@ -87,30 +88,22 @@ func sentence(s string) string {
 	return strings.ToUpper(s[:1]) + s[1:]
 }
 
-// rawTree draws the steps the way the sqlite3 shell does.
-func rawTree(steps []db.PlanStep, indent string) string {
+// rawTree draws the rows under parent the way the sqlite3 shell does.
+func rawTree(rows []planRow, parent int64, indent string) string {
+	var under []planRow
+	for _, r := range rows {
+		if r.parent == parent {
+			under = append(under, r)
+		}
+	}
 	var b strings.Builder
-	for i, s := range steps {
+	for i, r := range under {
 		branch, next := "|--", "|  "
-		if i == len(steps)-1 {
+		if i == len(under)-1 {
 			branch, next = "`--", "   "
 		}
-		b.WriteString(indent + branch + rawLine(s) + "\n")
-		b.WriteString(rawTree(s.Children, indent+next))
+		b.WriteString(indent + branch + r.detail + "\n")
+		b.WriteString(rawTree(rows, r.id, indent+next))
 	}
 	return b.String()
-}
-
-func rawLine(s db.PlanStep) string {
-	if s.Alias == "" {
-		return strings.Join(s.Detail, " ")
-	}
-	words := []string{strings.ToUpper(s.Op), s.Alias}
-	if s.Table != "" {
-		words = []string{strings.ToUpper(s.Op), s.Table, "AS", s.Alias}
-	}
-	if len(s.Detail) > 0 {
-		words = append(words, strings.ToUpper(s.Detail[0]))
-	}
-	return strings.Join(words, " ")
 }

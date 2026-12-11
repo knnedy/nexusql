@@ -79,12 +79,30 @@ func treePlan(lines []string) db.Plan {
 	}
 	plan := db.Plan{Costs: true}
 	for _, r := range roots {
-		plan.Steps = append(plan.Steps, settle(*r))
+		st := settle(*r)
+		spread(&st, 1)
+		plan.Steps = append(plan.Steps, st)
 	}
 	if len(plan.Steps) > 0 && plan.Steps[0].Time != nil {
 		plan.Time = *plan.Steps[0].Time
 	}
 	return plan
+}
+
+// spread prices each step over every run expected: MySQL prices a nested loop's inner side
+// once, and it runs for each row of the outer side.
+func spread(s *db.PlanStep, runs float64) {
+	if s.Cost != nil {
+		c := *s.Cost * runs
+		s.Cost = &c
+	}
+	for i := range s.Children {
+		r := runs
+		if strings.HasPrefix(s.Op, "Nested loop") && i == 1 && s.Children[0].Rows != nil {
+			r *= max(*s.Children[0].Rows, 1)
+		}
+		spread(&s.Children[i], r)
+	}
 }
 
 // settle gives a filter's condition to the table scan under it, where the rows are kept.

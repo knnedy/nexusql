@@ -4,11 +4,15 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } fr
 import Editor from "react-simple-code-editor";
 import Prism from "prismjs";
 import "prismjs/components/prism-sql";
-import { AlertTriangle, Check, ChevronDown, ChevronUp, Clock, Copy, Eraser, Loader2, Maximize2, Minimize2, Play, Save, SquareTerminal } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, ChevronUp, Clock, Copy, Eraser, ListTree, Loader2, Maximize2, Minimize2, Play, Save, SquareTerminal } from "lucide-react";
+import { useExplain } from "../hooks/use-explain";
 import { useRunQuery } from "../hooks/use-run-query";
 import { useSavedQueries } from "../hooks/use-saved-queries";
 import { useSavedQuery } from "../hooks/use-saved-query";
 import { DeleteQueryDialog, NamePopover, OpenQueryChip, SavedMenu } from "./saved-queries";
+import { PlanPane } from "./plan-pane";
+import { change, flatten, num, stepRanges } from "../lib/plan";
+import type { PlanResult } from "@/shared/types/plan";
 import type { SavedQuery } from "@/shared/types/queries";
 import { clampHeight, errorLine, isNumeric, loadHistory, MIN_DOCK, nearMiss, saveHistory, toRecords, toRun, type HistoryEntry } from "../lib/console";
 import { toCsv } from "@/shared/lib/csv";
@@ -61,6 +65,19 @@ function currentProject(): string | null {
   }
 }
 
+/** SQL highlighted, with ranges marked: where the chosen plan step comes from. */
+function highlighted(code: string, marks: [number, number][]): string {
+  const hl = (part: string) => Prism.highlight(part, Prism.languages.sql, "sql");
+  let at = 0;
+  let html = "";
+  for (const [a, b] of marks) {
+    if (a < at) continue;
+    html += hl(code.slice(at, a)) + `<mark class="sql-here">${hl(code.slice(a, b))}</mark>`;
+    at = b;
+  }
+  return html + hl(code.slice(at));
+}
+
 const linesLabel = ([a, b]: [number, number]) => (a === b ? `selection, line ${a}` : `selection, lines ${a}–${b}`);
 
 /** The SQL console, docked under the stage; collapsing keeps the editor and the result. */
@@ -92,6 +109,13 @@ export function SqlDock({
   const editorRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ y: number; h: number } | null>(null);
   const runQuery = useRunQuery();
+  const explainQuery = useExplain();
+  // The pane shows the last thing asked for: rows from Run, or a plan from Explain.
+  const [pane, setPane] = useState<"result" | "plan">("result");
+  const [explained, setExplained] = useState<{ sql: string; measure: boolean } | null>(null);
+  const [step, setStep] = useState("0");
+  const [planChange, setPlanChange] = useState<string | null>(null);
+  const lastPlans = useRef(new Map<string, PlanResult>());
   const toast = useToast();
   const savedQueries = useSavedQueries(project);
   const saved = useSavedQuery(project, sql);
@@ -109,6 +133,12 @@ export function SqlDock({
   const miss = errorText ? nearMiss(errorText, tables, ranSql) : null;
   const failedLine = miss ? errorLine(ranSql, miss.wrong) : null;
   const shown = maximized ? maxHeight() : clampHeight(height, maxHeight());
+  const plan = pane === "plan" ? explainQuery.data : undefined;
+  const planRows = plan ? flatten(plan.steps) : [];
+  const chosen = planRows.find((r) => r.path.join(".") === step)?.step;
+  const planAt = explained && plan ? sql.indexOf(explained.sql) : -1;
+  const marks: [number, number][] = chosen && planAt >= 0 ? stepRanges(explained!.sql, chosen).map(([a, b]) => [a + planAt, b + planAt]) : [];
+  const explainError = pane === "plan" && explainQuery.isError ? (explainQuery.error instanceof Error ? explainQuery.error.message : "Explain failed") : "";
 
   useEffect(() => {
     try {
@@ -182,8 +212,43 @@ export function SqlDock({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openRequest]);
 
+  function explain(measure = false, again?: string) {
+    if ((!again && !sql.trim()) || explainQuery.isPending) return;
+    const area = editorRef.current?.querySelector("textarea");
+    const target = again ?? toRun(sql, area?.selectionStart ?? 0, area?.selectionEnd ?? 0).sql;
+    setPendingConfirm(false);
+    setPane("plan");
+    setExplained({ sql: target, measure });
+    explainQuery.mutate(
+      { sql: target, measure },
+      {
+        onSuccess: (data) => {
+          const before = lastPlans.current.get(target);
+          setPlanChange(before ? change(before, data) : null);
+          lastPlans.current.set(target, data);
+          setStep((data.advice?.step ?? [0]).join("."));
+        },
+      },
+    );
+  }
+
+  // The fix goes under the statement, selected, so Run selection runs it and nothing else.
+  function writeFix(fix: string) {
+    const head = sql.trimEnd();
+    const text = `${fix.replace(/;?\s*$/, "")};`;
+    const next = head ? `${head}\n\n${text}` : text;
+    setSql(next);
+    requestAnimationFrame(() => {
+      const area = editorRef.current?.querySelector("textarea");
+      if (!area) return;
+      area.focus();
+      area.setSelectionRange(next.length - text.length, next.length); // fires "select"
+    });
+  }
+
   function run() {
     if (!sql.trim() || runQuery.isPending) return;
+    setPane("result");
     const area = editorRef.current?.querySelector("textarea");
     // A confirmation re-runs what was asked about, not a new selection.
     const target = pendingConfirm ? { sql: ranSql, lines: ranLines } : toRun(sql, area?.selectionStart ?? 0, area?.selectionEnd ?? 0);
@@ -244,7 +309,19 @@ export function SqlDock({
     setHeight(clampHeight(to, maxHeight()));
   }
 
-  const status = runQuery.isPending ? (
+  const status = pane === "plan" ? (
+    explainQuery.isPending ? (
+      <span className="text-fg-subtle">Explaining…</span>
+    ) : explainError ? (
+      <span className="text-danger">Could not explain</span>
+    ) : plan ? (
+      <span className="truncate">
+        {!open && <span className="font-mono text-fg-subtle">{explained?.sql.replace(/\s+/g, " ").slice(0, 60)} · </span>}
+        Plan · {plural(planRows.length, "step")}
+        {plan.measured && <span className="tabular-nums"> · {num(plan.time ?? 0)} ms</span>}
+      </span>
+    ) : null
+  ) : runQuery.isPending ? (
     <span className="text-fg-subtle">Running…</span>
   ) : confirming ? (
     <span className="text-warn">Waiting for confirmation</span>
@@ -377,6 +454,13 @@ export function SqlDock({
               <Eraser aria-hidden />
               <span className="max-sm:sr-only">Clear</span>
             </Button>
+            <Button size="sm" disabled={!sql.trim() || explainQuery.isPending} onClick={() => explain()}>
+              {explainQuery.isPending ? <Loader2 aria-hidden className="motion-safe:animate-spin" /> : <ListTree aria-hidden />}
+              <span className="max-sm:sr-only">{hasSelection ? "Explain selection" : "Explain"}</span>
+              <span aria-hidden className="ml-0.5 rounded-sm border border-current/25 px-1 text-caption leading-4 max-md:hidden">
+                Ctrl ⇧ ↵
+              </span>
+            </Button>
             <Button size="sm" variant={confirming ? "danger" : "primary"} disabled={!sql.trim() || runQuery.isPending} onClick={run}>
               {runQuery.isPending ? <Loader2 aria-hidden className="motion-safe:animate-spin" /> : <Play aria-hidden />}
               {confirming ? "Confirm & Run" : hasSelection ? "Run selection" : "Run"}
@@ -403,7 +487,8 @@ export function SqlDock({
             onKeyDown={(e) => {
               if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
                 e.preventDefault();
-                run();
+                if (e.shiftKey) explain();
+                else run();
               }
               if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s" && project) {
                 e.preventDefault(); // not the browser's Save Page
@@ -430,7 +515,7 @@ export function SqlDock({
                 setSql(v);
                 if (pendingConfirm || runQuery.isError) reset();
               }}
-              highlight={(code) => Prism.highlight(code, Prism.languages.sql, "sql")}
+              highlight={(code) => highlighted(code, marks)}
               padding={14}
               placeholder="SELECT * FROM users LIMIT 10;"
               textareaClassName="outline-none"
@@ -439,13 +524,34 @@ export function SqlDock({
           </div>
 
           <div className="flex min-h-0 flex-col">
-            {confirming && (
+            {pane === "plan" && (
+              <>
+                {explainError && (
+                  <p role="alert" className="m-3 rounded-control border border-danger/40 bg-danger-tint px-3 py-2 font-mono text-label break-words text-danger">
+                    {explainError}
+                  </p>
+                )}
+                {explainQuery.isPending && !plan && <p className="m-auto text-label text-fg-subtle">Asking the database how it would run this…</p>}
+                {plan && (
+                  <PlanPane
+                    plan={plan}
+                    change={planChange}
+                    selected={step}
+                    onSelect={setStep}
+                    measuring={explainQuery.isPending}
+                    onMeasure={(measure) => explained && explain(measure, explained.sql)}
+                    onWrite={writeFix}
+                  />
+                )}
+              </>
+            )}
+            {pane === "result" && confirming && (
               <p role="alert" className="m-3 flex items-start gap-2 rounded-control border border-warn/40 bg-warn-tint px-3 py-2 text-label text-fg">
                 <AlertTriangle aria-hidden className="mt-px size-3.5 shrink-0 text-warn" />
                 This may change data, schema or settings, and there is no undo. Run it anyway?
               </p>
             )}
-            {runQuery.isError && (
+            {pane === "result" && runQuery.isError && (
               <div role="alert" className="m-3 rounded-control border border-danger/40 bg-danger-tint px-3 py-2 text-label text-fg">
                 <p translate="no" className="font-mono break-words text-danger">
                   {errorText}
@@ -466,8 +572,8 @@ export function SqlDock({
                 )}
               </div>
             )}
-            {!done && !confirming && !runQuery.isError && <p className="m-auto text-label text-fg-subtle">Results of the last query show here.</p>}
-            {shownSet && shownSet.columns.length > 0 && (
+            {pane === "result" && !done && !confirming && !runQuery.isError && <p className="m-auto text-label text-fg-subtle">Results of the last query show here.</p>}
+            {pane === "result" && shownSet && shownSet.columns.length > 0 && (
               <>
                 <div className={cx("flex h-8 shrink-0 items-center gap-1 border-b border-line pr-2 text-label text-fg-subtle", sets.length > 1 ? "pl-1" : "pl-3")}>
                   {sets.length > 1 ? (
@@ -514,7 +620,7 @@ export function SqlDock({
                 )}
               </>
             )}
-            {done && done.columns.length === 0 && <p className="m-auto text-label text-fg-subtle">The statement returns no rows.</p>}
+            {pane === "result" && done && done.columns.length === 0 && <p className="m-auto text-label text-fg-subtle">The statement returns no rows.</p>}
           </div>
         </div>
       )}

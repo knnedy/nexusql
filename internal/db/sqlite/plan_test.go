@@ -21,3 +21,15 @@ func TestPlanStepFromDetail(t *testing.T) {
 		}
 	}
 }
+
+// Names keep the case they were written in, in the step and in the raw plan.
+func TestPlanKeepsSQLiteWords(t *testing.T) {
+	if s := step("SEARCH p USING INDEX Pets_Name (name=?)"); s.Index != "Pets_Name" || s.Detail[0] != "USING INDEX Pets_Name (name=?)" {
+		t.Errorf("%+v", s)
+	}
+	raw := rawTree([]planRow{{2, 0, "SCAN b"}, {3, 0, "SEARCH Authors USING INDEX Authors_Id (id=?)"}, {5, 3, "CORRELATED SCALAR SUBQUERY 1"}, {7, 0, "USE TEMP B-TREE FOR ORDER BY"}}, 0, "")
+	want := "|--SCAN b\n|--SEARCH Authors USING INDEX Authors_Id (id=?)\n|  `--CORRELATED SCALAR SUBQUERY 1\n`--USE TEMP B-TREE FOR ORDER BY\n"
+	if raw != want {
+		t.Errorf("raw\n%s\nwant\n%s", raw, want)
+	}
+}

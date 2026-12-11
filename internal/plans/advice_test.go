@@ -182,3 +182,11 @@ func TestAMeasuredIndexAdviceKeepsTheRealRows(t *testing.T) {
 		t.Fatalf("%+v", a)
 	}
 }
+
+func TestAKeywordIsNoAlias(t *testing.T) {
+	plan := db.Plan{Steps: []db.PlanStep{{Alias: "c"}, {Alias: "o"}}}
+	plans.Resolve(&plan, `SELECT o.total, c.name FROM customers c JOIN orders o ON o.customer_id = c.id`, schema)
+	if plan.Steps[0].Table != "customers" || plan.Steps[1].Table != "orders" {
+		t.Fatalf("%+v", plan.Steps)
+	}
+}

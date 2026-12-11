@@ -1,10 +1,11 @@
 import { QueryClient } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { getDefaultNormalizer, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/shared/api/client";
 import { openProject, withClient } from "@/test/connection-cache";
+import type { PlanResult } from "@/shared/types/plan";
 import type { QueryResponse } from "@/shared/types/query";
 import type { SavedQuery } from "@/shared/types/queries";
 import { ToastProvider } from "@/shared/ui/toast";
@@ -315,4 +316,91 @@ it("opens a saved query asked for from elsewhere", async () => {
   );
   expect(editor()).toHaveValue("SELECT 9");
   expect(screen.getByRole("button", { name: "Saved query Refunds" })).toBeInTheDocument();
+});
+
+describe("Explain", () => {
+  const plan: PlanResult = {
+    steps: [{ op: "Nested loop", rows: 12400, cost: 1850, children: [
+      { op: "Seq scan", table: "customers", alias: "c", filter: "(country = 'Kenya')", fullScan: true, rows: 1900, cost: 1436 },
+      { op: "Index scan", table: "orders", alias: "o", index: "orders_customer_idx", rows: 6.5, cost: 258 },
+    ] }],
+    raw: "Nested Loop  (cost=0.00..1850.00 rows=12400 width=8)",
+    costs: true,
+    measured: false,
+    canMeasure: true,
+    advice: { kind: "index", step: [0, 0], table: "customers", column: "country", sql: "CREATE INDEX customers_country_idx ON customers (country)", share: 0.78, tableRows: 120000, rows: 1900 },
+  };
+  const sql = "SELECT * FROM customers c JOIN orders o ON o.customer_id = c.id WHERE c.country = 'Kenya'";
+
+  async function explain() {
+    await userEvent.click(editor());
+    await userEvent.paste(sql);
+    await userEvent.keyboard("{Control>}{Shift>}{Enter}{/Shift}{/Control}");
+  }
+
+  it("explains on Ctrl+Shift+Enter: the verdict, then the steps with the advice's step chosen", async () => {
+    const explainSpy = vi.spyOn(api, "explain").mockResolvedValue(plan);
+    const query = vi.spyOn(api, "query");
+    renderDock();
+    await explain();
+    expect(explainSpy).toHaveBeenCalledWith({ sql, measure: false });
+    expect(await screen.findByText(/would let it go straight to them/)).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Plan · 3 steps");
+    const steps = screen.getByRole("listbox", { name: "Steps" });
+    expect(screen.getByRole("option", { selected: true })).toHaveTextContent(/Seq scan\s*customers/);
+    await userEvent.click(steps);
+    await userEvent.keyboard("{ArrowDown}");
+    expect(screen.getByRole("option", { selected: true })).toHaveTextContent(/Index scan\s*orders/);
+    // The statement lights the chosen step's table.
+    expect(document.querySelector("mark")).toHaveTextContent("orders o");
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it("writes the fix into the editor, selected to run, and never runs it", async () => {
+    vi.spyOn(api, "explain").mockResolvedValue(plan);
+    const query = vi.spyOn(api, "query");
+    renderDock();
+    await explain();
+    await userEvent.click(await screen.findByRole("button", { name: "Write the index into the editor" }));
+    expect(editor()).toHaveValue(`${sql}\n\nCREATE INDEX customers_country_idx ON customers (country);`);
+    const area = editor() as HTMLTextAreaElement;
+    await waitFor(() => expect(area.value.slice(area.selectionStart, area.selectionEnd)).toBe("CREATE INDEX customers_country_idx ON customers (country);"));
+    expect(area).toHaveFocus();
+    expect(screen.getByRole("button", { name: /Run selection/ })).toBeInTheDocument();
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it("measures on request, then says what changed since the last Explain", async () => {
+    const explainSpy = vi.spyOn(api, "explain").mockResolvedValueOnce(plan).mockResolvedValueOnce({
+      ...plan, measured: true, time: 6.2, advice: undefined,
+      steps: [{ op: "Index scan", table: "customers", cost: 96, rows: 12, actual: 1904, time: 6.2 }],
+    });
+    renderDock();
+    await explain();
+    await userEvent.click(await screen.findByRole("button", { name: "Run and measure" }));
+    expect(explainSpy).toHaveBeenLastCalledWith({ sql, measure: true });
+    expect(await screen.findByText("Cost 1,850 → 96 since the last Explain (−95%)")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Plan · 1 step · 6.2 ms");
+    expect(screen.getByRole("button", { name: "Estimate only" })).toBeInTheDocument();
+  });
+
+  it("offers no measuring where the database cannot, and shows the raw plan", async () => {
+    vi.spyOn(api, "explain").mockResolvedValue({ ...plan, canMeasure: false });
+    renderDock();
+    await explain();
+    await screen.findByText(/would let it go straight to them/);
+    expect(screen.queryByRole("button", { name: "Run and measure" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Raw" }));
+    expect(screen.getByText(plan.raw, { normalizer: getDefaultNormalizer({ collapseWhitespace: false }) })).toBeInTheDocument();
+  });
+
+  it("shows why a statement cannot be explained, and Run brings the rows back", async () => {
+    vi.spyOn(api, "explain").mockRejectedValue(new Error("explain one statement at a time: select it first"));
+    vi.spyOn(api, "query").mockResolvedValue(pets);
+    renderDock();
+    await explain();
+    expect(await screen.findByRole("alert")).toHaveTextContent("explain one statement at a time");
+    await userEvent.keyboard("{Control>}{Enter}{/Control}");
+    expect(await screen.findByRole("cell", { name: "Rex" })).toBeInTheDocument();
+  });
 });
