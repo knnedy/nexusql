@@ -2015,3 +2015,13 @@ counts, Copy preview, Download = link to /api/dump?download=1 (the token cookie 
 adds that cookie since its Authorization header doesn't ride browser downloads). Toast says
 "Downloading" for the stream. e2e: preview stops at 20, download holds all 25 rows + CREATE.
 FEATURE COMPLETE on feat/data-dump, not merged.
+MERGED feat/data-dump into main 2026-12-11 (ff to d99663f, full-check green).
+
+### QUERY PLANS (feat/query-plans, 2026-12-11)
+Comp .impeccable/mocks/query-plans.html v2 approved ("step it up"): verdict sentence with a fix
+written into the editor (never run), own-share cost ribbon, selected step highlights its SQL
+(coral), measured mode flags guesses off by 10x (ANALYZE action), before/after delta on
+re-explain, SQLite steps only, Raw. Plan: (1) plans from each database, (2) studio advice + API,
+(3) dock UI.
+fix(console): sqlscan now reads MariaDB's ANALYZE SELECT/INSERT/... as returning rows (the
+console showed nothing for it); ANALYZE TABLE and Postgres ANALYZE unchanged.

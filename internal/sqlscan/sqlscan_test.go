@@ -106,6 +106,9 @@ func TestClassify(t *testing.T) {
 		{sqlscan.MySQL, "CHECK TABLE t", false, true},
 		{sqlscan.MySQL, "CHECKSUM TABLE t, u", false, true},
 		{sqlscan.MySQL, "ANALYZE TABLE t", true, true},
+		{sqlscan.MySQL, "ANALYZE SELECT * FROM t", false, true}, // MariaDB: runs it, returns the plan
+		{sqlscan.MySQL, "ANALYZE FORMAT=JSON SELECT 1", false, true},
+		{sqlscan.MySQL, "ANALYZE DELETE FROM t", true, true},
 		{sqlscan.MySQL, "OPTIMIZE NO_WRITE_TO_BINLOG TABLE t", true, true},
 		{sqlscan.MySQL, "REPAIR TABLE t", true, true},
 		{sqlscan.MySQL, "HELP 'contents'", false, true},

@@ -215,7 +215,14 @@ func classify(text string, words []string) Statement {
 		// What they run is unseen, so it may write; OUT parameters, cursors and
 		// prepared SELECTs come back as a result set.
 		s.Write, s.Rows = true, true
-	case "CHECK", "CHECKSUM", "ANALYZE", "OPTIMIZE", "REPAIR":
+	case "ANALYZE":
+		if has("SELECT", "INSERT", "UPDATE", "DELETE", "REPLACE") { // MariaDB: runs it, returns the plan
+			s.Write, s.Rows = has("INSERT", "UPDATE", "DELETE", "REPLACE", "INTO"), true
+			break
+		}
+		s.Rows = has("TABLE") // MySQL's ANALYZE TABLE reports a row per table; Postgres's ANALYZE none
+		s.Write = true
+	case "CHECK", "CHECKSUM", "OPTIMIZE", "REPAIR":
 		// MySQL's ... TABLE forms report a row per table; Postgres's ANALYZE returns none.
 		s.Rows = has("TABLE")
 		s.Write = !s.Rows || words[0] != "CHECK" && words[0] != "CHECKSUM"
