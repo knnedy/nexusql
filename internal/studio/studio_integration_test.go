@@ -13,6 +13,7 @@ import (
 	"github.com/knnedy/nexusql/internal/db"
 	"github.com/knnedy/nexusql/internal/db/dbtest"
 	_ "github.com/knnedy/nexusql/internal/db/mysql"
+	"github.com/knnedy/nexusql/internal/rowdiff"
 	"github.com/knnedy/nexusql/internal/studio"
 )
 
@@ -406,6 +407,18 @@ func compareRowsTyped(t *testing.T, uri func(*testing.T) string, create, insert,
 	if d := tb.Changed[0].Differs; len(d) != 1 || d[0] != "note" {
 		t.Errorf("differs %v, want [note]: %+v", d, tb.Changed[0])
 	}
+	// The other side's rows, written as SQL here, leave nothing to tell apart.
+	run(t, s, `DELETE FROM kinds`)
+	m, err := s.MatchRowsWith(ctx, there.ProjectID, "", false, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.MatchRowsWith(ctx, there.ProjectID, "", true, m.SQL); err != nil {
+		t.Fatalf("%v\n%s", err, m.SQL)
+	}
+	if got, err = s.CompareRowsWith(ctx, there.ProjectID, ""); err != nil || got.Tables[0].Counts != (rowdiff.Counts{}) {
+		t.Errorf("after matching: %+v %v\n%s", got.Tables[0], err, m.SQL)
+	}
 }
 
 func TestCompareRowsTypedPostgres(t *testing.T) {
@@ -422,4 +435,35 @@ func TestCompareRowsTypedMySQL(t *testing.T) {
 		`INSERT INTO kinds VALUES (UNHEX('7B0E3C1A2F4D4A7E9A513C2B1D0E9F88'), 10.50, 0.1, '2026-12-12 10:00:00.250', '2026-12-12', '{"b": 1, "a": [1, 2]}', X'DEADBEEF', TRUE, 'same'),
 			(UNHEX('0B0E3C1A2F4D4A7E9A513C2B1D0E9F88'), NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'same')`,
 		`UPDATE kinds SET note = 'changed' WHERE price IS NULL`)
+}
+
+// Rows written with their identity keep it, and the counter moves past them.
+func TestMatchRowsIdentityPostgres(t *testing.T) {
+	ctx := context.Background()
+	s := newService(t)
+	create := `CREATE TABLE pets (id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY, name text)`
+	there, err := s.Connect(ctx, dbtest.PostgresDB(t), "there")
+	if err != nil {
+		t.Fatal(err)
+	}
+	run(t, s, create, `INSERT INTO pets (name) VALUES ('Rex'), ('Tom'), ('Kit')`)
+	if _, err := s.Connect(ctx, dbtest.PostgresDB(t), "here"); err != nil {
+		t.Fatal(err)
+	}
+	run(t, s, create, `INSERT INTO pets (name) VALUES ('Rex'), ('Tom')`)
+	m, err := s.MatchRowsWith(ctx, there.ProjectID, "", false, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(m.SQL, `OVERRIDING SYSTEM VALUE VALUES`) {
+		t.Errorf("SQL:\n%s", m.SQL)
+	}
+	if _, err := s.MatchRowsWith(ctx, there.ProjectID, "", true, m.SQL); err != nil {
+		t.Fatal(err)
+	}
+	run(t, s, `INSERT INTO pets (name) VALUES ('Ivy')`)
+	res, err := s.Query(ctx, `SELECT id FROM pets WHERE name = 'Ivy'`, false)
+	if err != nil || fmt.Sprint(res.Rows) != "[[4]]" {
+		t.Errorf("the next pet: %v %v", res.Rows, err)
+	}
 }

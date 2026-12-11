@@ -855,3 +855,73 @@ func TestSnapshots(t *testing.T) {
 		}
 	}
 }
+
+func TestCompareRows(t *testing.T) {
+	h := newAPI(t)
+	connectTo := func(name string, sql ...string) string {
+		t.Helper()
+		path := filepath.Join(t.TempDir(), name+".db")
+		w := call(h, "POST", "/connect", `{"uri":"sqlite://`+path+`","name":"`+name+`","create":true}`)
+		var res struct{ ProjectID string }
+		if err := json.Unmarshal(w.Body.Bytes(), &res); err != nil || res.ProjectID == "" {
+			t.Fatalf("connect %s: %d %s", name, w.Code, w.Body)
+		}
+		for _, q := range sql {
+			if w := call(h, "POST", "/query", `{"sql":"`+q+`","confirmed":true}`); w.Code != http.StatusOK {
+				t.Fatalf("%s: %d %s", q, w.Code, w.Body)
+			}
+		}
+		return res.ProjectID
+	}
+	other := connectTo("other", "CREATE TABLE pets (id INTEGER PRIMARY KEY, name TEXT)", "INSERT INTO pets VALUES (1, 'Rex'), (2, 'Tom')")
+	connectTo("here", "CREATE TABLE pets (id INTEGER PRIMARY KEY, name TEXT)", "INSERT INTO pets VALUES (1, 'Rex'), (2, 'Tom'), (3, 'Kit')")
+
+	w := call(h, "GET", "/projects/"+other+"/compare/rows", "")
+	var got struct {
+		There  struct{ Name string }
+		Tables []struct {
+			Name                string
+			Counts              struct{ Changed, OnlyHere, OnlyThere int }
+			Changed             []any
+			OnlyHere, OnlyThere [][]any
+			NotCompared         []string
+		}
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || w.Code != http.StatusOK {
+		t.Fatalf("compare rows: %d %s", w.Code, w.Body)
+	}
+	if got.There.Name != "other" || len(got.Tables) != 1 || got.Tables[0].Counts.OnlyHere != 1 || got.Tables[0].Counts.OnlyThere != 0 || got.Tables[0].OnlyThere == nil ||
+		got.Tables[0].Changed == nil || got.Tables[0].NotCompared == nil {
+		t.Fatalf("compare rows = %s", w.Body)
+	}
+	if w := call(h, "GET", "/projects/ghost/compare/rows", ""); w.Code != http.StatusNotFound {
+		t.Errorf("unknown project: %d %s", w.Code, w.Body)
+	}
+
+	w = call(h, "GET", "/projects/"+other+"/match/rows", "")
+	var m struct {
+		SQL     string
+		Deletes []struct {
+			Table string
+			Rows  int
+		}
+		Skipped []string
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &m); err != nil || w.Code != http.StatusOK || m.SQL != `DELETE FROM "pets" WHERE "id" = 3;` || m.Skipped == nil || len(m.Deletes) != 1 {
+		t.Fatalf("match rows: %d %s", w.Code, w.Body)
+	}
+	body, _ := json.Marshal(map[string]string{"sql": "DELETE FROM pets;"})
+	if w := call(h, "POST", "/projects/"+other+"/match/rows", string(body)); w.Code != http.StatusConflict {
+		t.Errorf("other SQL than the script: %d %s", w.Code, w.Body)
+	}
+	body, _ = json.Marshal(map[string]string{"sql": m.SQL})
+	if w := call(h, "POST", "/projects/"+other+"/match/rows", string(body)); w.Code != http.StatusCreated {
+		t.Fatalf("run match rows: %d %s", w.Code, w.Body)
+	}
+	if w := call(h, "GET", "/projects/"+other+"/compare/rows", ""); !strings.Contains(w.Body.String(), `"counts":{"changed":0,"onlyHere":0,"onlyThere":0}`) {
+		t.Errorf("after matching: %s", w.Body)
+	}
+	if w := call(h, "GET", "/projects/"+other+"/match/rows", ""); !strings.Contains(w.Body.String(), `"sql":"","statements":0,"deletes":[],"skipped":[]`) {
+		t.Errorf("nothing left to match: %s", w.Body)
+	}
+}

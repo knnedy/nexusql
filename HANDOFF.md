@@ -2068,3 +2068,12 @@ reason: no key, keys differ, over Config.CompareRowsRead rows (1M). Over Compare
 hex, times UTC, decoded JSON sorted). studio.CompareRowsWith(id, schema) keeps the other
 connection open (openThere). db.Cursor moved from dump. Integration: typed rows on PG + MySQL
 compare equal. Mutants all killed but the unique-key read order (equivalent on SQLite).
+Step 2 DONE: rowdiff.Match writes the SQL that gives here there's rows: inserts (parents
+first, seed.Order; OVERRIDING + CatchUp as the dump), then updates (only the columns that
+differ; rows changed alike share one WHERE key IN), then deletes (children first); composite
+keys by AND; tables over the listed cap are Skipped with a pointer to Export SQL data.
+studio.MatchRowsWith(id, schema, run, expect): same kind of database only, BEGIN/COMMIT when
+more than one statement, runs only the SQL shown (409 otherwise), read-only refuses.
+GET /api/projects/{id}/compare/rows, GET|POST /api/projects/{id}/match/rows (write deadline
+lifted; lists never null). Integration: typed rows on PG + MySQL rewritten by the SQL compare
+equal; PG identity insert keeps ids and moves the counter. Mutants all killed.

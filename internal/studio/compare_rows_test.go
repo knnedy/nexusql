@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/knnedy/nexusql/internal/db/dbtest"
@@ -160,5 +161,116 @@ func TestCompareRowsLimits(t *testing.T) {
 	c := table(t, got, "customers")
 	if !c.TooMany || c.Counts != (rowdiff.Counts{Changed: 2, OnlyHere: 2, OnlyThere: 1}) || c.Changed != nil || c.OnlyHere != nil || c.OnlyThere != nil {
 		t.Errorf("5 differences over 4 listed, the last only there: %+v", c)
+	}
+}
+
+func TestMatchRowsWith(t *testing.T) {
+	ctx := context.Background()
+	s, there := twoShops(t, studio.Config{})
+	m, err := s.MatchRowsWith(ctx, there, "", false, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"BEGIN;\n",
+		`INSERT INTO "customers" ("id", "name", "country") VALUES` + "\n  (5, 'Ed', 'Peru');",
+		`UPDATE "customers" SET "country" = 'Chile' WHERE "id" IN (2, 4);`,
+		`UPDATE "tags" SET "uses" = 2 WHERE "name" = 'b';`,
+		`DELETE FROM "customers" WHERE "id" IN (6, 7);`,
+		"\nCOMMIT;",
+	} {
+		if !strings.Contains(m.SQL, want) {
+			t.Errorf("no %q in\n%s", want, m.SQL)
+		}
+	}
+	if n := strings.Count(m.SQL, `UPDATE "customers" SET "country" = 'Chile'`); n != 1 {
+		t.Errorf("rows changed alike share one UPDATE, not %d", n)
+	}
+	if fmt.Sprint(m.Deletes) != "[{customers 2 [6 7]}]" || len(m.Skipped) != 0 {
+		t.Errorf("deletes %v skipped %v", m.Deletes, m.Skipped)
+	}
+	if strings.Index(m.SQL, "INSERT") > strings.Index(m.SQL, "UPDATE") || strings.Index(m.SQL, "UPDATE") > strings.Index(m.SQL, "DELETE") {
+		t.Errorf("inserts, then updates, then deletes:\n%s", m.SQL)
+	}
+
+	if _, err := s.MatchRowsWith(ctx, there, "", true, m.SQL+" "); !errors.Is(err, studio.ErrConflict) {
+		t.Errorf("ran SQL that is not what was shown: %v", err)
+	}
+	if _, err := s.MatchRowsWith(ctx, there, "", true, m.SQL); err != nil {
+		t.Fatal(err)
+	}
+	// What it ran leaves nothing to tell apart.
+	got, err := s.CompareRowsWith(ctx, there, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tb := range got.Tables {
+		if tb.Counts != (rowdiff.Counts{}) {
+			t.Errorf("%s still differs: %+v", tb.Name, tb)
+		}
+	}
+	if _, err := s.MatchRowsWith(ctx, there, "", true, ""); !errors.Is(err, studio.ErrInvalid) {
+		t.Errorf("nothing left to run: %v", err)
+	}
+}
+
+func TestMatchRowsSkipsWhatIsNotListed(t *testing.T) {
+	s, there := twoShops(t, studio.Config{CompareRowsListed: 4})
+	m, err := s.MatchRowsWith(context.Background(), there, "", false, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(m.SQL, `"customers"`) || fmt.Sprint(m.Skipped) != "[customers: 5 differences, more than Compare lists; copy its rows with Export, SQL data, instead]" {
+		t.Errorf("skipped %v\n%s", m.Skipped, m.SQL)
+	}
+}
+
+// Parents go in before their children and out after them; a two-column key names each row.
+func TestMatchRowsKeepsKeysWhole(t *testing.T) {
+	ctx := context.Background()
+	s := newService(t)
+	schema := []string{`CREATE TABLE authors (id INTEGER PRIMARY KEY, name TEXT)`,
+		`CREATE TABLE books (id INTEGER PRIMARY KEY, author_id INTEGER NOT NULL REFERENCES authors (id))`,
+		`CREATE TABLE book_tags (book_id INTEGER, tag TEXT, note TEXT, PRIMARY KEY (book_id, tag))`}
+	there, err := s.Connect(ctx, dbtest.SQLiteFile(t, "there.db"), "there")
+	if err != nil {
+		t.Fatal(err)
+	}
+	run(t, s, schema...)
+	run(t, s, `INSERT INTO authors VALUES (1, 'Ann'), (3, 'Cy'), (4, 'Di')`, `INSERT INTO books VALUES (1, 1), (3, 3)`,
+		`INSERT INTO book_tags VALUES (1, 'a', 'x'), (1, 'b', 'y')`)
+	if _, err := s.Connect(ctx, sqliteURI(t), "here"); err != nil {
+		t.Fatal(err)
+	}
+	run(t, s, schema...)
+	run(t, s, `INSERT INTO authors VALUES (1, 'Ann'), (2, 'Bo')`, `INSERT INTO books VALUES (1, 1), (2, 2)`,
+		`INSERT INTO book_tags VALUES (1, 'a', 'changed'), (1, 'c', 'z')`)
+
+	m, err := s.MatchRowsWith(ctx, there.ProjectID, "", false, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := func(s string) int {
+		i := strings.Index(m.SQL, s)
+		if i < 0 {
+			t.Fatalf("no %q in\n%s", s, m.SQL)
+		}
+		return i
+	}
+	if !(at(`INSERT INTO "authors"`) < at(`INSERT INTO "books"`) && at(`DELETE FROM "books"`) < at(`DELETE FROM "authors"`)) {
+		t.Errorf("parents in first, out last:\n%s", m.SQL)
+	}
+	at(`UPDATE "book_tags" SET "note" = 'x' WHERE "book_id" = 1 AND "tag" = 'a';`)
+	at(`INSERT INTO "authors" ("id", "name") VALUES` + "\n  (3, 'Cy'),\n  (4, 'Di');")
+	at(`DELETE FROM "book_tags" WHERE "book_id" = 1 AND "tag" = 'c';`)
+	if fmt.Sprint(m.Deletes) != "[{authors 1 [2]} {book_tags 1 [1, c]} {books 1 [2]}]" {
+		t.Errorf("deletes %v", m.Deletes)
+	}
+	if _, err := s.MatchRowsWith(ctx, there.ProjectID, "", true, m.SQL); err != nil {
+		t.Fatal(err)
+	}
+	m, err = s.MatchRowsWith(ctx, there.ProjectID, "", false, "")
+	if err != nil || m.SQL != "" || m.Statements != 0 {
+		t.Errorf("left after running: %q %v", m.SQL, err)
 	}
 }
