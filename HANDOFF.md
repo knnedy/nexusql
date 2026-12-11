@@ -2087,3 +2087,4 @@ again ("Same rows"). Here/there dots + Mark moved to marks.tsx. Query keys under
 null so data edits compare again. e2e compare.spec.ts covers it. Guidelines review done.
 FIX dev-url (fix/dev-url, 2026-12-12): make dev's banner prints Next's http://localhost:3000/ as "running at" (and opens it for a file), with the API on its own "api" line, so nobody edits the UI while looking at the embedded build on :7080.
 DOCS readme (docs/readme, 2026-12-12): README rewritten for what shipped since v0.4: query plans, compare by rows, snapshots, migrations, data dump, schema editing, sample, flags incl. -tls-cert/-tls-key, make dev on :3000, full-check before a release.
+FIX grid width (docs/readme, 2026-12-12): the Data grid sized its columns to the whole view and then added the 40px row-checkbox column, so every table overflowed and cut its last column; the checkboxes now come out of the same room.

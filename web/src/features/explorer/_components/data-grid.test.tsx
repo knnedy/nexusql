@@ -302,3 +302,26 @@ describe("DataGrid selection", () => {
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   });
 });
+
+describe("DataGrid width", () => {
+  it("fills the view without overflowing it, the row checkboxes included", () => {
+    const Real = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class {
+      constructor(private cb: ResizeObserverCallback) {}
+      observe(el: Element) {
+        Object.defineProperty(el, "clientWidth", { value: 1200, configurable: true });
+        this.cb([], this as unknown as ResizeObserver);
+      }
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+    try {
+      renderGrid({ selection: { ids: new Set(), onChange: () => {} } });
+      const width = parseInt(screen.getByRole("grid").closest("table")?.style.width ?? screen.getByRole("grid").style.width);
+      expect(width).toBeLessThanOrEqual(1200);
+      expect(width).toBeGreaterThan(1190); // text columns share what is left
+    } finally {
+      globalThis.ResizeObserver = Real;
+    }
+  });
+});

@@ -489,6 +489,7 @@ export default function DataGrid({
 
   // Widths start from each column's type and the view's width; a dragged width wins, per table.
   const [room, setRoom] = useState(0);
+  const checkboxes = picking ? SELECT_WIDTH : 0; // their column comes out of the same room
   const scrollRef = useCallback((el: HTMLDivElement | null) => {
     if (!el) return;
     const observer = new ResizeObserver(() => setRoom(el.clientWidth));
@@ -508,9 +509,9 @@ export default function DataGrid({
             const sub = field ? `${field.type}${field.isPrimaryKey ? " · PK" : ""}${field.generated ? " · generated" : ""}${target ? ` · → ${target}` : ""}` : "";
             return { name: col, type: field ? normalizeFieldType(field.type, provider) : null, sub };
           }),
-        room,
+        room - checkboxes,
       ),
-    [columns, columnVisibility, fieldMap, relationMap, provider, room],
+    [columns, columnVisibility, fieldMap, relationMap, provider, room, checkboxes],
   );
   const columnSizing = { ...autoSizes, ...userSizes };
 
