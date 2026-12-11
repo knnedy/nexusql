@@ -8,8 +8,11 @@ A local-first SQL data studio. See how your tables relate, browse and edit rows,
 ![The Diagram view of a bookshop database, with the books table selected and its details open](docs/assets/preview-canvas.png)
 _Diagram: tables grouped around the ones they link to, with the selected table's relationships, columns and checks._
 
-![The Data view of the orders table](docs/assets/preview-explorer.png)
-_Data: sort, search, filter and edit rows, and follow a key to the row it points at._
+![The Data view of the customers table](docs/assets/preview-explorer.png)
+_Data: sort, search, filter, edit, add and delete rows, and follow a key to the row it points at._
+
+![Compare by rows: the bookshop against a staging copy, table by table](docs/assets/preview-compare.png)
+_Compare: another project's rows beside this one's, changed values marked, and the SQL that makes them match._
 
 ---
 
