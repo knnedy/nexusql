@@ -2,7 +2,15 @@
 
 import { Popover } from "@base-ui/react/popover";
 import { Switch } from "@base-ui/react/switch";
-import { Check, ChevronDown, Copy, Download, ExternalLink, Loader2, Power } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  Copy,
+  Download,
+  ExternalLink,
+  Loader2,
+  Power,
+} from "lucide-react";
 import { useState } from "react";
 import { useApp } from "@/shared/hooks/use-app";
 import { progressText, releaseUrl, versionNote } from "@/shared/lib/app-status";
@@ -10,16 +18,24 @@ import { cx } from "@/shared/lib/cx";
 import { Button, buttonClass } from "@/shared/ui/button";
 import { POPUP } from "@/shared/ui/popup";
 
-const Dot = () => <span aria-hidden className="size-1.75 shrink-0 rounded-full bg-relation-line" />;
+const Dot = () => (
+  <span
+    aria-hidden
+    className="size-1.75 shrink-0 rounded-full bg-relation-line"
+  />
+);
 
 /** Marks a control that leads to an update. */
 export const UpdateTag = ({ updating }: { updating: boolean }) => (
-  <span className="rounded-full bg-accent-tint px-1.75 py-px text-caption font-semibold text-accent">{updating ? "Updating…" : "Update"}</span>
+  <span className="rounded-full bg-accent-tint px-1.75 py-px text-caption font-semibold text-accent">
+    {updating ? "Updating…" : "Update"}
+  </span>
 );
 
 /** Where NexusQL runs; opened, its version, updates and Quit. */
 export function AppMenu({ host }: { host: string }) {
-  const { app, phase, error, update, quit, setCheck, isSettingCheck } = useApp();
+  const { app, phase, error, update, quit, setCheck, isSettingCheck } =
+    useApp();
   if (!app) {
     return (
       <span className="hidden items-center gap-1.75 text-label text-fg-muted sm:inline-flex">
@@ -40,15 +56,38 @@ export function AppMenu({ host }: { host: string }) {
         <ChevronDown aria-hidden className="size-3.5 text-fg-subtle" />
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Positioner sideOffset={6} align="end" className="z-50 outline-none">
-          <Popover.Popup className={cx(POPUP, "w-[min(20rem,calc(100vw-1rem))]")}>
+        <Popover.Positioner
+          sideOffset={6}
+          align="end"
+          className="z-50 outline-none">
+          <Popover.Popup
+            className={cx(POPUP, "w-[min(20rem,calc(100vw-1rem))]")}>
             <div className="px-2.5 pt-2 pb-2.5">
               <Popover.Title className="text-title font-semibold">
-                {updating ? `Updating to ${app.latest}` : app.update ? `NexusQL ${app.latest} is out` : `NexusQL ${app.version}`}
+                {updating
+                  ? `Updating to ${app.latest}`
+                  : app.update
+                    ? `NexusQL ${app.latest} is out`
+                    : `NexusQL ${app.version}`}
               </Popover.Title>
-              {updating ? <Updating progress={app.progress} /> : app.update ? <Offer version={app.version} latest={app.latest ?? ""} command={app.canInstall ? undefined : app.command} onUpdate={update} /> : <p className="mt-0.5 text-label text-pretty text-fg-muted">{versionNote(app)}</p>}
+              {updating ? (
+                <Updating progress={app.progress} />
+              ) : app.update ? (
+                <Offer
+                  version={app.version}
+                  latest={app.latest ?? ""}
+                  command={app.canInstall ? undefined : app.command}
+                  onUpdate={update}
+                />
+              ) : (
+                <p className="mt-0.5 text-label text-pretty text-fg-muted">
+                  {versionNote(app)}
+                </p>
+              )}
               {error && (
-                <p role="alert" className="mt-2 rounded-control bg-danger-tint px-2.5 py-1.5 text-label text-danger [overflow-wrap:anywhere]">
+                <p
+                  role="alert"
+                  className="mt-2 rounded-control bg-danger-tint px-2.5 py-1.5 text-label text-danger wrap-anywhere">
                   That didn’t work, and nothing was changed: {error}
                 </p>
               )}
@@ -65,7 +104,11 @@ export function AppMenu({ host }: { host: string }) {
               </Switch.Root>
             </label>
             <hr className="mx-1.5 my-1 border-line" />
-            <Button variant="ghost" onClick={quit} disabled={updating} className="h-8 w-full justify-start gap-2.5 px-2.5 font-normal text-fg [&_svg]:text-fg-subtle">
+            <Button
+              variant="ghost"
+              onClick={quit}
+              disabled={updating}
+              className="h-8 w-full justify-start gap-2.5 px-2.5 font-normal text-fg [&_svg]:text-fg-subtle">
               <Power aria-hidden />
               Quit NexusQL
             </Button>
@@ -76,10 +119,24 @@ export function AppMenu({ host }: { host: string }) {
   );
 }
 
-function Offer({ version, latest, command, onUpdate }: { version: string; latest: string; command?: string; onUpdate: () => void }) {
+function Offer({
+  version,
+  latest,
+  command,
+  onUpdate,
+}: {
+  version: string;
+  latest: string;
+  command?: string;
+  onUpdate: () => void;
+}) {
   const [copied, setCopied] = useState(false);
   const news = (
-    <a href={releaseUrl(latest)} target="_blank" rel="noreferrer" className={buttonClass("ghost")}>
+    <a
+      href={releaseUrl(latest)}
+      target="_blank"
+      rel="noreferrer"
+      className={buttonClass("ghost")}>
       What’s new
       <ExternalLink aria-hidden />
     </a>
@@ -110,13 +167,19 @@ function Offer({ version, latest, command, onUpdate }: { version: string; latest
   return (
     <>
       <p className="mt-0.5 text-label text-pretty text-fg-muted">
-        You have {version}. Its folder is the whole computer’s, so updating needs an administrator. Run this in a terminal, then start NexusQL again:
+        You have {version}. Its folder is the whole computer’s, so updating
+        needs an administrator. Run this in a terminal, then start NexusQL
+        again:
       </p>
       <div className="mt-2 flex items-center rounded-control border border-line bg-sunk py-0.5 pr-0.5 pl-2.5">
         <code translate="no" className="flex-1 font-mono text-label">
           {command}
         </code>
-        <Button size="sm" variant="ghost" onClick={copy} aria-label="Copy the command">
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={copy}
+          aria-label="Copy the command">
           {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
         </Button>
         <span role="status" className="sr-only">
@@ -128,18 +191,35 @@ function Offer({ version, latest, command, onUpdate }: { version: string; latest
   );
 }
 
-function Updating({ progress }: { progress?: { done: number; total: number } }) {
-  const share = progress?.total ? Math.min(1, progress.done / progress.total) : 0;
+function Updating({
+  progress,
+}: {
+  progress?: { done: number; total: number };
+}) {
+  const share = progress?.total
+    ? Math.min(1, progress.done / progress.total)
+    : 0;
   return (
     <>
       <p className="mt-1 flex items-center gap-1.5 text-label text-fg-muted tabular-nums">
         <Loader2 aria-hidden className="size-3.5 motion-safe:animate-spin" />
         {progressText(progress)}
       </p>
-      <div role="progressbar" aria-label="Download" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)} className="mt-2 h-1 overflow-hidden rounded-full bg-line">
-        <div className="h-full origin-left bg-fg transition-transform duration-300 ease-out-strong" style={{ transform: `scaleX(${share})` }} />
+      <div
+        role="progressbar"
+        aria-label="Download"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(share * 100)}
+        className="mt-2 h-1 overflow-hidden rounded-full bg-line">
+        <div
+          className="h-full origin-left bg-fg transition-transform duration-300 ease-out-strong"
+          style={{ transform: `scaleX(${share})` }}
+        />
       </div>
-      <p className="mt-2 text-label text-pretty text-fg-muted">NexusQL restarts by itself and this page comes back.</p>
+      <p className="mt-2 text-label text-pretty text-fg-muted">
+        NexusQL restarts by itself and this page comes back.
+      </p>
     </>
   );
 }
