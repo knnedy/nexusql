@@ -31,6 +31,10 @@ func guard(o Options) func(http.Handler) http.Handler {
 				http.Error(w, "forbidden host", http.StatusForbidden)
 				return
 			}
+			if o.Token != "" && !o.Expose && r.Method == http.MethodGet && r.URL.Path == runningPath {
+				answerRunning(w, r, o)
+				return
+			}
 			if o.Token != "" && !authorized(w, r, o) {
 				return
 			}

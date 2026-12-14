@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
+	"net"
 	"net/http"
 	"time"
 
@@ -40,6 +41,13 @@ type Server struct {
 	*http.Server
 	session *session.Store
 	studio  *studio.Service
+	ln      net.Listener
+}
+
+// Listen takes the port, so nothing is announced or opened before it is ours; Run serves on it.
+func (s *Server) Listen() (err error) {
+	s.ln, err = net.Listen("tcp", s.Addr)
+	return err
 }
 
 // OpenFile connects to the SQLite file at path before serving and returns its project's ID.
@@ -74,13 +82,18 @@ func New(o Options) *Server {
 
 // Run serves until ctx is cancelled, then shuts down gracefully.
 func Run(ctx context.Context, srv *Server) error {
+	if srv.ln == nil {
+		if err := srv.Listen(); err != nil {
+			return err
+		}
+	}
 	errc := make(chan error, 1)
 	go func() {
 		if srv.TLSConfig != nil {
-			errc <- srv.ListenAndServeTLS("", "") // the certificate is in TLSConfig
+			errc <- srv.ServeTLS(srv.ln, "", "") // the certificate is in TLSConfig
 			return
 		}
-		errc <- srv.ListenAndServe()
+		errc <- srv.Serve(srv.ln)
 	}()
 
 	select {

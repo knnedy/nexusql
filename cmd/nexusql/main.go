@@ -189,6 +189,14 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
+	// The port comes first: the browser gets the access token only once this server holds it.
+	listenErr := srv.Listen()
+	running := listenErr != nil && !cfg.Expose && server.Running(ctx, cfg.Addr(), cfg.Token)
+	if listenErr != nil && !running {
+		fmt.Fprintln(os.Stderr, "nexusql:", portError(cfg, listenErr))
+		os.Exit(1)
+	}
+
 	var open string
 	if file != "" {
 		if open, err = srv.OpenFile(ctx, file); err != nil {
@@ -197,6 +205,13 @@ func main() {
 		}
 	}
 	shown, opened := startupLinks(cfg, open, *o.browser)
+	if running {
+		fmt.Println("NexusQL is already running at", shown)
+		if opened != "" {
+			openBrowser(cfg.Addr(), opened)
+		}
+		return
+	}
 	lipgloss.EnableLegacyWindowsANSI(os.Stdout) // cmd.exe prints color codes as text until asked
 	printBanner(os.Stdout, cfg, shown, opened != "")
 	if opened != "" {

@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"github.com/knnedy/nexusql/internal/config"
 	"net"
 	"net/url"
@@ -84,6 +85,11 @@ func openError(file string, err error) string {
 		msg += "\n  beside it: " + strings.Join(ce.Nearby, ", ")
 	}
 	return msg
+}
+
+// portError words a failure to listen, with the way out: another port.
+func portError(cfg config.Config, err error) string {
+	return fmt.Sprintf("can't use %s; another program may hold it (%v)\n  try another port: nexusql -port 7081", cfg.Addr(), err)
 }
 
 // devURL is Next's dev server, which `make dev` starts beside the API.
