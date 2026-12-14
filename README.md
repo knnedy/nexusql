@@ -56,7 +56,7 @@ The script is for Linux and macOS.
 
 #### Windows
 
-Download [nexusql-setup.exe](https://github.com/knnedy/nexusql/releases/latest/download/nexusql-setup.exe) and open it. It puts NexusQL in the Start menu and, if you like, on the desktop, and adds the `nexusql` command to new terminals. It installs for your account only, so it needs no administrator, and it uninstalls from Windows Settings like any other app. There is no window to keep open: stop NexusQL with **Quit NexusQL** in its menu.
+Download [nexusql-setup.exe](https://github.com/knnedy/nexusql/releases/latest/download/nexusql-setup.exe) and open it. (It comes with the release after v1.2.0; until then, use the zip below.) It puts NexusQL in the Start menu and, if you like, on the desktop, and adds the `nexusql` command to new terminals. It installs for your account only, so it needs no administrator, and it uninstalls from Windows Settings like any other app. There is no window to keep open: stop NexusQL with **Quit NexusQL** in its menu.
 
 The installer is not signed yet, so Windows may say it "protected your PC": choose **More info**, then **Run anyway**. To check the file first, compare its SHA-256 with `checksums.txt` in the [release](https://github.com/knnedy/nexusql/releases/latest).
 
