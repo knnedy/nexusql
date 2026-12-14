@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { AppGate } from "@/components/app-gate";
 import { QueryProvider } from "@/providers/query-provider";
 import { ThemeProvider } from "@/providers/theme-provider";
 
@@ -42,7 +43,7 @@ export default function RootLayout({
             defaultTheme="dark"
             enableSystem={true}
             disableTransitionOnChange>
-            {children}
+            <AppGate>{children}</AppGate>
           </ThemeProvider>
         </QueryProvider>
       </body>

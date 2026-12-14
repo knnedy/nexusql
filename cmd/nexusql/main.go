@@ -17,6 +17,7 @@ import (
 	_ "github.com/knnedy/nexusql/internal/db/mysql"
 	_ "github.com/knnedy/nexusql/internal/db/postgres"
 	_ "github.com/knnedy/nexusql/internal/db/sqlite"
+	"github.com/knnedy/nexusql/internal/lifecycle"
 	"github.com/knnedy/nexusql/internal/projects"
 	"github.com/knnedy/nexusql/internal/selfupdate"
 	"github.com/knnedy/nexusql/internal/server"
@@ -130,9 +131,11 @@ func main() {
 				secrets: projects.Keychain(), removeExe: removeExe, underSudo: underSudo()}))
 		}
 	}
-	if exe, err := executable(); err == nil {
+	exe, exeErr := executable() // now: an update moves the running file aside
+	if exeErr == nil {
 		selfupdate.Cleanup(exe)
 	}
+	again := wasRestarted()
 
 	o := defineFlags(flag.CommandLine)
 	flag.Usage = func() { usage(flag.CommandLine) }
@@ -172,7 +175,13 @@ func main() {
 		log.Fatalf("failed to initialise project store: %v", err)
 	}
 
-	srv := server.New(server.Options{
+	// Whoever holds an exposed server's link may use the database, not stop or replace the server.
+	var app *lifecycle.Manager
+	if !cfg.Expose && !cfg.IsDev && exeErr == nil {
+		app = lifecycle.New(lifecycle.Options{Version: Version, Exe: exe, File: updatesFile(), Updater: selfupdate.GitHub()})
+	}
+
+	opts := server.Options{
 		Addr:         cfg.Addr(),
 		IsDev:        cfg.IsDev,
 		Token:        cfg.Token,
@@ -184,10 +193,17 @@ func main() {
 		Version:      Version,
 		Session:      session.NewStore(),
 		Projects:     proj,
-	})
+	}
+	if app != nil {
+		opts.App = app
+	}
+	srv := server.New(opts)
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+	if app != nil {
+		go func() { <-app.Done(); stop() }()
+	}
 
 	// The port comes first: the browser gets the access token only once this server holds it.
 	listenErr := srv.Listen()
@@ -213,14 +229,21 @@ func main() {
 		return
 	}
 	lipgloss.EnableLegacyWindowsANSI(os.Stdout) // cmd.exe prints color codes as text until asked
-	printBanner(os.Stdout, cfg, shown, opened != "")
-	if opened != "" {
+	printBanner(os.Stdout, cfg, shown, opened != "" && !again)
+	if opened != "" && !again {
 		go openBrowser(cfg.Addr(), opened)
 	}
 	if err := server.Run(ctx, srv); err != nil {
 		log.Fatalf("server error: %v", err)
 	}
 
+	if app != nil && app.Restarting() {
+		fmt.Println("NexusQL updated; restarting")
+		if err := restart(exe); err != nil {
+			log.Fatalf("restart: %v; start nexusql again", err)
+		}
+		return
+	}
 	fmt.Println("NexusQL stopped")
 }
 
@@ -231,6 +254,14 @@ func stateDir() string {
 		return ""
 	}
 	return filepath.Join(home, ".nexusql")
+}
+
+// updatesFile keeps the daily check's answer and its switch; "" without a home folder.
+func updatesFile() string {
+	if dir := stateDir(); dir != "" {
+		return filepath.Join(dir, "updates.json")
+	}
+	return ""
 }
 
 // sampleDir sits beside the saved projects; without a home folder there is no sample.

@@ -30,6 +30,7 @@ import {
 import { SchemaResponse, RowCounts, type SchemaList } from "@/shared/types/schema";
 import type { Comparison, Matching, Migration, RowComparison, RowMatching, Snapshot } from "@/shared/types/compare";
 import type { SeedRequest, SeedResponse, SeedSample } from "@/shared/types/seed";
+import type { AppStatus } from "@/shared/types/app";
 import type { SavedQuery } from "@/shared/types/queries";
 import type { ChangeSpec, EditingInfo, TableEditing, TableSpec } from "@/shared/types/editing";
 
@@ -110,6 +111,23 @@ export interface DumpOptions {
 export const api = {
   health(): Promise<HealthResponse> {
     return request<HealthResponse>("/api/health");
+  },
+
+  /** NexusQL itself: its version, updating it, stopping it. */
+  app: {
+    status(): Promise<AppStatus> {
+      return request<AppStatus>("/api/app");
+    },
+    /** Answers once the new version is in place and the server is about to restart. */
+    update(): Promise<{ restarting: boolean }> {
+      return request("/api/app/update", { method: "POST" });
+    },
+    setCheck(check: boolean): Promise<AppStatus> {
+      return request<AppStatus>("/api/app/checks", { method: "PUT", body: JSON.stringify({ check }) });
+    },
+    quit(): Promise<{ stopped: boolean }> {
+      return request("/api/app/quit", { method: "POST" });
+    },
   },
 
   connect(body: ConnectRequest): Promise<ConnectResponse> {

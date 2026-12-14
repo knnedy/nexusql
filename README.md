@@ -3,7 +3,7 @@
 [![Latest release](https://img.shields.io/github/v/release/knnedy/nexusql?label=release)](https://github.com/knnedy/nexusql/releases/latest)
 [![CI](https://github.com/knnedy/nexusql/actions/workflows/ci.yaml/badge.svg)](https://github.com/knnedy/nexusql/actions/workflows/ci.yaml)
 
-A local-first SQL data studio. See how your tables relate, browse and edit rows, change the schema, run SQL and see how it runs, seed fake data, compare two databases (schema and rows) and export to SQL or your ORM. Supports Postgres, MySQL, MariaDB and SQLite. One binary, nothing else to install: it runs on your machine and talks only to your databases.
+A local-first SQL data studio. See how your tables relate, browse and edit rows, change the schema, run SQL and see how it runs, seed fake data, compare two databases (schema and rows) and export to SQL or your ORM. Supports Postgres, MySQL, MariaDB and SQLite. One binary, nothing else to install: it runs on your machine and talks only to your databases, apart from asking GitHub once a day whether a new version is out (you can turn that off).
 
 ![The Diagram view of a bookshop database, with the books table selected and its details open](docs/assets/preview-canvas.png)
 _Diagram: tables grouped around the ones they link to, with the selected table's relationships, columns and checks._
@@ -60,7 +60,9 @@ The script is for Linux and macOS. On Windows, download `nexusql_<version>_windo
 nexusql update        # sudo nexusql update if it lives in /usr/local/bin
 ```
 
-It downloads the latest release, checks it against the release's checksums and replaces the binary. NexusQL 0.4.0 and older have no `update` command: run the install script again instead.
+Or update from the app: **Running on …** in the top bar (the project menu, once a database is open) shows when a new version is out, installs it and restarts, and has **Quit NexusQL**. Where NexusQL lives in a folder that needs an administrator, it gives you the command instead. The daily check sends nothing about you or your databases; switch it off in the same menu. With `-expose`, the page offers none of this.
+
+Either way, NexusQL downloads the latest release, checks it against the release's checksums and replaces the binary. NexusQL 0.4.0 and older have no `update` command: run the install script again instead.
 
 ---
 
@@ -244,7 +246,7 @@ curl -LO https://github.com/knnedy/nexusql/releases/download/v$VERSION/checksums
 sha256sum -c --ignore-missing checksums.txt
 ```
 
-The install script and `nexusql update` do this check for you.
+The install script, `nexusql update` and **Update and restart** in the app do this check for you.
 
 ---
 

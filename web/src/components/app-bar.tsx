@@ -5,11 +5,12 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { useSyncExternalStore } from "react";
 import icon from "@/app/icon.png";
+import { AppMenu } from "./app-menu";
 import { ThemeButton } from "@/shared/ui/theme-button";
 
 const noop = () => () => {};
 
-/** The bar above the connect and projects pages: brand, where the server runs, theme. */
+/** The bar above the connect and projects pages: brand, NexusQL itself, theme. */
 export function AppBar({ children }: { children?: ReactNode }) {
   const host = useSyncExternalStore(noop, () => window.location.host, () => "");
   return (
@@ -25,12 +26,7 @@ export function AppBar({ children }: { children?: ReactNode }) {
         <span className="text-subheading font-semibold tracking-tight text-fg">NexusQL</span>
       </Link>
       <div className="flex-1" />
-      {host && (
-        <span className="hidden items-center gap-1.75 text-label text-fg-muted sm:inline-flex">
-          <span aria-hidden className="size-1.75 rounded-full bg-relation-line" />
-          Running on {host}
-        </span>
-      )}
+      {host && <AppMenu host={host} />}
       {children}
       <ThemeButton />
     </header>

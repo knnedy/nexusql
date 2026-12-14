@@ -1,11 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { ChevronDown, FolderOpen, Plus, Unplug } from "lucide-react";
+import { useState } from "react";
+import { ChevronDown, Download, FolderOpen, Plus, Power, Unplug } from "lucide-react";
+import { UpdateTag } from "@/components/app-menu";
 import { useConnect } from "@/features/connect/hooks/use-connect";
 import { useDisconnect } from "@/features/studio/hooks/use-disconnect";
+import { useApp } from "@/shared/hooks/use-app";
 import { useMounted } from "@/shared/hooks/use-mounted";
 import { useProjects } from "@/shared/hooks/use-projects";
+import { losing, progressText } from "@/shared/lib/app-status";
 import { connectionTarget, targetAddress } from "@/shared/lib/connection-target";
 import { studioSession } from "@/shared/lib/session-storage";
 import { formatRelativeTime } from "@/shared/lib/utils";
@@ -36,6 +40,7 @@ export function ProjectMenu() {
   const connect = useConnect();
   const disconnect = useDisconnect();
   const toast = useToast();
+  const { app, phase } = useApp();
 
   // The session lives in sessionStorage, which the server never sees.
   const id = mounted ? studioSession.projectId() : null;
@@ -51,6 +56,7 @@ export function ProjectMenu() {
       <Menu.Trigger title={mounted ? name : undefined} className={HALF}>
         {mounted && <ProviderMark provider={provider} size={16} />}
         <span className="max-w-56 truncate text-body font-semibold">{mounted ? name : ""}</span>
+        {app?.update && <UpdateTag updating={phase === "updating"} />}
         <ChevronDown aria-hidden className={CHEVRON} />
       </Menu.Trigger>
       <MenuContent className="w-85">
@@ -98,7 +104,51 @@ export function ProjectMenu() {
         <MenuItem icon={<Unplug aria-hidden />} onClick={() => disconnect.mutate()} disabled={disconnect.isPending}>
           Disconnect
         </MenuItem>
+        <AppItems />
       </MenuContent>
     </Menu.Root>
+  );
+}
+
+/** NexusQL itself: updating and quitting it; asks again when cell edits would be lost. */
+function AppItems() {
+  const { app, phase, error, unsaved, update, quit } = useApp();
+  const toast = useToast();
+  const [asking, setAsking] = useState<"update" | "quit" | null>(null);
+  if (!app) return null;
+  const updating = phase === "updating";
+  function act(what: "update" | "quit", go: () => void) {
+    if (unsaved > 0 && asking !== what) setAsking(what);
+    else go();
+  }
+  async function copyCommand(command: string) {
+    const copied = await navigator.clipboard.writeText(command).then(
+      () => true,
+      () => false,
+    );
+    toast({ title: copied ? "Command copied" : "Update from a terminal", description: `Run ${command} in a terminal, then start NexusQL again.` });
+  }
+  return (
+    <>
+      <MenuSeparator />
+      {app.update &&
+        (app.canInstall ? (
+          <MenuItem icon={<Download aria-hidden />} hint={updating ? undefined : `You have ${app.version}`} danger={asking === "update"} closeOnClick={false} disabled={updating} onClick={() => act("update", update)}>
+            <span className="tabular-nums">{updating ? progressText(app.progress) : asking === "update" ? losing("Update", unsaved) : `Update to ${app.latest}`}</span>
+          </MenuItem>
+        ) : (
+          <MenuItem icon={<Download aria-hidden />} hint={`You have ${app.version}`} onClick={() => void copyCommand(app.command ?? "nexusql update")}>
+            Copy the command for {app.latest}
+          </MenuItem>
+        ))}
+      {error && (
+        <p role="alert" className="px-2.5 py-1 text-label text-danger [overflow-wrap:anywhere]">
+          That didn’t work, and nothing was changed: {error}
+        </p>
+      )}
+      <MenuItem icon={<Power aria-hidden />} danger={asking === "quit"} closeOnClick={false} disabled={updating} onClick={() => act("quit", quit)}>
+        {asking === "quit" ? losing("Quit", unsaved) : "Quit NexusQL"}
+      </MenuItem>
+    </>
   );
 }

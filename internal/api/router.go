@@ -13,11 +13,14 @@ import (
 type Config struct {
 	IsDev   bool
 	Version string
+	// App lets the page update and quit NexusQL; nil offers neither (exposed, development).
+	App App
 }
 
 type handler struct {
 	studio  *studio.Service
 	version string
+	app     App
 }
 
 // Router returns the JSON API; mount it under /api.
@@ -25,6 +28,7 @@ func Router(svc *studio.Service, cfg Config) *chi.Mux {
 	h := &handler{
 		studio:  svc,
 		version: cfg.Version,
+		app:     cfg.App,
 	}
 
 	r := chi.NewRouter()
@@ -42,6 +46,14 @@ func Router(svc *studio.Service, cfg Config) *chi.Mux {
 
 	// Health
 	r.Get("/health", h.handleHealth)
+
+	// NexusQL itself
+	r.Get("/app", h.handleApp)
+	if cfg.App != nil {
+		r.Post("/app/update", h.handleAppUpdate)
+		r.Post("/app/quit", h.handleAppQuit)
+		r.Put("/app/checks", h.handleAppChecks)
+	}
 
 	// Connection lifecycle
 	r.Post("/connect", h.handleConnect)

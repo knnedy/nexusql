@@ -25,6 +25,7 @@ type Options struct {
 	Addr     string
 	IsDev    bool
 	Version  string
+	App      api.App     // updates and quits NexusQL from its page; nil when it may not
 	Token    string      // required on every request; "" only in development
 	Expose   bool        // reachable from other machines: no Host check, and the token lasts one run
 	TLS      *tls.Config // serve HTTPS only; nil serves plain HTTP
@@ -61,7 +62,7 @@ func New(o Options) *Server {
 	r := chi.NewRouter()
 	r.Use(guard(o))
 	svc := studio.New(o.Session, o.Projects, studio.Config{QueryTimeout: o.QueryTimeout, Files: o.Files, SampleDir: o.SampleDir})
-	r.Mount("/api", api.Router(svc, api.Config{IsDev: o.IsDev, Version: o.Version}))
+	r.Mount("/api", api.Router(svc, api.Config{IsDev: o.IsDev, Version: o.Version, App: o.App}))
 	r.Handle("/*", ui.Handler())
 
 	queryTimeout := o.QueryTimeout

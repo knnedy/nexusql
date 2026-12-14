@@ -2,9 +2,10 @@
 
 import { readOnlyReason } from "./lib/read-only-reason";
 import { NotRefreshed } from "./_components/not-refreshed";
-import { useState, useMemo, useCallback, Suspense } from "react";
+import { useState, useEffect, useMemo, useCallback, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useAppStore } from "@/shared/store/app-store";
 import { IconButton } from "@/shared/ui/button";
 import { Select } from "@/shared/ui/select";
 import { useSchema } from "@/shared/hooks/use-schema";
@@ -114,6 +115,12 @@ function ExplorerInner() {
     new Map(),
   );
   const [isSaving, setIsSaving] = useState(false);
+  // Quitting or updating NexusQL asks first while these are not saved.
+  const unsaved = pendingEdits.size;
+  useEffect(() => {
+    useAppStore.getState().set({ unsaved });
+    return () => useAppStore.getState().set({ unsaved: 0 });
+  }, [unsaved]);
   // Picked rows belong to the page they were picked on; a new page, sort or filter drops them.
   const [picked, setPicked] = useState<{ scope: string; ids: Set<string>; keys: RowKey[] }>({ scope: "", ids: new Set(), keys: [] });
   const [deleting, setDeleting] = useState<RowKey[]>([]);

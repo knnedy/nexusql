@@ -19,6 +19,8 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -36,6 +38,8 @@ type Updater struct {
 	GOOS     string
 	GOARCH   string
 	Client   *http.Client
+	// Progress, when set, hears how much of the archive has arrived; total is 0 if unknown.
+	Progress func(done, total int64)
 }
 
 // GitHub is the updater for NexusQL's own releases on this OS and architecture.
@@ -57,20 +61,21 @@ type Result struct {
 // Update replaces exe with the latest release when current is older. current is a
 // version without the leading v, as the release build stamps it.
 func (u Updater) Update(ctx context.Context, current, exe string) (Result, error) {
-	if current == "dev" || current == "" {
+	if !Released(current) {
 		return Result{}, errors.New("this nexusql was built from source; update it with git pull and make build")
 	}
-	tag, err := u.latest(ctx)
+	latest, err := u.Latest(ctx)
 	if err != nil {
 		return Result{}, err
 	}
-	res := Result{From: current, To: strings.TrimPrefix(tag, "v")}
-	if res.To == current {
+	tag := "v" + latest
+	res := Result{From: current, To: latest}
+	if !Newer(latest, current) {
 		return res, nil
 	}
 
 	name, inside := u.asset(res.To)
-	archive, err := u.get(ctx, u.Download+"/"+tag+"/"+name, maxArchive)
+	archive, err := u.fetch(ctx, u.Download+"/"+tag+"/"+name, maxArchive, u.Progress)
 	if err != nil {
 		return res, err
 	}
@@ -95,7 +100,24 @@ func (u Updater) Update(ctx context.Context, current, exe string) (Result, error
 // Cleanup removes the binary an update on Windows had to leave behind.
 func Cleanup(exe string) { _ = os.Remove(exe + ".old") }
 
-func (u Updater) latest(ctx context.Context) (string, error) {
+// Released reports whether version is a release build's, which an update can replace.
+func Released(version string) bool { return version != "dev" && version != "" }
+
+// Newer reports whether version a is later than b, comparing numbers: 1.10.0 is after 1.9.0.
+func Newer(a, b string) bool { return slices.Compare(numbers(a), numbers(b)) > 0 }
+
+func numbers(version string) []int {
+	core, _, _ := strings.Cut(version, "-")
+	var out []int
+	for part := range strings.SplitSeq(core, ".") {
+		n, _ := strconv.Atoi(part)
+		out = append(out, n)
+	}
+	return out
+}
+
+// Latest is the newest release's version, without the leading v.
+func (u Updater) Latest(ctx context.Context) (string, error) {
 	body, err := u.get(ctx, u.API+"/releases/latest", 1<<20)
 	if err != nil {
 		return "", err
@@ -106,7 +128,7 @@ func (u Updater) latest(ctx context.Context) (string, error) {
 	if err := json.Unmarshal(body, &r); err != nil || r.Tag == "" {
 		return "", fmt.Errorf("read the latest release: %v", err)
 	}
-	return r.Tag, nil
+	return strings.TrimPrefix(r.Tag, "v"), nil
 }
 
 // asset names the release archive for this platform and the binary inside it.
@@ -119,6 +141,10 @@ func (u Updater) asset(version string) (name, inside string) {
 }
 
 func (u Updater) get(ctx context.Context, url string, limit int64) ([]byte, error) {
+	return u.fetch(ctx, url, limit, nil)
+}
+
+func (u Updater) fetch(ctx context.Context, url string, limit int64, progress func(done, total int64)) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
@@ -126,7 +152,7 @@ func (u Updater) get(ctx context.Context, url string, limit int64) ([]byte, erro
 	req.Header.Set("User-Agent", "nexusql-updater")
 	client := u.Client
 	if client == nil {
-		client = &http.Client{Timeout: 2 * time.Minute}
+		client = &http.Client{Timeout: 10 * time.Minute}
 	}
 	resp, err := client.Do(req)
 	if err != nil {
@@ -136,7 +162,23 @@ func (u Updater) get(ctx context.Context, url string, limit int64) ([]byte, erro
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("download %s: %s", url, resp.Status)
 	}
-	return io.ReadAll(io.LimitReader(resp.Body, limit))
+	body := io.LimitReader(resp.Body, limit)
+	if progress != nil {
+		body = io.TeeReader(body, &meter{total: max(resp.ContentLength, 0), report: progress})
+	}
+	return io.ReadAll(body)
+}
+
+// meter reports the bytes written to it.
+type meter struct {
+	done, total int64
+	report      func(done, total int64)
+}
+
+func (m *meter) Write(p []byte) (int, error) {
+	m.done += int64(len(p))
+	m.report(m.done, m.total)
+	return len(p), nil
 }
 
 func verify(archive, sums []byte, name string) error {

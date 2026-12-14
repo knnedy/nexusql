@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { api } from "@/shared/api/client";
 import { studioSession } from "@/shared/lib/session-storage";
+import { useAppStore } from "@/shared/store/app-store";
 import { useStudioStore } from "@/shared/store/studio-store";
 import type { Project } from "@/shared/types/project";
 import { withClient } from "@/test/connection-cache";
@@ -85,4 +86,16 @@ it("says so when another project will not open", async () => {
   await userEvent.click(await screen.findByRole("menuitem", { name: /Shop orders/ }));
   expect(await screen.findByText("Could not open Shop orders")).toBeInTheDocument();
   expect(screen.getByText("password authentication failed")).toBeInTheDocument();
+});
+
+it("asks again before quitting would lose unsaved cell edits", async () => {
+  vi.spyOn(api.app, "status").mockResolvedValue({ managed: true, version: "1.2.0", update: false, canInstall: true, check: true });
+  const quit = vi.spyOn(api.app, "quit").mockResolvedValue({ stopped: true });
+  useAppStore.setState({ phase: "running", error: null, unsaved: 2 });
+  renderMenu();
+  await userEvent.click(screen.getByRole("button", { name: /Bookshop/ }));
+  await userEvent.click(await screen.findByRole("menuitem", { name: "Quit NexusQL" }));
+  expect(quit).not.toHaveBeenCalled();
+  await userEvent.click(await screen.findByRole("menuitem", { name: "Quit and lose 2 unsaved changes" }));
+  expect(quit).toHaveBeenCalledOnce();
 });
