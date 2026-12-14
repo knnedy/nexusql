@@ -112,6 +112,7 @@ func defineFlags(fs *flag.FlagSet) options {
 func usage(fs *flag.FlagSet) {
 	fmt.Fprint(fs.Output(), "Usage: nexusql [flags]   start the studio\n"+
 		"       nexusql ./app.db  start it on a SQLite file (flags may follow the file)\n"+
+		"       nexusql quit      stop the one that is running\n"+
 		"       nexusql update    replace this binary with the latest release\n"+
 		"       nexusql uninstall remove NexusQL, and your saved projects if you say so\n\nFlags:\n")
 	fs.PrintDefaults()
@@ -122,6 +123,8 @@ func main() {
 		switch os.Args[1] {
 		case "update":
 			os.Exit(runUpdate(context.Background(), os.Stdout, selfupdate.GitHub()))
+		case "quit":
+			os.Exit(runQuit(context.Background(), os.Stdout, os.Args[2:]))
 		case "uninstall":
 			exe, err := executable()
 			if err != nil {
@@ -144,7 +147,7 @@ func main() {
 	var file string
 	if flag.NArg() > 0 {
 		if !isFileArg(flag.Arg(0)) {
-			fmt.Fprintf(os.Stderr, "nexusql: unknown command %q (commands: update, uninstall, or a SQLite file to open)\n", flag.Arg(0))
+			fmt.Fprintf(os.Stderr, "nexusql: unknown command %q (commands: quit, update, uninstall, or a SQLite file to open)\n", flag.Arg(0))
 			os.Exit(2)
 		}
 		file = flag.Arg(0)

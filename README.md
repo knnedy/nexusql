@@ -52,7 +52,15 @@ nexusql
 
 It opens your browser on `http://127.0.0.1:7080/`.
 
-The script is for Linux and macOS. On Windows, download `nexusql_<version>_windows_amd64.zip` from the [latest release](https://github.com/knnedy/nexusql/releases/latest), unzip it and run `nexusql.exe`.
+The script is for Linux and macOS.
+
+#### Windows
+
+Download [nexusql-setup.exe](https://github.com/knnedy/nexusql/releases/latest/download/nexusql-setup.exe) and open it. It puts NexusQL in the Start menu and, if you like, on the desktop, and adds the `nexusql` command to new terminals. It installs for your account only, so it needs no administrator, and it uninstalls from Windows Settings like any other app. There is no window to keep open: stop NexusQL with **Quit NexusQL** in its menu.
+
+The installer is not signed yet, so Windows may say it "protected your PC": choose **More info**, then **Run anyway**. To check the file first, compare its SHA-256 with `checksums.txt` in the [release](https://github.com/knnedy/nexusql/releases/latest).
+
+Prefer no installer? Unzip `nexusql_<version>_windows_amd64.zip` from the same release and run `nexusql.exe`.
 
 ### Updating
 
@@ -71,6 +79,7 @@ Either way, NexusQL downloads the latest release, checks it against the release'
 ```
 Usage: nexusql [flags]   start the studio
        nexusql ./app.db  start it on a SQLite file (flags may follow the file)
+       nexusql quit      stop the one that is running
        nexusql update    replace this binary with the latest release
        nexusql uninstall remove NexusQL, and your saved projects if you say so
 
@@ -175,7 +184,7 @@ One workspace per database: the tables down the left, five views across the top,
 
 If you prefer to install manually:
 
-Each [release](https://github.com/knnedy/nexusql/releases/latest) has an archive per platform, named `nexusql_<version>_<os>_<arch>`: `linux` or `darwin` (macOS) with `amd64` or `arm64` as `.tar.gz`, and `windows_amd64` as `.zip`.
+Each [release](https://github.com/knnedy/nexusql/releases/latest) has an archive per platform, named `nexusql_<version>_<os>_<arch>`: `linux` or `darwin` (macOS) with `amd64` or `arm64` as `.tar.gz`, and `windows_amd64` as `.zip`. `nexusql-setup.exe` is the Windows installer.
 
 ```bash
 VERSION=1.2.0   # or the latest, shown at the top of this page

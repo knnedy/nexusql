@@ -21,6 +21,11 @@ builds:
     ignore:
       - goos: windows
         goarch: arm64
+    # The installer wraps the Windows binary as soon as it is built.
+    hooks:
+      post:
+        - cmd: sh -c 'test "{{ .Os }}" != windows || packaging/windows/build.sh "{{ .Path }}" "{{ .Version }}" dist/setup/nexusql-setup.exe'
+          output: true
 archives:
   - id: nexusql
     formats:
@@ -36,8 +41,11 @@ archives:
       - CONTRIBUTING.md
       - docs/assets/preview-canvas.png
       - docs/assets/preview-explorer.png
+      - docs/assets/preview-compare.png
 checksum:
   name_template: "checksums.txt"
+  extra_files:
+    - glob: ./dist/setup/nexusql-setup.exe
 changelog:
   sort: asc
   filters:
@@ -57,3 +65,6 @@ release:
   draft: false
   prerelease: auto
   name_template: "NexusQL {{.Version}}"
+  # No version in the name, so releases/latest/download/nexusql-setup.exe always works.
+  extra_files:
+    - glob: ./dist/setup/nexusql-setup.exe

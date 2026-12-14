@@ -37,6 +37,33 @@ jobs:
         env:
           NEXUSQL_KEYCHAIN_TEST: "1"
       - run: go build ./cmd/nexusql
+  # The installer is built on Linux, as the release does, and installed on real Windows.
+  setup-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: sudo apt-get update && sudo apt-get install -y nsis
+      - run: GOOS=windows GOARCH=amd64 go build -ldflags "-X main.Version=9.9.9" -o bin/nexusql.exe ./cmd/nexusql
+      - run: packaging/windows/build.sh bin/nexusql.exe 9.9.9 bin/nexusql-setup.exe
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nexusql-setup
+          path: bin/nexusql-setup.exe
+  setup-windows:
+    needs: setup-build
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: nexusql-setup
+          path: setup
+      - run: packaging/windows/check.ps1 setup/nexusql-setup.exe
+        shell: pwsh
   integration:
     runs-on: ubuntu-latest
     steps:

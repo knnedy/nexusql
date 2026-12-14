@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strings"
 
@@ -62,11 +63,20 @@ func removeExe(exe string) error {
 	if runtime.GOOS != "windows" {
 		return os.Remove(exe)
 	}
+	// Installed by nexusql-setup.exe: its uninstaller also takes the icons and the PATH entry.
+	if setup := filepath.Join(filepath.Dir(exe), "uninstall.exe"); fileExists(setup) {
+		return exec.Command(setup, "/S").Start()
+	}
 	old := exe + ".old"
 	if err := os.Rename(exe, old); err != nil {
 		return err
 	}
 	return exec.Command("cmd", "/C", `ping -n 3 127.0.0.1 >nul & del /f /q "`+old+`"`).Start()
+}
+
+func fileExists(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && !info.IsDir()
 }
 
 // underSudo reports a root process started by sudo for another user.
