@@ -4,6 +4,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"os/signal"
@@ -35,7 +36,8 @@ const wordmark = `
 ██║ ╚████║███████╗██╔╝ ██╗╚██████╔╝███████║╚██████╔╝███████╗
 ╚═╝  ╚═══╝╚══════╝╚═╝  ╚═╝ ╚═════╝ ╚══════╝ ╚══▀▀═╝ ╚══════╝`
 
-func printBanner(cfg config.Config, link string, opened bool) {
+// printBanner writes through lipgloss, which drops the colors where out cannot show them.
+func printBanner(out io.Writer, cfg config.Config, link string, opened bool) {
 	teal := lipgloss.Color("#5DCAA5")
 	coral := lipgloss.Color("#D85A30")
 	textPrimary := lipgloss.Color("#F0EFEA")
@@ -61,27 +63,27 @@ func printBanner(cfg config.Config, link string, opened bool) {
 
 	label := lipgloss.NewStyle().Foreground(textTertiary)
 
-	fmt.Println(logo)
-	fmt.Println()
-	fmt.Printf("  %s   %s\n", version, tagline)
+	lipgloss.Fprintln(out, logo)
+	lipgloss.Fprintln(out)
+	lipgloss.Fprintf(out, "  %s   %s\n", version, tagline)
 	if opened {
 		url += label.Render("  opened in your browser")
 	}
-	fmt.Printf("  %s  %s\n", label.Render("running at"), url)
-	fmt.Printf("  %s        %s\n", label.Render("mode"), modeStyled)
+	lipgloss.Fprintf(out, "  %s  %s\n", label.Render("running at"), url)
+	lipgloss.Fprintf(out, "  %s        %s\n", label.Render("mode"), modeStyled)
 	if cfg.IsDev {
-		fmt.Printf("  %s         %s\n", label.Render("api"), lipgloss.NewStyle().Foreground(textSecondary).Render(cfg.URL("/")))
+		lipgloss.Fprintf(out, "  %s         %s\n", label.Render("api"), lipgloss.NewStyle().Foreground(textSecondary).Render(cfg.URL("/")))
 	}
 	if cfg.Fingerprint != "" {
-		fmt.Printf("  %s %s\n", label.Render("certificate"), lipgloss.NewStyle().Foreground(textSecondary).
+		lipgloss.Fprintf(out, "  %s %s\n", label.Render("certificate"), lipgloss.NewStyle().Foreground(textSecondary).
 			Render("SHA-256 "+cfg.Fingerprint))
 	}
 	if cfg.Expose {
 		warn := lipgloss.NewStyle().Bold(true).Foreground(coral)
-		fmt.Printf("  %s     %s\n", label.Render("exposed"),
+		lipgloss.Fprintf(out, "  %s     %s\n", label.Render("exposed"),
 			warn.Render("anyone with this URL has full access to the connected database"))
 	}
-	fmt.Println()
+	lipgloss.Fprintln(out)
 }
 
 // options are the command line's flags, frozen for 1.x (TestTheCommandLineIsFrozen).
@@ -195,7 +197,8 @@ func main() {
 		}
 	}
 	shown, opened := startupLinks(cfg, open, *o.browser)
-	printBanner(cfg, shown, opened != "")
+	lipgloss.EnableLegacyWindowsANSI(os.Stdout) // cmd.exe prints color codes as text until asked
+	printBanner(os.Stdout, cfg, shown, opened != "")
 	if opened != "" {
 		go openBrowser(cfg.Addr(), opened)
 	}

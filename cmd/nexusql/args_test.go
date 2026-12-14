@@ -1,12 +1,14 @@
 package main
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"github.com/knnedy/nexusql/internal/config"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/knnedy/nexusql/internal/db"
@@ -79,5 +81,15 @@ func TestStartupLinks(t *testing.T) {
 		if shown != c.shown || opened != c.opened {
 			t.Errorf("%s: shown %q opened %q, want %q and %q", c.name, shown, opened, c.shown, c.opened)
 		}
+	}
+}
+
+// Output sent to a file or a pipe holds the words without the color codes.
+func TestBannerWithoutATerminal(t *testing.T) {
+	t.Setenv("CLICOLOR_FORCE", "")
+	var out bytes.Buffer
+	printBanner(&out, config.Config{Host: "127.0.0.1", Port: "7080"}, "http://127.0.0.1:7080/", true)
+	if got := out.String(); strings.Contains(got, "\x1b") || !strings.Contains(got, "running at  http://127.0.0.1:7080/  opened in your browser") {
+		t.Errorf("banner:\n%q", got)
 	}
 }
