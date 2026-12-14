@@ -50,7 +50,7 @@ Then run:
 nexusql
 ```
 
-It opens your browser on `http://127.0.0.1:7080/`.
+It opens your browser on `http://127.0.0.1:7080/`. On a Linux desktop, the script also adds NexusQL to your apps menu; opened from there it needs no terminal, and **Quit NexusQL** in its menu stops it.
 
 The script is for Linux and macOS.
 

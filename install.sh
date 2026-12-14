@@ -102,6 +102,13 @@ if [ -x "${INSTALL_DIR}/${BIN_NAME}" ]; then
 
   success "installed: ${INSTALLED_VERSION}"
   success "run ${TEAL}nexusql${RESET} to start"
+
+  # An icon in the apps menu, for this user; skipped for root and where there is no desktop.
+  if [ "$OS" = linux ] && [ "$(id -u)" -ne 0 ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+    if "${INSTALL_DIR}/${BIN_NAME}" add-launcher >/dev/null 2>&1; then
+      success "or open NexusQL from your apps menu"
+    fi
+  fi
   printf "\n  ${DIM}to update: sudo nexusql update · to uninstall: nexusql uninstall${RESET}\n\n"
 
   case ":$PATH:" in

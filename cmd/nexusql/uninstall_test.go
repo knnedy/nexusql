@@ -38,6 +38,7 @@ func saved(t *testing.T) (home string, k *keychain) {
 	home = t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
+	t.Setenv("XDG_DATA_HOME", filepath.Join(home, ".local", "share")) // uninstall clears the menu entry
 	k = &keychain{m: map[string]string{}}
 	s, err := projects.NewStore(k)
 	if err != nil {

@@ -123,6 +123,8 @@ func main() {
 		switch os.Args[1] {
 		case "update":
 			os.Exit(runUpdate(context.Background(), os.Stdout, selfupdate.GitHub()))
+		case "add-launcher": // install.sh runs it; not in the usage text
+			os.Exit(runAddLauncher(os.Stdout))
 		case "quit":
 			os.Exit(runQuit(context.Background(), os.Stdout, os.Args[2:]))
 		case "uninstall":
@@ -213,6 +215,7 @@ func main() {
 	running := listenErr != nil && !cfg.Expose && server.Running(ctx, cfg.Addr(), cfg.Token)
 	if listenErr != nil && !running {
 		fmt.Fprintln(os.Stderr, "nexusql:", portError(cfg, listenErr))
+		notifyFromMenu("NexusQL did not start", portError(cfg, listenErr))
 		os.Exit(1)
 	}
 

@@ -41,6 +41,7 @@ func runUninstall(u uninstaller) int {
 		fmt.Fprintln(u.out, "Kept your saved projects in ~/.nexusql.")
 	}
 
+	removeLauncher()
 	err := u.removeExe(u.exe)
 	switch {
 	case errors.Is(err, fs.ErrPermission) && runtime.GOOS == "windows":
