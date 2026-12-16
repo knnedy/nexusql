@@ -69,20 +69,42 @@ func start(t *testing.T, g *github, version string) (*setup, *lifecycle.Manager)
 	return s, lifecycle.New(s.opts)
 }
 
+// settled is the status once a check that it started has answered.
+func settled(t *testing.T, m *lifecycle.Manager) lifecycle.Status {
+	t.Helper()
+	for range 200 {
+		if st := m.Status(context.Background()); !st.Checking {
+			return st
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatal("the check never answered")
+	return lifecycle.Status{}
+}
+
+func TestAnswersBeforeGitHubDoes(t *testing.T) {
+	_, m := start(t, &github{tag: "v1.3.0"}, "1.2.0")
+	if st := m.Status(context.Background()); !st.Checking || st.Update || st.Version != "1.2.0" {
+		t.Errorf("first answer %+v", st)
+	}
+	if st := settled(t, m); !st.Update {
+		t.Errorf("after the check %+v", st)
+	}
+}
+
 func TestChecksOnceADayAcrossRestarts(t *testing.T) {
 	g := &github{tag: "v1.3.0"}
 	s, m := start(t, g, "1.2.0")
-	ctx := context.Background()
-	if st := m.Status(ctx); !st.Update || st.Latest != "1.3.0" || st.Version != "1.2.0" || !st.CanInstall || !st.Check || st.CheckedAt == nil {
+	if st := settled(t, m); !st.Update || st.Latest != "1.3.0" || st.Version != "1.2.0" || !st.CanInstall || !st.Check || st.CheckedAt == nil {
 		t.Errorf("status %+v", st)
 	}
-	m.Status(ctx)
+	settled(t, m)
 	s.now = s.now.Add(23 * time.Hour)
-	if st := lifecycle.New(s.opts).Status(ctx); !st.Update || g.checks != 1 {
+	if st := settled(t, lifecycle.New(s.opts)); !st.Update || g.checks != 1 {
 		t.Errorf("after a restart: %+v, asked %d times, want once", st, g.checks)
 	}
 	s.now = s.now.Add(2 * time.Hour)
-	if m.Status(ctx); g.checks != 2 {
+	if settled(t, m); g.checks != 2 {
 		t.Errorf("the next day: asked %d times, want 2", g.checks)
 	}
 }
@@ -93,7 +115,7 @@ func TestTurnedOffItNeverAsks(t *testing.T) {
 	if err := m.SetCheck(false); err != nil {
 		t.Fatal(err)
 	}
-	if st := lifecycle.New(s.opts).Status(context.Background()); st.Check || st.Update || g.checks != 0 {
+	if st := settled(t, lifecycle.New(s.opts)); st.Check || st.Update || g.checks != 0 {
 		t.Errorf("status %+v after %d checks", st, g.checks)
 	}
 }
@@ -102,7 +124,7 @@ func TestNothingToOffer(t *testing.T) {
 	for version, checks := range map[string]int{"1.3.0": 1, "1.4.0": 1, "1.10.0": 1, "dev": 0} {
 		g := &github{tag: "v1.3.0"}
 		_, m := start(t, g, version)
-		if st := m.Status(context.Background()); st.Update || g.checks != checks {
+		if st := settled(t, m); st.Update || g.checks != checks {
 			t.Errorf("%s: %+v after %d checks, want %d", version, st, g.checks, checks)
 		}
 	}
@@ -111,15 +133,15 @@ func TestNothingToOffer(t *testing.T) {
 func TestOfflineIsQuietAndTriesAgainLater(t *testing.T) {
 	g := &github{tag: "v1.3.0", down: true}
 	s, m := start(t, g, "1.2.0")
-	if st := m.Status(context.Background()); st.Update || st.CheckedAt != nil {
+	if st := settled(t, m); st.Update || st.CheckedAt != nil {
 		t.Errorf("offline: %+v", st)
 	}
 	g.down = false
-	if m.Status(context.Background()); g.checks != 0 {
+	if settled(t, m); g.checks != 0 {
 		t.Error("asked again at once")
 	}
 	s.now = s.now.Add(time.Hour)
-	if st := m.Status(context.Background()); !st.Update {
+	if st := settled(t, m); !st.Update {
 		t.Errorf("back online: %+v", st)
 	}
 }
@@ -168,7 +190,7 @@ func TestAFolderItCannotWriteGivesTheCommand(t *testing.T) {
 	dir := filepath.Dir(s.exe)
 	os.Chmod(dir, 0o500)
 	t.Cleanup(func() { os.Chmod(dir, 0o700) })
-	if st := m.Status(context.Background()); st.CanInstall || st.Command != "sudo nexusql update" {
+	if st := settled(t, m); st.CanInstall || st.Command != "sudo nexusql update" {
 		t.Errorf("status %+v", st)
 	}
 }

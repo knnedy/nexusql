@@ -9,7 +9,7 @@ import { useDisconnect } from "@/features/studio/hooks/use-disconnect";
 import { useApp } from "@/shared/hooks/use-app";
 import { useMounted } from "@/shared/hooks/use-mounted";
 import { useProjects } from "@/shared/hooks/use-projects";
-import { losing, progressText } from "@/shared/lib/app-status";
+import { losing, progressText, versionLine } from "@/shared/lib/app-status";
 import { connectionTarget, targetAddress } from "@/shared/lib/connection-target";
 import { studioSession } from "@/shared/lib/session-storage";
 import { formatRelativeTime } from "@/shared/lib/utils";
@@ -105,9 +105,17 @@ export function ProjectMenu() {
           Disconnect
         </MenuItem>
         <AppItems />
+        <VersionLine />
       </MenuContent>
     </Menu.Root>
   );
+}
+
+/** Which NexusQL this is, and whether a newer one is out. */
+function VersionLine() {
+  const { status } = useApp();
+  if (!status) return null;
+  return <p className="-mx-1 mt-1 -mb-1 border-t border-line px-3.5 pt-1.75 pb-2 text-caption text-fg-subtle tabular-nums">{versionLine(status)}</p>;
 }
 
 /** NexusQL itself: updating and quitting it; asks again when cell edits would be lost. */

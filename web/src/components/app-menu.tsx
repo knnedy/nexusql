@@ -88,7 +88,7 @@ export function AppMenu({ host }: { host: string }) {
                 <p
                   role="alert"
                   className="mt-2 rounded-control bg-danger-tint px-2.5 py-1.5 text-label text-danger wrap-anywhere">
-                  That didn’t work, and nothing was changed: {error}
+                  That didn&apos;t work, and nothing was changed: {error}
                 </p>
               )}
             </div>

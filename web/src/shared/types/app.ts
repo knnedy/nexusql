@@ -14,4 +14,6 @@ export interface AppStatus {
   checkedAt?: string;
   /** While an update downloads; total is 0 until known. */
   progress?: { done: number; total: number };
+  /** GitHub is being asked; ask again shortly for its answer. */
+  checking?: boolean;
 }

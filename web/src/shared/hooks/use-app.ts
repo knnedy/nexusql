@@ -26,7 +26,7 @@ export function useApp() {
   const qc = useQueryClient();
   const { phase, error, unsaved, set } = useAppStore();
   // The server asks GitHub at most daily; a tab left open hears about it within the hour.
-  const { data } = useQuery({ ...appQueryOptions, refetchInterval: phase === "updating" ? 500 : phase === "running" ? HOUR : false });
+  const { data } = useQuery({ ...appQueryOptions, refetchInterval: (q) => (phase === "updating" ? 500 : phase !== "running" ? false : q.state.data?.checking ? 1000 : HOUR) });
   const checks = useMutation({ mutationFn: (on: boolean) => api.app.setCheck(on), onSuccess: (s) => qc.setQueryData(appQueryOptions.queryKey, s) });
 
   async function update() {
@@ -55,5 +55,6 @@ export function useApp() {
     }
   }
 
-  return { app: data?.managed ? data : null, phase, error, unsaved, update, quit, setCheck: checks.mutate, isSettingCheck: checks.isPending };
+  // The version shows even where the page may not update or quit NexusQL.
+  return { version: data?.version, status: data, app: data?.managed ? data : null, phase, error, unsaved, update, quit, setCheck: checks.mutate, isSettingCheck: checks.isPending };
 }

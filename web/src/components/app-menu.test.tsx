@@ -7,6 +7,8 @@ import { useAppStore } from "@/shared/store/app-store";
 import type { AppStatus } from "@/shared/types/app";
 import { withClient } from "@/test/connection-cache";
 import { AppGate } from "./app-gate";
+import { versionLine } from "@/shared/lib/app-status";
+import { AppBar } from "./app-bar";
 import { AppMenu } from "./app-menu";
 
 const status: AppStatus = { managed: true, version: "1.2.0", latest: "1.3.0", update: true, canInstall: true, check: true, checkedAt: "2026-12-15T09:12:00Z" };
@@ -79,4 +81,24 @@ it("quits and says how to come back", async () => {
   await open();
   await userEvent.click(await screen.findByRole("button", { name: "Quit NexusQL" }));
   expect(await screen.findByRole("heading", { name: "NexusQL has stopped" })).toBeInTheDocument();
+});
+
+it("always shows which version this is", async () => {
+  vi.spyOn(api.app, "status").mockResolvedValue({ ...status, managed: false });
+  render(<AppBar />, { wrapper: withClient(new QueryClient()) });
+  expect(await screen.findByText("1.2.0")).toBeInTheDocument();
+});
+
+it("words the version line", () => {
+  expect(versionLine({ ...status, update: false })).toBe("NexusQL 1.2.0 · Up to date");
+  expect(versionLine(status)).toBe("NexusQL 1.2.0 · 1.3.0 is out");
+  expect(versionLine({ ...status, update: false, checkedAt: undefined })).toBe("NexusQL 1.2.0");
+  expect(versionLine({ ...status, update: false, check: false })).toBe("NexusQL 1.2.0");
+});
+
+it("shows the update once the server has asked GitHub", async () => {
+  vi.spyOn(api.app, "status").mockResolvedValueOnce({ ...status, update: false, latest: undefined, checkedAt: undefined, checking: true }).mockResolvedValue(status);
+  render(<AppBar />, { wrapper: withClient(new QueryClient()) });
+  expect(await screen.findByText("1.2.0")).toBeInTheDocument();
+  expect(await screen.findByText("Update", {}, { timeout: 3000 })).toBeInTheDocument();
 });

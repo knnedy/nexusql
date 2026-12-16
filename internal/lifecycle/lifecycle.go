@@ -16,8 +16,8 @@ import (
 
 const (
 	checkEvery = 24 * time.Hour
-	retryAfter = time.Hour // after a check that failed, as offline
-	checkLimit = 5 * time.Second
+	retryAfter = time.Hour        // after a check that failed, as offline
+	checkLimit = 30 * time.Second // in the background, so a slow connection still gets its answer
 )
 
 var (
@@ -52,6 +52,8 @@ type Status struct {
 	Check      bool       `json:"check"`
 	CheckedAt  *time.Time `json:"checkedAt,omitempty"`
 	Progress   *Progress  `json:"progress,omitempty"`
+	// Checking means GitHub is being asked; the answer comes in a later Status.
+	Checking bool `json:"checking,omitempty"`
 }
 
 type saved struct {
@@ -65,8 +67,8 @@ type Manager struct {
 	o    Options
 	done chan struct{}
 
-	checking sync.Mutex // one check at a time
 	mu       sync.Mutex
+	checking bool
 	saved    saved
 	tried    time.Time
 	progress *Progress
@@ -109,11 +111,14 @@ func (m *Manager) stop(restart bool) {
 	close(m.done)
 }
 
-// Status reports the versions, asking GitHub first when the last check is a day old.
-func (m *Manager) Status(ctx context.Context) Status {
-	m.check(ctx)
+// Status reports the versions at once; a check due, a day after the last, runs meanwhile.
+func (m *Manager) Status(context.Context) Status {
 	m.mu.Lock()
-	s := Status{Version: m.o.Version, Latest: m.saved.Latest, Check: !m.saved.Off, CheckedAt: m.saved.CheckedAt}
+	if m.due() {
+		m.checking, m.tried = true, m.o.Now()
+		go m.check()
+	}
+	s := Status{Version: m.o.Version, Latest: m.saved.Latest, Check: !m.saved.Off, CheckedAt: m.saved.CheckedAt, Checking: m.checking}
 	if m.progress != nil {
 		p := *m.progress
 		s.Progress = &p
@@ -128,29 +133,25 @@ func (m *Manager) Status(ctx context.Context) Status {
 	return s
 }
 
-func (m *Manager) check(ctx context.Context) {
-	m.checking.Lock()
-	defer m.checking.Unlock()
+// due reports whether to ask GitHub now; callers hold mu.
+func (m *Manager) due() bool {
 	now := m.o.Now()
-	m.mu.Lock()
-	due := !m.saved.Off && !m.stopping && m.progress == nil && selfupdate.Released(m.o.Version) &&
+	return !m.checking && !m.saved.Off && !m.stopping && m.progress == nil && selfupdate.Released(m.o.Version) &&
 		(m.saved.CheckedAt == nil || now.Sub(*m.saved.CheckedAt) >= checkEvery) &&
 		(m.tried.IsZero() || now.Sub(m.tried) >= retryAfter)
-	if due {
-		m.tried = now
-	}
-	m.mu.Unlock()
-	if !due {
-		return
-	}
-	ctx, cancel := context.WithTimeout(ctx, checkLimit)
+}
+
+func (m *Manager) check() {
+	ctx, cancel := context.WithTimeout(context.Background(), checkLimit)
 	defer cancel()
 	latest, err := m.o.Updater.Latest(ctx)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.checking = false
 	if err != nil {
 		return // offline is not news
 	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
+	now := m.o.Now()
 	m.saved.Latest, m.saved.CheckedAt = latest, &now
 	_ = m.save()
 }

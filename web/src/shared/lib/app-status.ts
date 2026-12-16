@@ -18,6 +18,13 @@ export function versionNote(app: AppStatus, now = new Date()): string {
 
 const mb = (bytes: number) => (bytes / 1_000_000).toFixed(bytes < 10_000_000 ? 1 : 0);
 
+/** The last line of the project menu: "NexusQL 1.3.0 · Up to date". */
+export function versionLine(s: AppStatus): string {
+  const name = `NexusQL ${s.version}`;
+  if (s.update && s.latest) return `${name} · ${s.latest} is out`;
+  return s.check && s.checkedAt ? `${name} · Up to date` : name;
+}
+
 /** How far a download is: "Downloading, 6.2 of 11 MB…". */
 export function progressText(p: AppStatus["progress"]): string {
   if (!p || p.done === 0) return "Starting the download…";
